@@ -1,0 +1,47 @@
+# Upgrades and rollback
+
+## Gate before upgrades
+
+Do not promote without QA, image scans, release notes, IT/EN documentation verified for exact commit and corresponding online version. Docs do not constitute application approval. Read migrations, dependencies, compatibility and limitations. 0.8.2 expects schema `036_rule_run_reports`. Never swap images or use `latest` based on this page alone.
+
+## Procedure
+
+1. Inventory active version, API/web/DB image IDs/digests, Alembic schema, volumes, networks, variables and resources without printing secrets; keep project and topology unchanged.
+2. Validate candidate images on separate host, with regression tests and upgrade on coherent PostgreSQL clone. Preserve DB+EML+key backup, test restore, arrange window.
+3. Block new requests, finish/stop jobs and worker per procedure, take final backup. Ensure no remaining writer.
+4. Apply only reviewed upgrade Compose and approved image references, no unexpected pulls. Run migrator, check exit 0/schema; never bypass migration. Start API/web without worker, verify login, ACLs, read, EML, settings and UI.
+5. Enable worker only after authorization; check sync, queues, uncertain sends and external services. Record evidence and restore ordinary access.
+
+## Rollback
+
+Before migration, returning to previous references may suffice if state unchanged. After migration or new writes, tag rollback is not guaranteed. Restore coherent pre-cutover DB, EML and keys with compatible images; assess lost post-backup operations and reconcile sends. No improvised Alembic downgrade, `down -v` or re-encryption. See [recovery](recovery.md) and [acceptance](acceptance.md).
+
+
+## Before upgrading
+Identify actual version, mode, images/digests, Alembic schema, real project/volumes/mounts, resources, worker and queues. Read version notes, verify manifest/checksum and docs gate. Do not overwrite actual YAML with a new template. Preserve exact configuration and keys. Plan maintenance, suspend new sends, inspect leases/jobs/uncertain SMTP, take coherent frozen backup and rehearse restore on isolated clone. Rehearse migration on clone, compare counts, original bytes/hashes, audit and ACL; retain protected old volumes. Never use `down -v`, prune or automatic downgrade.
+
+## Cutover
+Only after PASS and authorization use exact approved images and same volume mapping. Start migrator and API/web without worker; check target schema, health, mode, UI and authorized PEC, MFA, rights and receipts. Re-enable one worker after smoke; observe synchronization and approved test send. Keep private logs; do not upload PEC data. Do not change keys/networks without approved reason.
+
+## Rollback
+On error stop new writes/sends, do not blindly retry SMTP. Image-only rollback only if documented compatible; after schema change restore coherent DB+EML and original keys to separate volumes with exact former images and offline checks. Reconcile sends/writes since backup before reopening traffic. Restoring data cannot undo already sent PEC. See [backup](backup.md).
+
+## 0.8.2 REV2 migration and compatibility
+
+| Source version | Path to verify on an isolated clone |
+|---|---|
+| 0.7.1 / `034_password_change_required` | 034 → 035 → 036; existing rules retain stop_processing false |
+| 0.8.0 / `035_rule_runs` | 035 → `036_rule_run_reports`: four operational columns and `rule_run_results` table |
+| 0.8.1 / `036_rule_run_reports` | Same schema; verify migrator and exact REV2 application |
+
+Migrations are additive; no PEC/EML rewrite or new key. Do not manually downgrade. Finish or cancel historical jobs, reconcile uncertain SMTP outcomes, preserve actual volume mapping, key and configuration. Application backups exclude temporary jobs/reports; the decoder accepts schema 035 and compatible earlier schemas. Verify coherent backup and recovery rehearsal before freeze. Returning to 0.8.1 with schema 036 does not require a downgrade but requires checking writes and configuration compatibility; it is not a guarantee of safe rollback.
+
+## Operational references
+
+[Versions, tags and channels](release-channels.md) · [Production acceptance and checks](production-checklist.md)
+
+## Cutover decisions
+
+Record actual version, schema, mode, API/web/DB IDs/digests, current volumes/mappings. Read target notes/manual. Retain private YAML/env/keys and fresh coherent backup, test restore/migration on clone; compare EML bytes and prior data according to plan. Schedule window and stop new sends, campaigns, backups/jobs. Uncertain SMTP outcomes need reconciliation before change; never return them to pending. Stop only relevant writers after checks; retain originals. Update image references matching manifest/schema, no indiscriminate pull or volume change. Start DB/migrator/API/web without worker, verify exit0/schema/health, login, visibility, reading, signatures and changed features; then restore intended worker and run authorized cycle.
+
+If migration fails retain logs and DB; no stamp or arbitrary downgrade. Once new schema is written old tag alone is insufficient rollback: restore coherent compatible DB/files/config/keys, assess writes/sends since cutover. If reconciliation without duplicates/loss is impossible, keep freeze and manage incident. No public promotion before approved documentation, security and backup gates.

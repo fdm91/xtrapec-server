@@ -119,9 +119,12 @@ jobs:
         run: |
           docker compose --env-file .env.example -f compose.yaml config --quiet
           docker compose --env-file .env.example -f compose.prod.yaml config --quiet
-          for file in config/compose.portainer-*.yaml; do
-            docker compose --env-file .env.example -f "$file" config --quiet
-          done
+          docker compose --env-file .env.example -f release/first-public/templates/compose.integrated.yaml config --quiet
+          export EXTERNAL_POSTGRES_HOST=postgres.example.invalid
+          export EXTERNAL_POSTGRES_PASSWORD_FILE=/tmp/xtrapec-ci-db-password
+          export EXTERNAL_POSTGRES_CA_FILE=/tmp/xtrapec-ci-db-ca.pem
+          docker compose --env-file .env.example -f compose.external.yaml config --quiet
+          docker compose --env-file .env.example -f compose.external.prod.yaml config --quiet
+          docker compose --env-file .env.example -f release/first-public/templates/compose.external.yaml config --quiet
 
-# Full digest-bound candidate QA is executed on the build host with the exact beta30 baseline.
-# CI tests above do not replace the candidate runner or authorize publication.
+# CI checks do not replace full digest-bound QA or authorize publication.

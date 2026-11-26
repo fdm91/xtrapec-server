@@ -7,127 +7,171 @@ repo_name: fdm91github/xtrapec
 docs_dir: content
 copyright: Copyright 2026 XtraPEC contributors · MIT License
 nav:
-  - Introduzione: index.md
-  - Novità 0.8.2: novita-082.md
-  - Preparazione prima release: first-release-candidate.md
-  - Novità 0.8.1: novita-081.md
-  - Novità 0.8.0: novita-080.md
-  - Novità 0.7.1: novita-071.md
-  - Novità 0.7.0: novita-070.md
-  - Novità 0.6.0: novita-060.md
-  - Novità 0.5.0: novita-050.md
-  - Regole, notifiche e recupero (RC6): recupero-account-040rc6.md
-  - Modalità di installazione (RC5): modalita-installazione-040rc5.md
-  - Correzioni collaudo (RC4): collaudo-correzioni-040rc4.md
-  - Impersonificazione amministrativa (RC3): impersonificazione-040rc3.md
-  - Composizione HTML e visibilità (RC2): composizione-visibilita-040rc2.md
-  - Collaborazione e PST (0.4.0): collaborazione-040rc1.md
-  - Aggiornamenti e compatibilità (RC2): aggiornamenti-rc1.md
-  - Database esterno, versione e storage (beta.30): funzioni-030b30.md
-  - Hardening e sicurezza (beta.29): sicurezza-hardening-030b29.md
-  - Backup e ripristino (beta.26): backup-restore-030b26.md
-  - Amministrazione e monitoraggio (beta.21): amministrazione-030b21.md
-  - Affidabilità e prestazioni (beta.20): affidabilita-030b20.md
-  - Integrazioni e campagne (beta.19): integrazioni-030b19.md
-  - Mobile e PWA (beta.17): mobile-pwa-030b17.md
-  - PEC avanzata e personalizzazione (beta.18): pec-avanzata-030b18.md
-  - Identità, ruoli PEC e sicurezza (beta.16): identita-ruoli-030b16.md
-  - Personalizzazione e design (beta.15): personalizzazione-design-030b15.md
-  - Etichette e filtri (beta.14): etichette-filtri-030b14.md
-  - Cartelle IMAP e archivio separato (beta.13): cartelle-imap-archivio-030b13.md
-  - PEC originali, ricevute e ricerca: pec-originale-localizzazione-030.md
-  - Novità beta 2 e MFA: nuove-funzioni-030b2.md
-  - Utenti, gruppi, LDAP e passkey: identita-gruppi-ldap-030b4.md
-  - UI/UX, audit e permessi (beta.11): interfaccia-audit-030b11.md
-  - Campagne PEC personalizzate (beta.10): invii-massivi-030b10.md
-  - Policy MFA e passkey (beta.10): policy-autenticazione-030b10.md
-  - Operazioni aziendali (beta.9): operazioni-aziendali-030b9.md
-  - Azioni dirette e massive (beta.7): azioni-massive-030b7.md
-  - PEC, HTML e azioni (beta.6): interfaccia-azioni-030b6.md
-  - Operazioni ed etichette (beta.5): operazioni-pec-030b5.md
-  - Requisiti di sistema: requisiti-sistema.md
-  - Installazione: installazione.md
-  - Prima sincronizzazione: prima-sincronizzazione.md
-  - Guida amministrativa: amministrazione.md
-  - Guida operatore: operatore.md
-  - Bozze e workflow: operativita-020.md
-  - Notifiche: notifiche-020.md
-  - Integrazioni API: integrazioni-020.md
-  - Roadmap: roadmap.md
-  - Architettura: architettura.md
-  - Sicurezza e backup: sicurezza.md
-  - API: api.md
-  - Versioni: versioni.md
-  - English documentation:
-      - Changes 0.8.2: en/changes-082.md
-      - First release preparation: en/first-release-candidate.md
-      - Changes 0.8.1: en/changes-081.md
-      - Changes 0.8.0: en/changes-080.md
-      - Rules, notifications and recovery (RC6): en/account-recovery-040rc6.md
-      - Installation modes (RC5): en/installation-modes-040rc5.md
-      - Acceptance fixes (RC4): en/acceptance-fixes-040rc4.md
-      - Administrative impersonation (RC3): en/impersonation-040rc3.md
-      - HTML composition and sent visibility (RC2): en/composition-visibility-040rc2.md
-      - Collaboration and PST (0.4.0): en/collaboration-040rc1.md
-      - Overview: en/index.md
-      - Updates and compatibility (RC2): en/upgrades-rc1.md
-      - External database, version and storage (beta.30): en/features-030b30.md
-      - Backup and restore (beta.26): en/backup-restore-030b26.md
-      - Administration and monitoring (beta.21): en/administration-030b21.md
-      - Reliability and performance (beta.20): en/reliability-030b20.md
-      - Integrations and campaigns (beta.19): en/integrations-030b19.md
-      - Advanced PEC and customization (beta.18): en/advanced-pec-030b18.md
-      - Mobile and PWA (beta.17): en/mobile-pwa-030b17.md
-      - Identity, PEC roles and security (beta.16): en/identity-roles-030b16.md
-      - Personalization and design (beta.15): en/personalization-design-030b15.md
-      - Labels and filters (beta.14): en/labels-filters-030b14.md
-      - IMAP folders and external archive (beta.13): en/imap-folders-external-archive-030b13.md
-      - Original PEC, receipts and search: en/pec-originale-localizzazione-030.md
-      - Beta 2 updates and MFA: en/beta-2-updates.md
-      - Identity, groups, LDAP and passkeys: en/identity-groups-ldap-030b4.md
-      - Interface, audit and rights (beta.11): en/interface-audit-030b11.md
-      - Personalised PEC campaigns (beta.10): en/bulk-campaigns-030b10.md
-      - Strong authentication policies (beta.10): en/strong-auth-policies-030b10.md
-      - Enterprise operations (beta.9): en/enterprise-operations-030b9.md
-      - Direct and bulk actions (beta.7): en/bulk-actions-030b7.md
-      - PEC actions and audit (beta.6): en/interface-actions-030b6.md
-      - Message operations (beta.5): en/mailbox-operations-030b5.md
-      - System requirements: en/system-requirements.md
-      - Installation: en/installation.md
-      - User guide: en/user-guide.md
-      - Administration: en/administration.md
-      - API: en/api.md
-      - Security: en/security.md
-      - Hardening and security (beta.29): en/security-hardening-030b29.md
-      - Roadmap: en/roadmap.md
+- XtraPEC: index.md
+- Italiano:
+  - Indice della documentazione: it/index.md
+  - Scelta infrastruttura e prima installazione: it/deployment-path.md
+  - Requisiti e dimensionamento: it/requirements.md
+  - Versioni, tag e canali: it/release-channels.md
+  - Installazione Docker Compose: it/installation.md
+  - Installazione Portainer: it/portainer.md
+  - PostgreSQL esterno: it/external-db.md
+  - Rete, firewall e pubblicazione HTTPS: it/network-production.md
+  - HTTPS e reverse proxy: it/proxy.md
+  - Variabili e configurazione: it/configuration.md
+  - Riferimento completo ambiente backend: it/environment-reference.md
+  - Primo accesso e modalità: it/first-access.md
+  - Messa in produzione e controlli: it/production-checklist.md
+  - Configurazione iniziale amministratore: it/admin-sequence.md
+  - Amministrazione: it/administration.md
+  - Configurare una casella PEC: it/mailboxes.md
+  - Cartelle IMAP e archivio: it/imap.md
+  - Utenti, gruppi e permessi: it/identity.md
+  - Directory LDAP e LDAPS: it/ldap.md
+  - Policy password: it/password-policy.md
+  - Durata sessioni e Ricordami: it/session-policy.md
+  - MFA, passkey e recupero: it/auth.md
+  - Impersonificazione controllata: it/impersonation.md
+  - Permessi di composizione e firme: it/composition.md
+  - Personalizzazione e interfaccia: it/branding.md
+  - Etichette e filtri: it/labels.md
+  - Regole e smistamento: it/workflow.md
+  - Esecuzioni storiche e report Excel: it/rule-executions.md
+  - Configurazione invii massivi: it/bulk-settings.md
+  - SMTP, Exchange e Microsoft Graph: it/system-mail.md
+  - Notifiche Web Push e permessi browser: it/push-settings.md
+  - Notifiche, SMTP e Graph: it/notifications.md
+  - Indirizzo IP client e proxy attendibili: it/proxy-trust.md
+  - Reputazione mittenti: it/reputation.md
+  - Registro log, retention e syslog: it/logging-settings.md
+  - Monitoraggio e salute servizi: it/monitoring.md
+  - Audit, syslog e checkpoint: it/audit.md
+  - Guida operatore: it/operator.md
+  - Accesso e sicurezza personale: it/operator-access.md
+  - Panoramica e navigazione: it/operator-dashboard.md
+  - Leggere, cercare e organizzare PEC: it/inbox.md
+  - Dettaglio PEC, allegati e originali: it/operator-reader.md
+  - Scrivere, rispondere e inoltrare: it/send.md
+  - Bozze e salvataggio del lavoro: it/operator-drafts.md
+  - Ricevute, esiti e invii incerti: it/receipts.md
+  - Assegnazioni, bozze e collaborazione: it/collaboration.md
+  - Rifiutare e riassegnare una PEC: it/assignment-rejection.md
+  - Rubrica e conversazioni: it/contacts.md
+  - Invii massivi personalizzati: it/campaigns.md
+  - Centro notifiche e avvisi: it/operator-notifications.md
+  - Preferenze utente e notifiche per casella: it/preferences-reference.md
+  - Mobile, PWA e preferenze: it/mobile.md
+  - Storico, audit e assistenza operatore: it/operator-support.md
+  - Sicurezza e cifratura: it/security.md
+  - Backup e ripristino: it/backup.md
+  - Disaster recovery e backup nativo: it/recovery.md
+  - Aggiornamenti e rollback: it/upgrade.md
+  - Risoluzione problemi: it/troubleshooting.md
+  - Importazione archivi PST: it/pst.md
+  - Profili di destinazione backup: it/backup-profiles.md
+  - Architettura e dati: it/architecture.md
+  - API e token: it/api.md
+  - Riferimento endpoint: it/endpoints.md
+  - Note di versione: it/release-notes.md
+  - Collaudo e limiti della versione: it/acceptance.md
+  - Indice campi e controlli amministrativi: it/parameter-index.md
+  - Modelli delle richieste API: it/api-models.md
+  - Preparazione release: it/first-release-candidate.md
+- English:
+  - Documentation index: en/index.md
+  - Deployment selection and first installation: en/deployment-path.md
+  - System requirements: en/requirements.md
+  - Versions, tags and channels: en/release-channels.md
+  - Docker Compose installation: en/installation.md
+  - Portainer installation: en/portainer.md
+  - External PostgreSQL: en/external-db.md
+  - Network, firewall and HTTPS exposure: en/network-production.md
+  - HTTPS and reverse proxy: en/proxy.md
+  - Environment and configuration: en/configuration.md
+  - Complete backend environment reference: en/environment-reference.md
+  - First access and modes: en/first-access.md
+  - Production acceptance and checks: en/production-checklist.md
+  - Initial administrator configuration: en/admin-sequence.md
+  - Administration: en/administration.md
+  - Configure a PEC mailbox: en/mailboxes.md
+  - IMAP folders and archive: en/imap.md
+  - Users, groups and permissions: en/identity.md
+  - LDAP and LDAPS directory: en/ldap.md
+  - Password policy: en/password-policy.md
+  - Session duration and Remember me: en/session-policy.md
+  - MFA, passkeys and recovery: en/auth.md
+  - Controlled impersonation: en/impersonation.md
+  - Composition permissions and signatures: en/composition.md
+  - Branding and interface: en/branding.md
+  - Labels and filters: en/labels.md
+  - Rules and assignment: en/workflow.md
+  - Historical runs and Excel reports: en/rule-executions.md
+  - Bulk send configuration: en/bulk-settings.md
+  - SMTP, Exchange and Microsoft Graph: en/system-mail.md
+  - Web Push and browser permissions: en/push-settings.md
+  - Notifications, SMTP and Graph: en/notifications.md
+  - Client IP and trusted proxies: en/proxy-trust.md
+  - Sender reputation: en/reputation.md
+  - Log retention and syslog: en/logging-settings.md
+  - Monitoring and service health: en/monitoring.md
+  - Audit, syslog and checkpoints: en/audit.md
+  - Operator guide: en/operator.md
+  - Account access and security: en/operator-access.md
+  - Overview and navigation: en/operator-dashboard.md
+  - Read, search and organize PEC: en/inbox.md
+  - Message reader, attachments and originals: en/operator-reader.md
+  - Compose, reply and forward: en/send.md
+  - Drafts and saving work: en/operator-drafts.md
+  - Receipts, delivery and uncertain sends: en/receipts.md
+  - Assignments, drafts and collaboration: en/collaboration.md
+  - Reject and reassign a PEC: en/assignment-rejection.md
+  - Contacts and conversations: en/contacts.md
+  - Personalized bulk campaigns: en/campaigns.md
+  - Notification center and alerts: en/operator-notifications.md
+  - User and mailbox notification preferences: en/preferences-reference.md
+  - Mobile, PWA and preferences: en/mobile.md
+  - History, audit and operator support: en/operator-support.md
+  - Security and encryption: en/security.md
+  - Backup and restore: en/backup.md
+  - Disaster recovery and native backups: en/recovery.md
+  - Upgrades and rollback: en/upgrade.md
+  - Troubleshooting: en/troubleshooting.md
+  - PST archive import: en/pst.md
+  - Backup destination profiles: en/backup-profiles.md
+  - Architecture and data: en/architecture.md
+  - API and tokens: en/api.md
+  - Endpoint reference: en/endpoints.md
+  - Release notes: en/release-notes.md
+  - Acceptance and version limitations: en/acceptance.md
+  - Administrative controls and field index: en/parameter-index.md
+  - API request models: en/api-models.md
+  - Release preparation: en/first-release-candidate.md
 theme:
   name: material
   logo: assets/xtrapec-icon.png
   favicon: assets/xtrapec-icon.png
   language: it
   palette:
-    - scheme: default
-      primary: blue
-      accent: cyan
-      toggle:
-        icon: material/brightness-7
-        name: Passa al tema scuro
-    - scheme: slate
-      primary: blue
-      accent: cyan
-      toggle:
-        icon: material/brightness-4
-        name: Passa al tema chiaro
+  - scheme: default
+    primary: blue
+    accent: cyan
+    toggle:
+      icon: material/brightness-7
+      name: Passa al tema scuro
+  - scheme: slate
+    primary: blue
+    accent: cyan
+    toggle:
+      icon: material/brightness-4
+      name: Passa al tema chiaro
   features:
-    - navigation.sections
-    - navigation.top
-    - search.suggest
+  - navigation.sections
+  - navigation.top
+  - search.suggest
 markdown_extensions:
-  - admonition
-  - tables
-  - toc:
-      permalink: true
+- admonition
+- tables
+- toc:
+    permalink: true
 plugins:
-  - search
-
-# Beta.5 localized guides: content/operazioni-pec-030b5.md and content/en/mailbox-operations-030b5.md
+- search

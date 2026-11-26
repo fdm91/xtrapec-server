@@ -1,0 +1,44 @@
+# API e token
+
+## Integrare senza concedere privilegi eccessivi
+
+Dalla gestione token amministrativa crea una credenziale dedicata per integrazione, limita scope e caselle, imposta scadenza se prevista e conserva il valore in secret manager. Non inserire token in URL, log o script pubblici. Consulta il [riferimento endpoint](endpoints.md) e lo schema OpenAPI dell'istanza se esposto/autorizzato. Non dedurre che una rotta UI accetti token. In questa versione il perimetro dei bearer token è ristretto secondo le policy effettive del backend; non usare scope storici per scritture. Verifica sempre un test positivo e un accesso negato su casella estranea. Gestisci 401/403/404 e paginazione; per 429/5xx applica backoff senza ripetere alla cieca richieste non idempotenti. Revoca il token al termine del progetto.
+
+
+## Riferimento per versione
+L'istanza espone `GET /api/health`, documentazione OpenAPI `/api/docs` e schema `/api/openapi.json`, da consultare sull'istanza della versione scelta. Le route sono sotto `/api/v1`. L'inventario sorgente [endpoint](endpoints.md) non sostituisce lo schema OpenAPI runtime, né garantisce accessibilità anonima. Non inviare token o cookie reali nei log. Per le API di sessione valgono autenticazione, CSRF sulle mutazioni e ACL; non riutilizzare cookie browser come integrazione.
+
+## Token esterni (aziendale)
+In Amministrazione > Integrazioni creare token limitato per casella e scopo, conservare il valore una sola volta in secret manager, revocarlo quando non serve. `Authorization: Bearer <TOKEN>` solo su HTTPS. Dalla 0.6.0 i token **non possono leggere o scaricare contenuti PEC** anche se esistono route storiche per dettaglio/EML/allegati. Le operazioni esterne supportate devono essere provate con un token minimo e account/casella di prova; le mutazioni restituiscono esiti/metadati minimi e non elevano ACL. Scope `read` e `download` negati (403), anche per le liste etichette e regole che richiedono `read`. La lista caselle attive autorizzate è disponibile come metadato. Scope `send`: nuova PEC, non risposta o inoltro; scope `manage`: operazioni di gestione previste dal backend. Il token resta valido solo se il creatore è un admin attivo, non sospeso e senza cambio password pendente. Scadenza predefinita 90 giorni, configurabile da 1 a 365. In modalità privata integrazioni token disabilitate.
+
+```bash
+# Sostituire con host e token di laboratorio, non salvare il valore reale nel comando
+curl -fsS -H "Authorization: Bearer $XTRAPEC_TOKEN"   https://pec.example.invalid/api/v1/external/mailboxes
+```
+
+Gestire errori 401/403, validazioni 422, conflitti 409, paginazione e limiti. Non riprovare alla cieca invii o azioni non idempotenti. Risolvere errori con accessi minimi, non creando token admin indiscriminati. In caso di cambio schema aggiornare client e test contratto prima di deploy.
+
+## Parametri — TokenIn
+
+Riferimento del contratto API, non necessariamente etichette GUI. I default indicati sono del modello richiesta; i valori salvati, la GUI e i validatori incrociati possono applicare altre condizioni. Non utilizzare direttamente API interne per aggirare conferme o permessi.
+
+| Parametro | Tipo / valori | Default schema | Vincoli dichiarati | Significato |
+|---|---|---|---|---|
+| `label` | `str` | `Obbligatorio` | `min_length=1, max_length=120` | Nome riconoscibile del token/fattore, non il valore segreto. |
+| `mailbox_ids` | `list[str]` | `Obbligatorio` | `min_length=1, max_length=100` | Elenco caselle autorizzate/associabili, verificare perimetro. |
+| `scopes` | `list[Literal['read', 'download', 'send', 'manage']]` | `Obbligatorio` | `min_length=1, max_length=4` | Scope token richiesti; controllare limiti endpoint effettivamente supportati. |
+| `expires_in_days` | `int` | `90` | `ge=1, le=365` | Validità token in giorni; preferire durata minima e revocare quando non serve. |
+
+## Riferimenti operativi
+
+[Modelli delle richieste API](api-models.md) · [Indice campi e controlli amministrativi](parameter-index.md)
+
+## Integrare per gradi e verificare il contratto
+
+Definisci un caso d'uso, la modalità Business e le caselle effettivamente necessarie. Verifica nel [riferimento endpoint](endpoints.md) quale route supporta il tipo di autenticazione previsto. Non confondere API della GUI con API esterne a token: un token amministrativo non rappresenta una sessione browser e non abilita automaticamente lettura/download PEC. Crea token di test con minimo scope, salva il segreto una sola volta in un vault e non inserirlo nei log o nell'URL. Prova prima una richiesta di lettura consentita usando il client autorizzato e verifica codice/risposta; poi una casella fuori scope e una route non consentita, entrambe devono essere rifiutate. Se la funzione desiderata non è disponibile tramite contratto esterno, non automatizzare con credenziali o cookie dell'admin. Documenta versione, endpoint, payload minimo, gestione errori, timeout e revoca. Non ripetere una richiesta mutante di invio a fronte di timeout; riconcilia esito. Revoca token di prova al termine e verifica diniego; ruota i token compromessi e controlla audit.
+
+## Campi di risposta e report in 0.8.2 REV2
+
+`GET /api/v1/messages` e `GET /api/v1/messages/{message_id}` restituiscono `can_reject_assignment` per le condizioni dell’identità effettiva e possono includere `assignment_rejection` con `actor` (stringa/null) e `reason` (stringa 1–1000 caratteri). Il secondo campo è omesso se la PEC non è idonea o il richiedente non è curatore autorizzato. Non interpretare l’assenza come prova che non esistano rifiuti storici. La route `POST /api/v1/messages/{message_id}/reject-assignment` esistente usa sessione, CSRF e ACL: non è una capacità del token esterno.
+
+`GET /api/v1/workflow/mailboxes/{box_id}/rule-runs/{run_id}/report.xlsx?lang=it` (oppure `en`) restituisce XLSX al proprietario autorizzato di un job confermato e terminale. 409 se non disponibile, non creare un report fittizio; permessi revocati impediscono l’accesso. Nuovi campi di stato: `total` (intero/null legacy), `confirmed_at` (timestamp/null), `failed_count` (intero), `error_code` (stringa/null), `report_available` (booleano). Vedere [esecuzioni storiche](rule-executions.md) e [rifiuto](assignment-rejection.md).

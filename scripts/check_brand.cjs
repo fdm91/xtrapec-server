@@ -14,12 +14,13 @@ for (const name of ['frontend/src/App.tsx','frontend/src/components/Brand.tsx','
  if(!s.includes('XtraPEC'))throw Error('Missing XtraPEC product name: '+name);
  if(/MegaPEC/.test(s))throw Error('Outdated visible brand in: '+name);
 }
-for(const stage of ['preflight','sync']){
- const file=path.join(root,'config','compose.portainer-'+version+'-'+stage+'.yaml');
+// Verify the current release templates, not obsolete deployment definitions.
+for(const profile of ['integrated','external']){
+ const file=path.join(root,'release','first-public','templates','compose.'+profile+'.yaml');
  const s=fs.readFileSync(file,'utf8');
- if(!s.includes('name: xtrapec'))throw Error('Existing Portainer project must remain xtrapec');
- if(!s.includes('external: true') || !s.includes('name: megapec_postgres_data') || !s.includes('name: megapec_mail_data'))throw Error('Missing explicit legacy data mounts');
- if(!s.includes('xtrapec-api:'+version) || !s.includes('xtrapec-web:'+version))throw Error('Wrong images in '+file);
+ if(!s.includes('XTRAPEC_API_IMAGE:?')||!s.includes('XTRAPEC_WEB_IMAGE:?'))throw Error('Missing explicit image references: '+file);
+ if(/megapec_(postgres|mail)_data|container_name:|\bbuild:/.test(s))throw Error('Unsafe legacy/development template: '+file);
+ if(profile==='integrated'&&!s.includes('XTRAPEC_POSTGRES_IMAGE:?'))throw Error('Missing explicit PostgreSQL image reference: '+file);
 }
 const settings=fs.readFileSync(path.join(root,'backend/app/config.py'),'utf8');
 if(!settings.includes("postgres_db: str = 'megapec'")||!settings.includes("postgres_user: str = 'megapec'"))throw Error('Legacy database defaults changed');

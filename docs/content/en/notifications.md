@@ -1,0 +1,37 @@
+# Notifications, SMTP and Graph
+
+## Configure system notifications
+
+In Administration enable the intended channel, distinct from the mailbox PEC SMTP. Set authorized sender, provider, TLS, host/port and credentials or tenant/client/secret according to supported integration. For Microsoft 365 use a dedicated app, least privilege and sender authorization; avoid tenant-wide mailbox access. Check secret/certificate expiry and rotate with approved procedure. Send a test to a controlled recipient and check queue, logs and delivery. Save after verification. Do not use PEC SMTP for ordinary alerts.
+
+## Preferences and push
+
+Users enable/disable allowed categories and per-mailbox notifications. Global settings take precedence. Web Push requires HTTPS, browser support and device consent; enable in profile and test with browser open/closed according to platform. Controlled mail notifications go only to authorized assignees; mailbox errors must remain restricted. Removing notifications does not delete PEC, audit or queued work. For failures check preferences, worker, channel, authorization, browser and queue before retrying.
+
+
+## System email
+In Administration set SMTP with TLS/STARTTLS, authorized Exchange SMTP relay or Microsoft Graph with tenant/client ID, secret and sender mailbox. Graph uses client credentials/application sending: restrict the application to the sender with Exchange Application RBAC, verify no unnecessary tenant-wide grant. HTTP 202 does not prove delivery. Test with a test address. System email is not PEC SMTP. Account recovery uses an independent security channel.
+
+## Push and in-app
+Enable Web Push with administrative contact; protect VAPID key. On HTTPS browser grant consent and register device in Preferences. Support depends on browser/OS; session expiration or revocation may require registration again. Per-mailbox matrix: Email and Notifications for new PEC, assignments, sync errors, quota. Notifications joins in-app/push with separate browser consent. Global disable can reset child preferences. Quota/sync email restricted to authorized admins/managers. Generic technical alerts, no subject/sender on lock screen. Monitor queue and provider; delivery is not guaranteed.
+
+## External logs and updates
+Optional syslog with TLS transport and read-only CA where required. Restrict access to logs and configure explicit retention; external logs are not PEC archive backup. Optional host storage collector with limited snapshot, never mount Docker socket into the app; validate permissions. Update checks are not installation: see [upgrade](upgrade.md).
+
+
+## Further reference
+
+
+## System email: SMTP, Exchange and Graph
+SMTP retains its behavior. Exchange uses an authorized SMTP TLS/STARTTLS relay, not EWS or deprecated Exchange Online Basic authentication. For Microsoft 365 select Graph, enter Entra tenant ID, client ID, secret and sender mailbox. Use a dedicated app with narrowly scoped application send permission; coordinate Exchange Application RBAC and avoid unnecessary tenant-wide grants. Secret encrypted and not returned. Fixed HTTPS client-credentials token endpoint and `POST /v1.0/users/{sender}/sendMail`; HTTP 202 is request acceptance, not delivery. Use the admin test button before enabling notifications. PEC SMTP is unchanged. Microsoft references: https://learn.microsoft.com/graph/api/user-sendmail and https://learn.microsoft.com/exchange/permissions-exo/application-rbac. Real tenant/provider validation pending.
+
+## Web Push
+Admin enables and supplies an email contact; VAPID key generated and encrypted. Operators explicitly consent in Preferences > Notifications and register a browser/device. Requires HTTPS, active service worker, supported browser/OS. Subscription tied to session; renew after expiration/logout when necessary. Five devices per user; disabling centrally revokes subscriptions. Exact allowlisted FCM/Mozilla/Apple HTTPS endpoints, no redirects. Generic push payloads carry only locale, not sender, subject, mailbox or identifiers. Eligible categories include new mail, assignments, synchronization errors and quota; authorized administrators may also receive platform alerts. Durable queue rechecks session, MFA policy, ACL and assignment; five-minute queue expiration, provider TTL 60 seconds, no automatic replay. No offline mail caching/queue. Actual device/provider testing pending.
+
+## Operational references
+
+[SMTP, Exchange and Microsoft Graph](system-mail.md) · [Web Push and browser permissions](push-settings.md) · [User and mailbox notification preferences](preferences-reference.md)
+
+## Separate event, authorization and channel
+
+First prove event is generated for an authorized recipient: controlled PEC requires assignments/grants; sync/quota error requires effective rights. Then inspect global channel, user settings, individual mailbox and browser consent. If in-app exists but email does not, problem lies in email path (provider, queue, settings), not necessarily PEC sync; for missing push check subscription/origin. Use test account and one event per test; do not disable security or repeatedly send PEC. Record outcome and saved preferences. Operator panel and devices are covered in [notification manual](operator-notifications.md).

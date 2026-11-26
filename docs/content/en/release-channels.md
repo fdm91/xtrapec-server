@@ -1,0 +1,31 @@
+# Versions, tags and channels
+
+## Interpret tags
+
+| GitHub tag | Exact Docker tag | Alias | Destination |
+|---|---|---|---|
+| vX.Y.Z-alpha.N | X.Y.Z-alpha.N | alpha | initial tests |
+| vX.Y.Z-beta.N | X.Y.Z-beta.N | beta | functional testing |
+| vX.Y.Z-rc.N | X.Y.Z-rc.N | rc | final candidate/staging |
+| vX.Y.Z | X.Y.Z | stable, latest | approved stable release |
+
+These are planned distribution channels, not evidence images already exist. Exact version is immutable; alpha/beta/rc never production. `latest` and `stable` will point to latest approved stable. Production Compose must use exact **digests** from verified published manifest, not mutable aliases. Local QA builds are not GitHub releases.
+
+## Install an approved version
+
+1. Open matching GitHub release (project repository when published) and exact manual. Verify platform compatibility and migration path. Download manifest and checksum; validate signature/attestation if distributed.
+2. Copy API, web and PostgreSQL references from architecture-specific manifest. Format example, not real digest: `fdm91/xtrapec-api@sha256:<manifest-digest>`. Local Docker image ID is not a remote manifest digest.
+3. Acquire only approved images: `docker pull EXACT_REFERENCE` individually; compare `docker image inspect EXACT_REFERENCE --format '{{json .RepoDigests}}'`. If registry is not public or tag missing, stop. Private candidates use loaded QA images with verified identity. No indiscriminate pulls.
+4. Set `XTRAPEC_API_IMAGE`, `XTRAPEC_WEB_IMAGE` and integrated DB `XTRAPEC_POSTGRES_IMAGE`. Preserve DB major, volumes and keys on upgrade; follow [upgrade](upgrade.md). Tag alone is not rollback.
+
+## In-app update checking
+
+This version supports only `UPDATE_CHANNEL=latest` or `stable`. Empty `UPDATE_IMAGE_NAMESPACE` means unconfigured; `UPDATE_AUTO_CHECK` controls background checks (new template false). Once official repositories operate, use verified namespace and stable for production. Checker reads Docker Hub metadata and matches both API/web repositories for architecture; it does not install updates. `inconsistent` or `unavailable` does not mean an update can be installed: do not force pull or switch channel, compare manifest and release notes. Prerelease aliases are not options of the current checker. Select docs for actually installed version, not latest channel.
+
+## Example version choice and upgrade
+
+Production should keep an immutable approved version reference, not a floating alias. An administrator evaluating an RC creates a separate staging stack with test DB/volumes and keys. Verify matching API/web release manifest, schema, notes and documentation. Never mix stable API with beta web. If checker reports a newer release, compare tag and notes, acquire approved artifacts and plan backup, test restore and migration; it is not a deployment order. Current checker supports only `latest`/`stable` channels. Alpha/beta/rc aliases describe distribution contract, not new GUI options. There are no approved public image references for candidates in this guide: do not try invented pulls.
+
+## REV2 identifier
+
+The app version is 0.8.2. REV2 distinguishes the second unpublished candidate package, not a Docker alias or selectable channel. Do not publish `0.8.2-rev2` or promote `stable/latest` without the approved release process. Check the app footer and compare manifest and digests.

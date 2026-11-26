@@ -1,3 +1,0 @@
-# Upgrade 0.4.0-rc.1 — NON ESEGUIRE / DO NOT EXECUTE
-
-Target source development only; no approved migration route or distribution digests. Previous RC2 remains separate. Before any upgrade: verify exact target images, backup DB+EML and encryption key independently, freeze writes/SMTP and isolate test clone, validate migration `024_storage_monitor`→`025_collaboration`, old permissions/cursors/EML and historical backups, new lock concurrency and recipient policies, no replay. Preserve Portainer stack/volume names/private XFF configuration. No downgrade, down -v, prune or automatic cutover. Full DR deferred, not passed. See IT/EN collaboration guides and DEVELOPMENT_STATUS. Nessun aggiornamento dell'istanza personale autorizzato.

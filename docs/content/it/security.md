@@ -1,0 +1,32 @@
+# Sicurezza e cifratura
+
+## Difesa a strati
+
+Mantieni immagini approvate e pin esatti, HTTPS, DB/API privati, credenziali individuali, privilegi minimi, backup indipendenti e scansione delle immagini effettivamente installate. Limita porte in ingresso e destinazioni in uscita secondo provider. Non usare privilegi host, Docker socket, segreti in repository, `COOKIE_SECURE=false` su Internet o CA non verificate. Mantieni tempo sincronizzato e configura proxy attendibili esatti. Proteggi amministratori con fattori forti e prova la revoca di account/sessioni.
+
+La chiave applicativa consente decifratura di contenuti e segreti protetti: conserva una copia separata protetta e non rigenerarla durante upgrade. I meccanismi di cifratura a riposo e indici di ricerca non equivalgono a cifratura end-to-end. Host, processo e account con autorizzazioni possono accedere ai contenuti. Verifica policy di download, audit e accesso controllato anche tramite API. Per un sospetto incidente, limita accesso interessato, conserva evidenze senza password/OTP/token, valuta revoche e ripristino; non cancellare log o dati per nascondere l'errore. Nessuna attestazione di conformità normativa o assenza vulnerabilità è implicita.
+
+Vedi [autenticazione](auth.md), [backup](backup.md), [audit](audit.md) e [collaudo](acceptance.md).
+
+
+## Modello di sicurezza
+Usare HTTPS, cookie Secure, MFA/passkey, privilegi minimi per utenti/gruppi/token, password forti, patch e segmentazione. Non esporre DB o API interni. Configurare policy sessioni, revoca, IP e log secondo il proprio ambiente. MFA admin sempre forte, operazioni sensibili con prova fresca. L'impersonificazione è di consultazione e tracciata; non usarla per inviare PEC per conto di altri. Proteggere host/root e backup; il software non può isolare i dati da chi controlla chiavi e server.
+
+## Cifratura a riposo
+Dalla 0.6.0 AES-256-GCM applicativo, HKDF dalla chiave esistente e indici ciechi HMAC separati. Cifrati campi sensibili PEC, originali EML, allegati, bozze, firme, campagne, dettagli audit e code email; credenziali già cifrate conservano il formato precedente. Metadati tecnici (ID, date, casella, dimensione, stato, ACL, hash) rimangono visibili; gli indici rivelano uguaglianza/frequenza. Non E2EE, nessuna protezione da host/root, chiave compromessa o DBA capace di alterare ACL. Rotazione chiave PEC non implementata. Non rigenerare chiave durante aggiornamento. Vecchi WAL, volumi, snapshot e backup in chiaro non vengono bonificati automaticamente: migrare su clone e volumi puliti secondo guida specifica, conservare backup protetti. File grandi possono richiedere molta RAM; temporanei di verifica/export/restore possono contenere plaintext. Nessuna promessa di cancellazione fisica.
+
+## Audit e prova PEC
+Registro consultabile secondo ACL e ruolo: letture, assegnazioni, modifiche, download, invii, sicurezza e azioni significative; filtri e export amministrativi secondo permessi. HMAC/checkpoint e verifiche rilevano alterazioni previste dal modello, non sono prova assoluta né conservazione qualificata. Controllare eventi legacy non sigillati separatamente; non presentare payload alterati come fatti. Conservare originali EML, ricevute e trust provider/CRL/TSA verificati. Firma valida oggi non prova automaticamente validità storica; interpretare esiti e incertezze con cautela. Per segnalazioni di sicurezza utilizzare il canale ufficiale di contatto del progetto, evitando informazioni sensibili nei canali pubblici.
+
+
+## Cifratura e ricerca: dettagli
+
+I dati PEC sensibili sono cifrati con AES-256-GCM applicativo, nonce casuale e contesto autenticato tabella/colonna (anche percorso per file). HKDF deriva dalla chiave installazione esistente, con derivazione separata per indici HMAC. Oggetti, mittenti, destinatari, contenuti, anteprime, ID RFC, riferimenti ricevute, bozze, allegati/EML, dettagli audit, code email, firme e dati campagne sono protetti. Segreti già cifrati mantengono il formato precedente. Metadati tecnici (ID, date, caselle, dimensioni, stato, associazioni ACL e hash) restano visibili. Indici a parole HMAC esatte non sono FTS con stemming/ranking e rivelano pattern di uguaglianza/frequenza. Ricerca sottostringa su righe autorizzate limitata a 25.000 candidate; restringi periodo/casella. Non è E2EE. Rotazione chiave PEC non implementata; perdita chiave rende dati illeggibili. La migrazione di cifratura non bonifica automaticamente vecchi dischi, WAL, snapshot, repliche o backup. I file sono gestiti in memoria durante alcune operazioni e temporanei possono contenere plaintext: proteggi filesystem, dimensiona RAM e verifica retention. Non dichiarare bonifica fisica, prova legale o conformità automatica.
+
+## Confini della protezione e responsabilità operative
+
+La cifratura dell'archivio protegge dati persistenti secondo il modello applicativo; non è E2EE contro un host amministrato da terzi. Processo applicativo e chiave consentono lettura autorizzata; amministratori host, runtime e DB con capacità di modifica rientrano nel perimetro fidato. Metadati e indici ciechi possono rivelare informazioni limitate; backup, WAL e volumi storici possono contenere dati precedenti alla migrazione. Proteggi accesso Docker/Portainer, DB, filesystem, backup e chiavi; non archiviare chiavi insieme a copie non protette. Non ruotare APP_ENCRYPTION_KEY senza procedura esplicita di migrazione e restore: sostituirla può rendere illeggibili dati esistenti. Per incidenti conserva originali e log, revoca sessioni/token, limita accessi e verifica impatto; non cancellare dati o rigenerare sigilli. La verifica di firma ricevute ha limiti temporali e trust; non attestare conservazione legale o conformità automatica. Usa [backup](backup.md) e [recovery](recovery.md) come procedure distinte dalla sicurezza dell'accesso.
+
+## Riservatezza dei motivi di rifiuto e report
+
+Il backend restituisce il motivo corrente solo ai curatori autorizzati delle PEC già visibili. Il badge non modifica ACL e non espone il motivo agli operatori ordinari tramite API. Il report XLSX non contiene corpo, allegati, oggetto o indirizzi PEC; include identificativi e nome regola, quindi rimane riservato. Celle testuali non sono formule. Non pubblicare link o copie dei report.

@@ -1,0 +1,34 @@
+# Notifiche, SMTP e Graph
+
+## Configurare le notifiche di sistema
+
+In Amministrazione abilita il canale desiderato, non confonderlo con SMTP della casella PEC. Configura mittente autorizzato, provider, TLS, server/porta e credenziali o tenant/client/secret secondo l'integrazione effettivamente disponibile. Con Microsoft 365 usa un'app dedicata, permessi minimi e autorizzazione al mittente; non assegnare permessi globali senza limitare le mailbox accessibili. Verifica scadenza secret/certificato e ruota con procedura approvata. Esegui un invio di test a un destinatario controllato, controllando coda, log e consegna. Salva soltanto dopo verifica. Non usare account SMTP PEC per avvisi generici.
+
+## Preferenze e push
+
+L'utente abilita/disabilita le categorie consentite e le notifiche per casella. Le impostazioni globali prevalgono. Per Web Push occorrono HTTPS, supporto browser e consenso del dispositivo; abilita nel profilo e prova la notifica a browser aperto/chiuso secondo piattaforma. I messaggi controllati generano avvisi soltanto per assegnatari autorizzati; gli errori casella devono restare limitati ai soggetti autorizzati. Rimuovere una notifica non elimina PEC, audit o lavoro accodato. Per problemi, controlla preferenze, worker, canale, autorizzazioni, browser e coda prima di reinviare.
+
+
+## Email di sistema
+In Amministrazione configurare provider email: SMTP con TLS/STARTTLS, Exchange relay autorizzato o Microsoft Graph con tenant/client ID, secret e casella mittente. Graph usa client credentials e invio applicativo: limitare la app alla sola casella con Exchange Application RBAC, verificare assenza di grants tenant-wide. HTTP 202 non prova recapito. Testare verso indirizzo di prova. Non confondere email di sistema con SMTP PEC. Il recupero account usa canale sicurezza indipendente.
+
+## Push e in-app
+Abilitare Web Push con contatto amministrativo; chiave VAPID protetta. Su browser HTTPS consentire notifiche e registrare dispositivo in Preferenze. Supporto dipende da browser/OS; sessioni e revoche possono richiedere nuova registrazione. Matrice per casella: Email e Notifiche per nuove PEC, assegnazioni, errori sync, quota. Notifiche unisce in-app/push con consenso browser separato. Disabilitazione globale può azzerare le preferenze figlie. Errori/quota email solo admin/manager autorizzati. Avvisi tecnici generici, non esporre oggetto o mittente su lock screen. Monitorare coda e provider, non promettere delivery.
+
+## Logging esterno e aggiornamenti
+Syslog opzionale con trasporto TLS e CA read-only quando previsto. Limitare accesso ai log e configurare retention esplicita; i log esterni non sono backup dell'archivio PEC. Host storage collector opzionale con snapshot limitato, senza montare Docker socket nell'app; verificare permessi. Il controllo aggiornamenti non equivale a installazione: seguire [upgrade](upgrade.md).
+
+
+## Notifiche email: SMTP, Exchange e Microsoft Graph
+In Amministrazione aprire la configurazione delle email di sistema. La scelta SMTP conserva il comportamento precedente; Exchange usa relay SMTP TLS/STARTTLS autorizzato sul server Exchange (non EWS e non autenticazione Basic di Exchange Online). Per Microsoft 365 scegliere Graph: tenant ID e client ID Entra, client secret e casella mittente. Configurare un'applicazione dedicata con permesso di invio applicativo strettamente limitato alla sola casella mittente, verificare con l'amministratore Microsoft 365 il modello di autorizzazione Exchange Application RBAC e l'assenza di concessioni tenant-wide non necessarie. Il secret è cifrato, mai restituito. Il servizio usa client credentials HTTPS e `POST /v1.0/users/{sender}/sendMail`; HTTP 202 indica accettazione della richiesta, non consegna. Eseguire Test invio a un indirizzo di prova. Non cambia SMTP delle caselle PEC, non abilita invii PEC tramite Graph. Riferimenti Microsoft: https://learn.microsoft.com/graph/api/user-sendmail e https://learn.microsoft.com/exchange/permissions-exo/application-rbac. Tenant/provider reali non ancora collaudati.
+
+## Web Push
+L'admin abilita Web Push con un contatto email; viene generata e cifrata la chiave privata VAPID. L'operatore deve dare consenso dal browser in Preferenze > Notifiche e registrare il dispositivo. Servono HTTPS, service worker attivo e browser/OS compatibili. Le iscrizioni sono legate alla sessione; dopo scadenza/logout può essere necessario riattivare. Massimo cinque dispositivi per utente, disattivazione centrale revoca le iscrizioni. Endpoint HTTPS esattamente FCM, Mozilla e Apple; redirect vietati. Payload push generico con sola lingua: nessun mittente, oggetto, casella o ID. Categorie abilitate: nuove PEC, assegnazioni, errori di sincronizzazione e quota; gli amministratori autorizzati possono ricevere anche avvisi di piattaforma. La coda separata ricontrolla sessione, policy MFA, ACL e assegnazione prima di inviare; scadenza job 5 minuti e TTL provider 60 s, esito incerto senza retry. Il service worker non memorizza messaggi o invii offline. Notifiche reali Chrome/Firefox/Safari e iOS/Android da verificare.
+
+## Riferimenti operativi
+
+[SMTP, Exchange e Microsoft Graph](system-mail.md) · [Notifiche Web Push e permessi browser](push-settings.md) · [Preferenze utente e notifiche per casella](preferences-reference.md)
+
+## Separare evento, autorizzazione e canale
+
+Prima prova che l'evento sia generato per un destinatario autorizzato: per una PEC controllata verifica assegnazioni e grant, per errore sync/quota i diritti effettivi. Poi controlla configurazione globale del canale, preferenze utente, singola casella e consenso browser. Se l'avviso appare in-app ma non email, il problema è nel percorso email (provider, coda, impostazioni) e non necessariamente nella sync PEC; se manca push, verifica sottoscrizione e origin. Usa un account test e un solo evento per prova, non disattivare la sicurezza o inviare PEC ripetute. Documenta il risultato e le preferenze salvate. Il pannello operatore e la gestione dei dispositivi sono descritti nel [manuale notifiche](operator-notifications.md).

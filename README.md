@@ -20,15 +20,15 @@ Gestione della posta elettronica certificata, open source e self-hosted, per pri
 
 ## Installazione / Installation
 
-**Non ancora pubblicata / Not published yet.** The first approved release will provide digest-pinned Compose files and a minimal environment example for Docker Compose and Portainer (Docker Standalone). No local build or install scripts will be needed. The checked-in Compose files are development/reference definitions, not a public release manifest. Do not use legacy volume-mapping examples for a fresh install.
+**Non ancora pubblicata / Not published yet.** The first approved release will provide digest-pinned Compose files and a minimal environment example for Docker Compose and Portainer (Docker Standalone). No local build or install scripts will be needed. The checked-in Compose files are development/reference definitions, not a public release manifest. Use only the approved release assets for a fresh installation.
 
-La documentazione ufficiale sarà disponibile per versione su [docs.xtrapec.it](https://docs.xtrapec.it/). / The official versioned documentation will be available at [docs.xtrapec.it](https://docs.xtrapec.it/). [IT](docs/content/index.md) · [EN](docs/content/en/index.md).
+La documentazione ufficiale sarà disponibile per versione su [docs.xtrapec.it](https://docs.xtrapec.it/). / The official versioned documentation will be available at [docs.xtrapec.it](https://docs.xtrapec.it/). [IT](docs/content/it/index.md) · [EN](docs/content/en/index.md).
 
 ## Development and release / Sviluppo e rilascio
 
 - `develop`: changes and CI; `stable`: stable integration branch, not proof of a release.
 - CI checks backend/PostgreSQL, frontend, localization and docs. Candidate image builds are explicit, private and non-publishing.
-- Public distribution requires immutable reviewed artifacts, real QA, security, backup/restore and verified documentation. See [candidate workflow](docs/content/first-release-candidate.md) / [EN](docs/content/en/first-release-candidate.md).
+- Public distribution requires immutable reviewed artifacts, real QA, security, backup/restore and verified documentation. See [candidate workflow](docs/content/it/first-release-candidate.md) / [EN](docs/content/en/first-release-candidate.md).
 - [0.8.2 release notes](RELEASE_NOTES_0.8.2.md) describe the development candidate.
 
 ## Support / Sostegno

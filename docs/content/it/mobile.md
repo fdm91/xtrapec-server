@@ -1,0 +1,30 @@
+# Mobile, PWA e preferenze
+
+## Usare da smartphone e tablet
+
+Apri l'origin HTTPS nel browser e accedi normalmente. Se il browser consente l'installazione PWA, usa la funzione installa/aggiungi alla Home; non scaricare APK di terze parti. PWA non significa che l'intero archivio PEC è disponibile offline. Dopo aggiornamenti, riapri l'app se il frontend risulta obsoleto; non cancellare dati locali prima di assicurarti di non perdere bozze. In Preferenze scegli lingua, tema, notifiche e le impostazioni personali consentite. Consenti push solo su un dispositivo fidato, verifica notifiche disabilitate o revocate e blocca lo schermo. Su dispositivi condivisi non usare Ricordami e termina la sessione.
+
+## Approfondimento
+
+
+Le liste diventano schede a larghezza schermo fino a 768 CSS px: mittente, oggetto, stato, data, etichette e azioni rimangono nello stesso record. Le tabelle amministrative, audit, rubrica, bozze e campagne seguono la stessa struttura. Nessuna variazione di permessi o dati. Su desktop restano tabelle. In Arrivo e Inviate ricerca, aggiornamento e Nuova PEC restano visibili; aprire **Filtri** per casella, stato, data, etichette, ricevute e **Filtri avanzati**. I filtri mantengono i propri valori e la paginazione continua sul server. Il pannello avanzato ha un distacco di 16 px dai filtri standard. Altri moduli adottano la stessa disclosure. I form lunghi di creazione sono richiudibili.
+
+## Installazione come app
+
+Usare il sito HTTPS in un browser compatibile. Android: aprire il menu di Chrome, selezionare Installa app o Aggiungi alla schermata Home; iOS: Safari, Condividi, Aggiungi alla schermata Home. I nomi delle voci dipendono dal browser. Logo ufficiale XtraPEC; il logo sidebar personalizzato non cambia l'icona installata. Non si tratta di un archivio offline: il service worker gestisce solo navigazioni `/`, sempre dalla rete, e mostra una pagina offline senza dati personali. API, allegati e operazioni SMTP non sono memorizzati o accodati.
+
+Dalla beta.19, il viewport touch richiede scala fissa senza opzione zoom applicativa; browser/OS possono ignorare il vincolo. Zoom desktop disponibile.
+
+## Conformità
+
+## Uso in mobilità: verifica pratica
+
+1. Accedi dall'URL HTTPS ufficiale con il tuo account. Apri il menu e raggiungi In arrivo. Scegli una casella e un filtro breve; apri la PEC dalla scheda, non dalla checkbox. La tabella adattata conserva le informazioni del record e il menu Azioni.
+2. In una lista lunga usa Filtri e paginazione, non fare scroll aspettandoti che tutte le pagine siano già scaricate. Prima di applicare azioni massive ricontrolla il numero selezionato e la pagina. Le azioni di risposta, invio e download rispettano gli stessi diritti del desktop.
+3. Per scrivere un messaggio con allegati, controlla che i file scelti dal gestore del dispositivo siano quelli corretti; se la rete è instabile salva bozza e controlla in Bozze che il file risulti incluso. Non lasciare il composer aperto per ore se un collega deve rispondere: il browser mobile può sospendere i timer di rinnovo lease.
+4. Per usare PWA, installa solo dall'origin ufficiale e usa il collegamento creato dal browser/OS. Quando la rete è assente, il service worker non mette PEC o invii in coda offline. Non ripetere un invio dopo ripristino rete prima di verificare Inviate.
+5. Su telefono aziendale blocca lo schermo, usa il fattore autorizzato e scegli la visibilità delle notifiche in base alla riservatezza. Su telefono condiviso termina la sessione, non abilitare Ricordami e verifica i download residui secondo policy. Revoca il dispositivo perso da un altro accesso autorizzato o tramite amministratore.
+
+## Distinguere problemi browser, rete e applicazione
+
+Se una pagina sembra obsoleta dopo un aggiornamento, verifica versione e riapri il portale dopo aver salvato le bozze. Un service worker non costituisce un archivio locale: non cercare di recuperare PEC dal suo cache. Se mancano opzioni di installazione, può dipendere dal supporto browser/OS; puoi continuare dal normale browser. Se mancano push, controlla l'autorizzazione sito e [notifiche](operator-notifications.md). Se un download non arriva, controlla il gestore download e i limiti; non disabilitare le protezioni del browser. In caso di timeout invio vale la stessa procedura di [riconciliazione](receipts.md) del desktop.

@@ -1,0 +1,65 @@
+# Backup and restore
+
+## Define a plan
+
+Establish RPO (tolerated data loss), RTO (recovery time), capacity, retention and owner. An office example is 24-hour RPO with daily backups, adapt to risk and verify through timed restore. Preserve DB, EML, configuration and keys; SQL dump without archive/key cannot fully recover. Protect an independent copy and test access periodically.
+
+## Application backup
+
+Enable `BACKUP_ENABLED` only after preparing mounts, storage, dedicated key and destination per [configuration](configuration.md). Keep `BACKUP_RESTORE_ENABLED=false` on normal systems; enable only on isolated recovery after target checks. In Administration → Backup configure plan, categories, destination and retention; schedule off-peak, run test and inspect outcome, hash, size and logs. Selective categories are not a full copy: verify plan includes all required data. Do not rely only on successful job status. For native backup and recovery see [disaster recovery](recovery.md).
+
+
+## Strategy
+Maintain coherent native PostgreSQL + EML/archive backup and separate configuration/keys, not DB only. Define RPO/RTO, independent copies, retention and restore drill. Keep application and backup keys offline separately. No secrets in repository. No schema downgrade by image tags alone.
+
+## Application backup
+Disabled by default. Provision private `/data/backups`, distinct recovery key at `/run/secrets/xtrapec_backup_key` (read-only, application UID 10001), capacity and free-space reserve; enable `BACKUP_ENABLED=true` after tests. In Administration > Backup and restore create config-only, data/archive or complete plan, select categories and destination. Local config-only short retention, manual download, verified NAS mount with `.xtrapec-backup-target`, or configured rclone remote. Set schedule/timezone and retention. Check checksum/completion, readback and restore; monitor errors. Authenticated encrypted logical `.xpb` is not `pg_dump` or legal preservation. Host keys, `.env`, external trust/CA and runtime sessions excluded; back them up separately. Incomplete or uncertain jobs are not valid backups.
+
+## Isolated restore
+Prepare PostgreSQL clone with different DB name, exact target schema and separate EML volume, stopped services and blocked provider egress. Set identical UUID marker in `xtrapec_restore_target` table and `.xtrapec-isolated-restore` file in clone volume; marker alone does not prove isolation. Mount target URL only in worker at `/run/secrets/xtrapec_restore_url`, volume `/recovery/mail`, original application and backup keys; enable `BACKUP_RESTORE_ENABLED` only in a controlled environment. Prepare/import archive, choose coherent categories, explicitly confirm with strong session. Transactional merge, no automatic PEC deletion; hash/PK/FK conflicts must fail. Recovery revokes sessions/tokens and disables sync/external channels: manually validate before cutover. Never restore into live. Verify counts, ACL, EML bytes/hash, audit, identities, mode and reconcile out-of-snapshot writes/sends.
+
+
+## Further reference
+
+
+## Destinations
+Local storage: config-only, mandatory 1-7 day retention. Browser download: manual encrypted streaming, temporary archive removed after server-side completion or 24h TTL; verify the downloaded SHA256, server completion cannot prove disk persistence. NFS/SMB/NAS: mount on Docker host then in API/worker at `/backup/remote`, create unique `.xtrapec-backup-target` marker on actual remote filesystem and existing writable dedicated subfolder; specify marker and relative path. Missing mount fails closed, not fallback to local.
+
+S3-compatible: AWS/Other, HTTPS endpoint (mandatory Other), region/access/secret key; bucket/prefix as relative plan path. Test each MinIO, Wasabi, B2 S3 deployment. SFTP: host/port/user, password or private key file and trusted `known_hosts` (relative to private `/run/backup-config`); remote shell disabled. SharePoint: rclone onedrive documentLibrary drive ID, root folder ID, OAuth token and optional client ID/secret; Microsoft Graph with minimum privileges. Google Drive: root folder ID, optional shared-drive ID, OAuth token and client ID/secret where required. Dedicated path. Do not use the project owner's Drive for installation backups.
+
+GUI accepts typed provider settings, encrypts credentials at rest and never returns them; temporary rclone configuration in `/dev/shm`, managed refresh token persisted encrypted. Obtain initial OAuth JSON (including refresh token) via authorized external `rclone config`/`rclone authorize`; no integrated consent wizard. Alternatively mount preconfigured private writable `rclone.conf` at `/run/backup-config/rclone.conf` with same TLS/host-key/folder constraints. Create new profile to replace an old one; old archives retain old association. Test destination writes/reads/deletes a probe. Real backup verifies remote full readback SHA256; transfer cost possible. No guarantee of provider durability, immutability or permanent deletion from trash. Configure least privileges, independent/WORM copies and provider policies separately.
+
+
+## Application recovery on a clone
+
+Never target live DB or resolving alias. Clone must use target schema `036_rule_run_reports`, different DB name, separate EML storage and matching UUID marker. DBA creates table `xtrapec_restore_target (marker text NOT NULL)` on recovery only and inserts one random UUID; write same UUID to `.xtrapec-isolated-restore` in clone EML root. Verify network/storage/destination separation and no clone writers first. Marker is not isolation proof.
+
+Mount protected DSN file `/run/secrets/xtrapec_restore_url:ro` and clone root `/recovery/mail` into recovery job worker only. Preserve original keys. In Backup and restore select Prepare restore for remote archive or Import `.xpb`; wait for verification, choose coherent categories and explicit confirmation/strong session. Logical merge by keys, rejects hash/FK/unique conflicts, does not automatically delete existing data. Category dependencies must exist; not destructive point-in-time restore. Sessions/tokens revoked and external channels/sync disabled in recovery: don't enable until acceptance. Reconcile uncertain sends, never replay. After checks set `BACKUP_RESTORE_ENABLED=false`, remove recovery mounts through controlled procedure; no automatic promotion. See [native DR](recovery.md).
+
+## Parameters — PlanIn
+
+Request contract reference, not necessarily UI labels. Defaults are request model defaults; saved values, UI and cross-field validators may impose additional conditions. Do not use internal APIs to bypass confirmations or permissions.
+
+| Parameter | Type / values | Schema default | Declared constraints | Meaning |
+|---|---|---|---|---|
+| `name` | `str` | `Required` | `min_length=1, max_length=120` | Display name in the relevant list. |
+| `groups` | `list[str]` | `Required` | `min_length=1, max_length=len(GROUPS)` | Backup groups allowed by contract; select coherent dependencies. |
+| `destination` | `Literal['local', 'download', 'mount', 's3', 'sftp', 'sharepoint', 'gdrive']` | `'local'` | — | Backup destination; local/download/mount/s3/sftp/sharepoint/gdrive with different constraints. |
+| `remote` | `str` | `''` | `max_length=64` | Configured remote alias or target identifier, required for remote destinations. |
+| `path` | `str` | `''` | `max_length=1024` | Safe relative target path, no absolute path or traversal. |
+| `retention_days` | `int \| None` | `7` | `ge=1` | Local 1–7 days and config only; remote >=1 days or null no expiry; download null. |
+| `scheduled` | `bool` | `False` | — | Enable daily backup schedule; download is manual only. |
+| `hour` | `str` | `'03:00'` | `pattern='^(?:[01][0-9]\|2[0-3]):[0-5][0-9]$'` | Local HH:MM backup time. |
+| `timezone` | `str` | `'Europe/Rome'` | `max_length=100` | IANA timezone, e.g. Europe/Rome; check DST. |
+
+## Operational references
+
+[Backup destination profiles](backup-profiles.md)
+
+## Backup acceptance worksheet before scheduling
+
+For each plan record included/excluded categories, destination, time/time zone, retention, recovery key and staging capacity. Run authorized test backup, inspect job state, size, SHA and destination; read independent copy without changing catalogue. Ready does not equal restore: restore in isolated environment with original keys and check DB, EML, attachments, audit, grants, users, included settings and receipts. Measure actual duration and latest recoverable point. Config-only does not include full PEC archive; for DR retain coherent DB/files/config/keys. Configure retention only after checking it cannot remove sole recoverable copy; keep independent plan outside server. Do not delete spool/jobs from DB to resolve backup error. During restore isolate worker and providers so historical archive does not trigger duplicate sends.
+
+## Historical runs and schema 036 backups
+
+Application backups do not export `rule_runs`, `rule_run_items` or `rule_run_results`; transient jobs are cleared on restore. A coherent physical backup includes those tables. Download needed reports before the seven-day expiry, retain them in authorized storage according to policy and finish or cancel jobs before freeze. Data recovery does not reconstruct expired application reports. The decoder supports 035 and compatible older versions, but the current target must use schema 036 and the original key.

@@ -1,154 +1,240 @@
-> **RC6 (development):** [Rules, search, notifications and account recovery](account-recovery-040rc6.md). Schema 029, guarded recovery, public release not approved. Older conflicting instructions are historical.
-
-> **RC4 development:** see [0.4.0-rc.4 acceptance fixes](acceptance-fixes-040rc4.md) for effective assignments, focused dialogs, historical replies and settings search. Schema 027 unchanged; not approved for distribution. Earlier notices are historical.
-
-> **Current 0.4.0-rc.1:** [development source, collaboration and PST](collaboration-040rc1.md). Do not deploy. RC2 publication paused; older instructions historical. Synthetic demo before stable.
-
-> **Current status — 0.3.0-rc.2 release candidate, not stable:** beta.30 agreed checks passed 11/11; fresh RC1 QA, security review and approval required. See [updates and compatibility](upgrades-rc1.md). Prior version instructions are historical.
-
-> **Current status — beta.29 candidate (2026-11-25):** beta.28 backend regression and isolated PostgreSQL smoke passed; residual HIGH/CRITICAL findings block publication. Beta.29 hardening is a source candidate pending build and acceptance. See [security](security.md) and [roadmap](roadmap.md). Earlier entries are historical.
-
-## Beta.28 — QA low-memory
-
-The 6 GiB hard runner gate was removed at the maintainer’s request (2 GB VPS). Low-memory mode is automatic below that threshold (build 1024 MiB, regression/scanner 768 MiB, limited CPU); override with `QA_LOW_MEMORY=1` and the `QA_BUILD_MEMORY`, `QA_RUN_MEMORY`, `QA_SCAN_MEMORY`, `QA_CPUS` environment variables. Build limits depend on the Docker builder. Monitor RAM, swap and disk space, run in a quiet window, and stop if resource pressure threatens existing services. No concurrent heavy workload or full PostgreSQL run. No deploy or production volume mounts. OOM, build/test errors and incomplete scans remain blocking; HIGH/CRITICAL gate unchanged.
-
-**PostgreSQL QA (2026-11-25):** maintainer's full run built the runner, but `createdb` failed on the Unix socket before application testing. Likely cause: the readiness probe detected the transient initialization postmaster. QA script now waits for an authenticated TCP `SELECT 1`, uses TCP for all PostgreSQL administration, sets a connection timeout, and preserves diagnostic logs and state before cleanup. Shell syntax and the simulated-Docker success path passed; real PostgreSQL acceptance remains unverified. Run on a separate adequately provisioned lab host, never the live 2 GB VPS. No image or schema changes.
-
-> **Beta.27 evidence update (2026-11-25):** actual npm lockfile and image SBOMs received; npm audit clean, image vulnerability gate BLOCKED, PostgreSQL smoke evidence missing. See [roadmap](roadmap.md). planned repository: https://github.com/fdm91github/xtrapec.
-
-[System requirements and capacity planning](system-requirements.md).
-
----
-
-## Beta.27 — Build and acceptance
-
-Run `bash scripts/build_local_0.3.0-beta.27.sh` (build only, real npm lockfile and `npm ci`), then `bash scripts/qa_pg_030b27.sh smoke` and `bash scripts/security_review_030b27.sh` in a lab. Full 500k/15k test requires dedicated resources. Preserve current stack/mounts and BACKUP_* settings; schema 023 unchanged. No deployment before acceptance.
-
----
-
-## Beta.25 upgrade
-
-Build `bash scripts/build_local_0.3.0-beta.25.sh`; migration 021→022 on clone, same stack and keys. Audit retention/syslog off by default. Optional custom CA with `SYSLOG_CA_FILE` and read-only API/worker mount. Test collector actual storage before enabling expiry. Matched pre-upgrade DB/EML backup and isolated restore required. Admin backup system remains roadmap.
-
-> **0.3.0-beta.24 — Development preview.** Schema 021 unchanged; preserve stack, EML, UID and keys. Default WORKER_MODE=combined, WORKER_IMAP_CONCURRENCY=1. Separate roles only after isolated PG tests, shared storage and all beta.24+ workers. Controlled evidence import and independent mounts. Donation URL is release-source only. Follow beta24 upgrade, build and isolated restore.
-
----
-
-> **0.3.0-beta.23 — Development preview.** Beta.23 new installations only: `python3 scripts/setup_new_instance_030b23.py` creates a new private .env, never deploys or overwrites. Upgrade additive 020→021, backup and clone restore, preserve mount/key and resolved lockfile, one coordinator. Optional PEC_HISTORICAL_BUNDLE/PEC_TSA_BUNDLE/PEC_TIMESTAMP_DIR read-only evidence mounts, AUDIT_CHECKPOINT_DIR/INTERVAL_HOURS independent mount off by default, WORKER_IMAP_CONCURRENCY=1 until tested.
-
----
-
-> **Beta.22 (development preview)** — Personal Security, sessions and sign-in email, unified route titles, hover help and shared spacing. Schema 020. Full acceptance and RC1 gates remain open. Older sections are historical.
-
-Use beta.22 build and backup helpers and verify_restore_030b22.sh; additive 019→020 on PostgreSQL clone first. Keep key/mounts/EML. SESSION_HOURS is capped fallback until first saved session policy. Production HTTPS/Secure cookies required.
-
----
-
-> **Beta.19 update:** [theme, integrations, campaigns and test limits](integrations-030b19.md). Conflicting descriptions of previous betas are historical.
-
-> Beta.21 (development preview): [Administration, monitoring and reliability](administration-030b21.md). Design Policy v2.5, optional secondary LDAP with TCP failover, automatic snapshot monitoring, sampled audit and external checkpoint, no-replay reconciliation and new PEC rule conditions. Additive schema 019. Real validation, historical trust, single-worker restriction and RC1 gates remain.
-
-
-**0.3.0-beta.20 update (development preview):** [Reliability, performance and settings](reliability-030b20.md). Flat settings/direct LDAP; PostgreSQL indexes and word search, API cursors, operations/HMAC audit, worker guard, exact MIME and receipt reconciliation. Optional current-time CA/CRL checks, not historical/legal validation. Synthetic SQLite benchmark only; real provider/PG, tracked lockfile/build, restore and security assessment remain RC1 gates. Older sections describe historical releases.
-
-
-> **Beta.16 — current update:** Beta.16: build_local_0.3.0-beta.16.sh, test 014→015 on a clone and preserve key/volumes. Full build and lockfile pending. [Full guide](identity-roles-030b16.md).
-
-### Beta.13 update
-
-## Beta.14 build-host npm lockfile
-
-`bash scripts/build_local_0.3.0-beta.14.sh` reuses a validated resolved lockfile from beta.13/.12/.11 or automatically generates it with an ephemeral Node 22 container. Frontend Docker builds use `npm ci`. Commit the generated lockfile to official source before publishing; `node scripts/check_release_lockfile.cjs` blocks publication without it. The build script does not update Portainer.
-
-The additive `013_imap_sources_archive` migration needs PostgreSQL clone testing, coherent backup/restore and a reproducible npm lockfile. `scripts/prepare_lockfile_0.3.0-beta.13.sh` safely reuses a prior verified lockfile only if dependencies match. No live Portainer deployment is performed by this development package.
-
-### Beta.12 reproducible build and upgrade
-
-The beta.11 Docker build passed on the operator's Ubuntu host using an npm lockfile generated there. Beta.12 has identical npm dependencies, so reuse that lockfile and update its package version metadata before `npm ci`; preserve it as part of the canonical source archive. Follow the beta.12 upgrade guide: coherent tested PostgreSQL+EML recovery, PostgreSQL-clone Alembic `011→012`, same Portainer stack without worker for preflight, only then one worker after verification.
-
-
----
-
-> **Beta.11 deployment prerequisite:** pin `0.3.0-beta.11` Docker images; migrate a PostgreSQL clone to `011_bulk_access_ui`; commit `frontend/package-lock.json` and use `npm ci`, restore-test the matching database and EML backup, then update only the existing `xtrapec` Portainer stack.
-
-> **0.3.0-beta.9 development update (24 November 2026):** opt-in read-only IMAP Sent/archives, multiple user/group assignments, independent system SMTP alerts, quotas and LDAP safeguards are implemented in source. See [Enterprise operations](enterprise-operations-030b9.md) for API, safety and limitations. **Not deployed; live integration tests pending.** Previous sections document earlier releases.
-
-# Installation and safe upgrade
-
-**0.3.0-beta.3 preview:** clickable Overview counters, server pagination, email recipient chips, large attachments (20 MB each/100 MB total), nested rules, TOTP MFA and WebAuthn passkeys pending live HTTPS verification. [Read the beta 2 guide](beta-2-updates.md).
-
-XtraPEC uses PostgreSQL 17, FastAPI/Python 3.13, a single IMAP worker, and a React/Nginx frontend. Only the frontend should be exposed via a trusted HTTPS reverse proxy. For local testing, the published port is `127.0.0.1:8088`.
-
-To upgrade from **0.2.0** to **0.3.0-beta.1**, on the maintainer's Ubuntu host keep all sources under `/opt/xtrapec/XtraPEC_vX.Y.Z/` and backups outside the source under `/opt/xtrapec-backups/`.
-
-1. Record the current image digests and configuration, **stop only the XtraPEC worker**, ensure no new SMTP sends or draft writes, and take a consistent PostgreSQL + EML archive backup. Store the unchanged Fernet key independently; perform a restore drill on an isolated environment.
-2. Extract the new source into a new versioned directory; do not overwrite 0.2.0. Run `bash scripts/build_local_0.3.0-beta.1.sh`. The script builds two new pinned local images and does not deploy.
-3. In Portainer, **update the existing** `xtrapec` stack using `config/compose.portainer-0.3.0-beta.1-preflight.yaml`, keeping all environment values and named volumes. Do not recreate volumes or use `docker compose down -v`.
-4. Verify migration exit code 0, health endpoint reports version, logins, saved mailboxes, incoming body rendering, search, receipts, filters, language switching, and attachments. This beta adds **no schema migrations** beyond `003_inapp_notifications`.
-5. After testing with a dedicated mailbox and confirming a backup, switch the **same** stack to `config/compose.portainer-0.3.0-beta.1-sync.yaml` to run **one** worker.
-
-Do not blindly downgrade PostgreSQL; restoring a matching DB/EML snapshot is the required recovery option after incompatible changes. GitHub/Docker Hub publication is prepared but **not active** until repository ownership, credentials and CI tests are configured.
-
-## Beta.3 build dependency correction (FIX1)
-
-The original beta.3 source pinned `cryptography==46.0.4`, conflicting with `webauthn==3.0.1`. FIX1 pins `cryptography==49.0.0`. Build from `/opt/xtrapec/XtraPEC_v0.3.0-beta.3`. On existing installations the Compose project remains named `megapec` for volume compatibility; do not create an `xtrapec` project or rotate the Fernet key.
-
-
-## Beta.4 — groups, permissions and passkeys
-
-See [Identity, groups, LDAP and passkeys](identity-groups-ldap-030b4.md). Mailbox access is scoped to explicit user and group grants. WebAuthn passkeys require a matching secure HTTPS origin and RP ID.
-
-
-## Beta.15 — Personalization and Design Policy
-
-Beta.15 local build script reuses/generates a compatible lockfile; commit it for release. Test additive migration 014 on a PostgreSQL clone and restore DB+EML before upgrading existing stack; keep encryption key.
-
-
-> **Beta.17 — Mobile/PWA:** responsive record cards at <=768 CSS px, shared collapsible filters with 16 px separation, HTTPS online-only PWA, official icon, default touch zoom restriction with local accessibility preference. No API/ACL/schema changes. See [mobile guide](mobile-pwa-030b17.md) and QA; full build and device verification pending.
-
-## Beta.26 update — Selective backup and recovery
-
-Integrated Administration backup/restore with 12 categories, local/remote destinations, scheduling, retention and monitoring; disabled by default. Restore only to isolated clone with recent MFA/passkey and compatibility checks, no replay. Separate encryption/recovery key; preserve app key, independent external copies and native backups. Actual provider, PostgreSQL and DR tests remain required. [Full guide](backup-restore-030b26.md).
-
-
-**Beta.29:** see [Hardening, acceptance and disaster recovery](security-hardening-030b29.md). No PEC workflow change; QA candidate not approved for deployment.
-
-## Beta.30 update
-
-[External PostgreSQL, version information and host storage monitoring](features-030b30.md). QA candidate, do not distribute; additive schema 024, security gate remains blocked.
-
-
-**0.4.0-rc.2 (development):** [HTML composition, sent visibility, receipts, API and upgrade](composition-visibility-040rc2.md). No approved deployment or publication.
-
-RC3 adds runtime schema 027 only; see [upgrade and acceptance](impersonation-040rc3.md). Development checkpoint, not approved for deployment.
-
-
-> RC5 (development): permanent first-run mode, private mailbox ACLs, migration 028, contact conversations and All default. See [RC5](installation-modes-040rc5.md).
-
-
-> 0.6.0: see [Changes 0.6.0](changes-060.md) for new policies, encryption, API compatibility and mandatory migration.
-
-
-## 0.7.0 update
-
-See [0.7.0 changes](changes-070.md) for compact lists, mailbox signature distribution, fresh administrative proof and encrypted backup compatibility.
-
-
-### 0.7.1: upgrade
-
-Additive migration 034. Preserve encrypted volumes and keys, complete isolated QA and backup before deployment approval. Do not replace actual Compose with development Compose; see upgrade guide.
-
-
-## 0.8.0 update
-
-See [rules, LDAP, assignments and compatibility](changes-080.md) for new behavior and acceptance limits.
-
-
-## 0.8.1 update
-
-Additive schema 036; no new env/volumes. Coherent backup, clone and acceptance required before upgrade. See [0.8.1 guide](changes-081.md).
-
-
-## 0.8.2 update
-
-Use synthetic data to check rejection, administrator/direct and group manager access, operator/Read Only denial, reassignment/clear, retention, IT/EN list and detail, hover/focus/tap and inert text. Retain 0.8.1 images and coherent backup; no DB, network, environment or key changes. Build and test from the separate new SOURCE; do not update Portainer or publish until required gates pass. Application rollback to 0.8.1 does not require schema downgrade if configuration/data remain compatible; evaluate backup and subsequent writes on incident. No Personal, website, demo or NPM changes. Publication and production remain blocked until all gates, including reviewed HTTPS documentation bound to exact commit/digests.
+# Docker Compose installation
+
+## 1. Select a package
+
+These files are adapted from the 0.8.2 source Compose files for isolated new installations. Approved local images are required; no unverified tag pulls or deployment-time builds. The original reference template is available separately. For existing installations see [upgrades](upgrade.md).
+
+| Topology | Download |
+|---|---|
+| Integrated PostgreSQL | [compose.integrated.yaml](../downloads/compose.integrated.yaml) |
+| External PostgreSQL | [compose.external.yaml](../downloads/compose.external.yaml) |
+| Environment | [env.example.txt](../downloads/env.example.txt) |
+| Original reference | [compose.prod.yaml](../downloads/source-compose.prod.yaml) · [external](../downloads/source-compose.external.prod.yaml) |
+
+Integrated starts `db`, `migrate`, `api`, `worker`, `web`; external omits `db`. Migrator must exit 0 before API startup. The worker handles synchronization, sending and other queues. Web binds `127.0.0.1:8088` by default; DB and API are not published. A containerized proxy should use the [Portainer](portainer.md) template instead.
+
+## 2. Prepare the files
+
+Choose a new project name and dedicated directory. Download the Compose and environment example from the table, verify the version and transfer to the server. Integrated example:
+
+```bash
+mkdir -p /opt/xtrapec-new
+cd /opt/xtrapec-new
+umask 077
+cp env.example.txt .env
+chmod 600 .env
+```
+
+Edit `.env` locally; replace **all** applicable `CHANGE_ME` values. External DB variables are not needed for integrated topology. Generate unique secrets, never reuse another installation's key. Generate a Fernet-compatible key and random DB password:
+
+```bash
+python3 -c 'import secrets,base64;print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())'
+openssl rand -hex 32
+```
+
+Store both in a secret manager. Set a controlled bootstrap email and unique password. Never publish `.env` or screenshots of secrets. Configure HTTPS RP ID and origin (replace `pec.example.invalid` and `https://pec.example.invalid`). See [environment reference](configuration.md).
+
+## 3. Preflight without startup
+
+Set `XTRAPEC_API_IMAGE`, `XTRAPEC_WEB_IMAGE`, `XTRAPEC_POSTGRES_IMAGE` to the exact approved, locally loaded image references. Verify each using `docker image inspect REFERENCE`. Candidates do not imply published tags; obtain source and built images through the maintainer's QA process, never use `latest`. Stop if any image is missing.
+
+```bash
+docker compose -p xtrapec-new -f compose.integrated.yaml --env-file .env config --quiet
+docker compose -p xtrapec-new -f compose.integrated.yaml --env-file .env config --images
+docker ps --format 'table {{.Names}}	{{.Status}}'
+docker volume ls
+ss -lnt
+```
+
+Ensure project and volumes are new, loopback port free and no conflicts. Do not print full `docker compose config`: it contains secrets. For external DB complete its chapter and replace the filename in commands.
+
+## 4. Start without the worker
+
+```bash
+docker compose -p xtrapec-new -f compose.integrated.yaml --env-file .env up -d --pull never db migrate api web
+docker compose -p xtrapec-new -f compose.integrated.yaml --env-file .env ps -a
+docker compose -p xtrapec-new -f compose.integrated.yaml --env-file .env logs --tail 80 migrate api web
+curl -fsS http://127.0.0.1:8088/api/health
+```
+
+Omit `db` for external DB. Migrator must be `Exited (0)`, API healthy and web reachable. Do not bypass dependencies or failed migrations. Configure HTTPS before login, complete [first access](first-access.md), verify account permissions and intended test mailbox. Never enter real credentials in a demo.
+
+## 5. Enable the worker when authorized
+
+Only after checks, with no competing coordinator on this DB and a test mailbox configured:
+
+```bash
+docker compose -p xtrapec-new -f compose.integrated.yaml --env-file .env up -d --pull never worker
+docker compose -p xtrapec-new -f compose.integrated.yaml --env-file .env logs --tail 80 worker
+```
+
+The worker can perform real external actions. Test synchronization, download and one test PEC to a consenting recipient. Verify receipts, audit and backup. Stop a new instance using `docker compose -p xtrapec-new -f compose.integrated.yaml stop`; do not use `down -v`, `prune` or deletion. [Acceptance](acceptance.md) remains mandatory.
+
+
+## Complete integrated Compose
+
+The block below is identical to this version's download. Use the complete file without removing dependencies, networks or volumes. Set variables before starting.
+
+```yaml
+# XtraPEC 0.8.2 - NEW ISOLATED INSTALLATION ONLY / NUOVA INSTALLAZIONE ISOLATA
+# Local approved images required. No automatic pull or build. Do not overwrite existing stacks.
+x-backend-env: &backend-env
+  DATABASE_MODE: integrated
+  POSTGRES_HOST: db
+  UPDATE_IMAGE_NAMESPACE: ${UPDATE_IMAGE_NAMESPACE:-}
+  UPDATE_AUTO_CHECK: ${UPDATE_AUTO_CHECK:-false}
+  UPDATE_CHANNEL: ${UPDATE_CHANNEL:-latest}
+  HOST_STORAGE_MONITOR_ENABLED: ${HOST_STORAGE_MONITOR_ENABLED:-false}
+  POSTGRES_DB: ${POSTGRES_DB:?Configure POSTGRES_DB}
+  POSTGRES_USER: ${POSTGRES_USER:?Configure POSTGRES_USER}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Configure POSTGRES_PASSWORD}
+  APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:?Configure APP_ENCRYPTION_KEY}
+  BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
+  BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+  COOKIE_SECURE: ${COOKIE_SECURE:-true}
+  STORAGE_ROOT: /data/mail
+  BACKUP_ENABLED: ${BACKUP_ENABLED:-false}
+  BACKUP_RESTORE_ENABLED: ${BACKUP_RESTORE_ENABLED:-false}
+  BACKUP_RESTORE_URL_FILE: /run/secrets/xtrapec_restore_url
+  BACKUP_RESTORE_ROOT: /recovery/mail
+  BACKUP_MAX_BYTES: ${BACKUP_MAX_BYTES:-107374182400}
+  BACKUP_MIN_FREE_BYTES: ${BACKUP_MIN_FREE_BYTES:-2147483648}
+  BACKUP_ROOT: /data/backups
+  BACKUP_KEY_FILE: /run/secrets/xtrapec_backup_key
+  BACKUP_RCLONE_CONFIG: /run/backup-config/rclone.conf
+  BACKUP_MOUNT_ROOT: /backup/remote
+  MAX_MESSAGE_BYTES: ${MAX_MESSAGE_BYTES:-150000000}
+  APP_WEBAUTHN_RP_ID: ${APP_WEBAUTHN_RP_ID:-}
+  APP_WEBAUTHN_ORIGIN: ${APP_WEBAUTHN_ORIGIN:-}
+  PEC_TRUST_BUNDLE: ${PEC_TRUST_BUNDLE:-}
+  PEC_HISTORICAL_BUNDLE: ${PEC_HISTORICAL_BUNDLE:-}
+  PEC_TSA_BUNDLE: ${PEC_TSA_BUNDLE:-}
+  PEC_TIMESTAMP_DIR: ${PEC_TIMESTAMP_DIR:-}
+  WORKER_MODE: ${WORKER_MODE:-combined}
+  WORKER_IMAP_CONCURRENCY: ${WORKER_IMAP_CONCURRENCY:-1}
+  SYSLOG_CA_FILE: ${SYSLOG_CA_FILE:-}
+  AUDIT_CHECKPOINT_DIR: ${AUDIT_CHECKPOINT_DIR:-}
+  AUDIT_CHECKPOINT_INTERVAL_HOURS: ${AUDIT_CHECKPOINT_INTERVAL_HOURS:-0}
+
+services:
+  db:
+    image: ${XTRAPEC_POSTGRES_IMAGE:?Use the exact PostgreSQL digest from the release manifest}
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?}
+      POSTGRES_USER: ${POSTGRES_USER:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [appnet]
+
+  migrate:
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    image: ${XTRAPEC_API_IMAGE:?Set exact published image reference from upgrade manifest}
+    pull_policy: never
+    environment: *backend-env
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      db: { condition: service_healthy }
+    restart: "no"
+    networks: [appnet]
+
+  api:
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    image: ${XTRAPEC_API_IMAGE:?Set exact published image reference from upgrade manifest}
+    pull_policy: never
+    restart: unless-stopped
+    environment: *backend-env
+    volumes:
+      - mail_data:/data/mail
+      - backup_data:/data/backups
+      # Optional operator-provisioned mounts; enable BACKUP_ENABLED only after setup.
+      # - /private/xtrapec-backup-key:/run/secrets/xtrapec_backup_key:ro
+      # - /private/xtrapec-rclone:/run/backup-config
+      # - /mnt/backup:/backup/remote
+      # Optional recovery clone ONLY on worker; separate DB and volume.
+      # - /private/xtrapec-restore-url:/run/secrets/xtrapec_restore_url:ro
+      # - /mnt/xtrapec-recovery-mail:/recovery/mail
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=5)"]
+      interval: 15s
+      timeout: 8s
+      retries: 6
+    networks: [appnet]
+
+  worker:
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    image: ${XTRAPEC_API_IMAGE:?Set exact published image reference from upgrade manifest}
+    pull_policy: never
+    restart: unless-stopped
+    command: ["python", "-m", "app.worker"]
+    environment: *backend-env
+    volumes:
+      - mail_data:/data/mail
+      - backup_data:/data/backups
+      # Optional operator-provisioned mounts; enable BACKUP_ENABLED only after setup.
+      # - /private/xtrapec-backup-key:/run/secrets/xtrapec_backup_key:ro
+      # - /private/xtrapec-rclone:/run/backup-config
+      # - /mnt/backup:/backup/remote
+      # Optional recovery clone ONLY on worker; separate DB and volume.
+      # - /private/xtrapec-restore-url:/run/secrets/xtrapec_restore_url:ro
+      # - /mnt/xtrapec-recovery-mail:/recovery/mail
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    networks: [appnet]
+
+  web:
+    security_opt: ["no-new-privileges:true"]
+    image: ${XTRAPEC_WEB_IMAGE:?Set exact published image reference from upgrade manifest}
+    pull_policy: never
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${APP_HTTP_PORT:-8088}:80"
+    depends_on:
+      api: { condition: service_healthy }
+    networks: [appnet]
+
+networks:
+  appnet:
+volumes:
+  backup_data:
+  postgres_data:
+  mail_data:
+```
+
+
+## Obtaining images (verified source)
+
+Before image publication a maintainer can build the candidate from an authorized source archive. Use a separate build host with adequate storage/RAM, verify external SHA256 and internal manifest, enter extracted version 0.8.2. The exact development QA script is:
+
+```bash
+sha256sum -c SOURCE_SHA256SUMS.txt
+QA_LOW_MEMORY=1 bash scripts/check_development_082.sh
+```
+
+Runner builds unique QA tags from locally pinned bases without automatic pulls, runs isolated SQLite migrations/regression and generates evidence ZIP. Exit 3 means development PASS only with public gate blocked; exit 2 means error. Image IDs are in `images.txt`; never retag or assume production readiness. Validate PostgreSQL 17, browser and security first. Once approved transfer images with `docker save`/`docker load`, verify ID/digest and fill Compose references. Future releases use published images with verified release manifest. Intended repository: https://github.com/fdm91github/xtrapec; published tags/images are not established here.
+
+## Operational references
+
+[Deployment selection and first installation](deployment-path.md) · [Network, firewall and HTTPS exposure](network-production.md) · [Production acceptance and checks](production-checklist.md) · [Versions, tags and channels](release-channels.md)
+
+## Interpret first startup
+
+Using the project and file chosen above, run `docker compose -p xtrapec-new -f compose.integrated.yaml --env-file .env ps -a` (use actual external DB file if applicable). Integrated DB must be healthy; migrate must finish with exit code 0; API/web must be running and healthy. Migrator is a one-shot process: `Exited (0)` is expected, not a reason for continuous restart. Migration failure blocks writers; do not use `alembic stamp` to bypass it. Read relevant logs only and never share interpolated configuration dumps.
+
+Check local web from the host, for example `curl -fsS http://127.0.0.1:8088/api/health` if the selected template mapping and route apply. Then verify HTTPS proxy, owner login, mode and schema; ensure no worker is running yet. Before enabling sync prepare rights, test target, backups and provider checks. If installation fails, do not blindly delete volumes: identify those created by the new project, stop only that project and retain evidence/volumes. Correct the specific cause and resume from a consistent point. For migrated data use a recovery plan, not tag-only rollback.
+
+## Identifying the 0.8.2 REV2 artifact
+
+Verify the exact REV2 source archive and its manifest before preparing images. Embedded APP_VERSION is 0.8.2: do not replace it with 0.8.2-rev2. The suffix identifies candidate package revision, not a published stable tag. The `source-compose*.yaml` files are unchanged original source references; use the isolated-installation templates only after topology acceptance. Never import old private Portainer templates over an existing encrypted archive. For an existing instance follow [upgrade](upgrade.md).

@@ -71,8 +71,12 @@ for (const file of walkFiles(front)) {
   }
   scan(ast)
 }
-const required=['docs/RELEASE_NOTES_0.3.0-beta.10.md','docs/content/invii-massivi-030b10.md','docs/content/en/bulk-campaigns-030b10.md','docs/content/policy-autenticazione-030b10.md','docs/content/en/strong-auth-policies-030b10.md','docs/content/nuove-funzioni-030b2.md','docs/content/operazioni-pec-030b5.md','docs/content/en/mailbox-operations-030b5.md','docs/content/en/index.md','docs/content/en/beta-2-updates.md']
-required.push('docs/RELEASE_NOTES_'+JSON.parse(fs.readFileSync(path.join(root,'frontend/package.json'),'utf8')).version+'.md')
+// Check the current release and both complete, matching manuals; no unpublished version artifacts required.
+const version=JSON.parse(fs.readFileSync(path.join(root,'frontend/package.json'),'utf8')).version
+const current=['index','installation','portainer','requirements','configuration','administration','identity','auth','ldap','inbox','operator','campaigns','backup','recovery','api','endpoints','security','upgrade','release-notes','first-release-candidate']
+const required=['RELEASE_NOTES_'+version+'.md',...['it','en'].flatMap(lang=>current.map(slug=>'docs/content/'+lang+'/'+slug+'.md'))]
 for(const f of required) if(!fs.existsSync(path.join(root,f))) errors.push(`Release documentation missing: ${f}`)
+const pages=lang=>fs.readdirSync(path.join(root,'docs/content',lang)).filter(f=>f.endsWith('.md')).sort()
+if(JSON.stringify(pages('it'))!==JSON.stringify(pages('en'))) errors.push('Italian/English documentation page inventories differ')
 if (errors.length){ console.error('[i18n/docs] FAIL\n'+errors.join('\n'));process.exit(1) }
 console.log(`[i18n/docs] PASS: ${used} translated literals, ${translated.size} EN entries, IT/EN key parity and required docs`)
