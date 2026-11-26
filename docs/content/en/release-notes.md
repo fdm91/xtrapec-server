@@ -31,3 +31,7 @@ Message size accepts B, KB, MB or GB, converted to integer bytes: 1 KB = 1024 B,
 ## Acceptance status
 
 The maintainer reports acceptance of 0.8.2 REV2. This is not a stable publication: see [acceptance and limitations](acceptance.md) and [upgrades](upgrade.md). The portal identifies app version 0.8.2 and source revision REV2 separately.
+
+## Release preparation
+
+Updated IT/EN PWA checks and manual CI dispatch; application behavior is unchanged.

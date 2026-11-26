@@ -25,3 +25,9 @@ In enterprise mode a rejected assignment remains unmanaged and unassigned. In In
 
 ## Verification and upgrade
 Use synthetic data to check rejection, administrator/direct and group manager access, operator/Read Only denial, reassignment/clear, retention, IT/EN list and detail, hover/focus/tap and inert text. Retain 0.8.1 images and coherent backup; no DB, network, environment or key changes. Build and test from the separate new SOURCE; do not update Portainer or publish until required gates pass. Application rollback to 0.8.1 does not require schema downgrade if configuration/data remain compatible; evaluate backup and subsequent writes on incident. No Personal, website, demo or NPM changes. Publication and production remain blocked until all gates, including reviewed HTTPS documentation bound to exact commit/digests.
+
+## Preparazione della prima pubblicazione / First publication preparation
+
+IT: CI avviabile anche manualmente; il test isolato PWA ora verifica il testo generico IT/EN, la riservatezza del payload e il fallback. Nessuna modifica funzionale, di schema o di dipendenze.
+
+EN: CI can also be dispatched manually; the isolated PWA test now verifies generic IT/EN copy, payload privacy and fallback. No functional, schema or dependency changes.

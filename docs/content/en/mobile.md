@@ -13,7 +13,7 @@ At up to 768 CSS px every data list uses responsive record cards. Sender, subjec
 
 Open the HTTPS site in a compatible browser. Android Chrome: browser menu > Install app / Add to home screen; iOS Safari: Share > Add to Home Screen. Menu names vary. Official XtraPEC icon is independent of custom sidebar branding. This is an online-only PWA: its worker fetches root navigation from the network and shows a synthetic offline page; API, attachments and SMTP operations are not cached or queued.
 
-From beta.19, touch viewport requests fixed scaling with no in-app zoom option; browser/OS may override. Desktop remains zoomable.
+The touch viewport requests fixed scaling with no in-app zoom option; browser/OS may override. Desktop remains zoomable.
 
 ## Mobile workflow: practical check
 
@@ -26,3 +26,7 @@ From beta.19, touch viewport requests fixed scaling with no in-app zoom option; 
 ## Separate browser, network and application issues
 
 If a page appears stale after update, check version and reopen portal after saving drafts. A service worker is not a local archive: do not attempt to recover PEC from its cache. Missing installation options may reflect browser/OS support; the normal browser remains usable. For missing push check site permission and [notifications](operator-notifications.md). For missing downloads check download manager and limits; do not disable browser protection. Send timeouts require the same [reconciliation](receipts.md) as desktop.
+
+## Push notification privacy
+
+System notifications show only XtraPEC and a generic notice in Italian or English. They never include sender, subject, mailbox or message identifier; a missing or invalid payload falls back to Italian. Open XtraPEC and sign in to view details according to your permissions.

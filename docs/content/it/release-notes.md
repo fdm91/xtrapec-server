@@ -31,3 +31,7 @@ La condizione Dimensione messaggio accetta valore e unità B, KB, MB o GB. Il va
 ## Stato del collaudo
 
 Il manutentore riferisce collaudo della 0.8.2 REV2. Questa indicazione non equivale a pubblicazione stable: consultare [collaudo e limiti](acceptance.md) e [aggiornamenti](upgrade.md). Il portale identifica la versione applicativa 0.8.2 e la revisione sorgente REV2 separatamente.
+
+## Preparazione release
+
+Aggiornati i controlli PWA IT/EN e l’avvio manuale CI; comportamento applicativo invariato.

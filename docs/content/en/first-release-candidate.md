@@ -5,3 +5,7 @@ This is a 0.8.2 (REV2) candidate, not a published version. The maintainer may ma
 The first import preserves the REV2 license and behavior; only whitespace normalization, project documentation and CI tooling are separate changes.
 
 The repository contains only the current candidate manuals and active tooling. The full Alembic migration chain and regression tests remain intact. Earlier internal development versions are archived separately and are not supported public releases.
+
+## Explicit CI dispatch
+
+From the private repository run `gh workflow run ci.yaml --ref develop -R fdm91github/xtrapec`. Check `gh run list -R fdm91github/xtrapec --workflow ci.yaml --branch develop`. CI must succeed on the exact commit before starting `candidate.yaml`. No automatic publication.

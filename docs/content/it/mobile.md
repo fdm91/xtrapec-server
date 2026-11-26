@@ -13,9 +13,8 @@ Le liste diventano schede a larghezza schermo fino a 768 CSS px: mittente, ogget
 
 Usare il sito HTTPS in un browser compatibile. Android: aprire il menu di Chrome, selezionare Installa app o Aggiungi alla schermata Home; iOS: Safari, Condividi, Aggiungi alla schermata Home. I nomi delle voci dipendono dal browser. Logo ufficiale XtraPEC; il logo sidebar personalizzato non cambia l'icona installata. Non si tratta di un archivio offline: il service worker gestisce solo navigazioni `/`, sempre dalla rete, e mostra una pagina offline senza dati personali. API, allegati e operazioni SMTP non sono memorizzati o accodati.
 
-Dalla beta.19, il viewport touch richiede scala fissa senza opzione zoom applicativa; browser/OS possono ignorare il vincolo. Zoom desktop disponibile.
+Il viewport touch richiede scala fissa senza opzione zoom applicativa; browser/OS possono ignorare il vincolo. Zoom desktop disponibile.
 
-## Conformità
 
 ## Uso in mobilità: verifica pratica
 
@@ -28,3 +27,7 @@ Dalla beta.19, il viewport touch richiede scala fissa senza opzione zoom applica
 ## Distinguere problemi browser, rete e applicazione
 
 Se una pagina sembra obsoleta dopo un aggiornamento, verifica versione e riapri il portale dopo aver salvato le bozze. Un service worker non costituisce un archivio locale: non cercare di recuperare PEC dal suo cache. Se mancano opzioni di installazione, può dipendere dal supporto browser/OS; puoi continuare dal normale browser. Se mancano push, controlla l'autorizzazione sito e [notifiche](operator-notifications.md). Se un download non arriva, controlla il gestore download e i limiti; non disabilitare le protezioni del browser. In caso di timeout invio vale la stessa procedura di [riconciliazione](receipts.md) del desktop.
+
+## Riservatezza delle notifiche push
+
+La notifica di sistema mostra solo XtraPEC e un avviso generico, in italiano o inglese. Non contiene mittente, oggetto, casella o identificatore del messaggio; un payload assente o non valido usa il testo italiano. Apri XtraPEC e accedi per consultare i dettagli secondo i tuoi permessi.

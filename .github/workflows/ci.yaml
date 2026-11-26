@@ -1,5 +1,6 @@
 name: XtraPEC CI — tests, bilingual strings, documentation
 on:
+  workflow_dispatch:
   pull_request:
     branches: [develop, stable]
   push:

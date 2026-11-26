@@ -5,3 +5,7 @@ Questa è una candidata 0.8.2 (REV2) e non una versione pubblicata. Il workflow 
 La prima importazione conserva la licenza e il comportamento della REV2; normalizzazione di soli whitespace, documenti di progetto e strumenti CI separati.
 
 Il repository contiene esclusivamente i manuali della candidata corrente e gli strumenti attivi. Le migrazioni Alembic e i test di regressione restano completi. Le versioni interne precedenti sono archiviate separatamente; non sono release pubbliche supportate.
+
+## Avvio esplicito della CI
+
+Dal repository privato eseguire `gh workflow run ci.yaml --ref develop -R fdm91github/xtrapec`. Controllare `gh run list -R fdm91github/xtrapec --workflow ci.yaml --branch develop`. La CI deve terminare con successo sul commit esatto prima di avviare `candidate.yaml`. Nessuna pubblicazione automatica.
