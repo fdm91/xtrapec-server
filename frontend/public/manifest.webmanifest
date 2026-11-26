@@ -1,0 +1,32 @@
+{
+  "name": "XtraPEC",
+  "short_name": "XtraPEC",
+  "description": "Gestione della posta elettronica certificata",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#121827",
+  "theme_color": "#121827",
+  "icons": [
+    {
+      "src": "/favicon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/favicon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "id": "/",
+  "scope": "/",
+  "lang": "it"
+}

@@ -1,0 +1,29 @@
+# QA-only: build the EXACT observed upstream module using the official Go toolchain.
+# A missing version or checksum, changed dependency set or failed UID test blocks this variant.
+ARG GO_BASE
+ARG POSTGRES_BASE
+FROM ${GO_BASE} AS gosu_build
+ENV GOTOOLCHAIN=local GOPROXY=https://proxy.golang.org GOSUMDB=sum.golang.org GOPRIVATE="" GONOSUMDB="" GONOPROXY="" CGO_ENABLED=0 GOMAXPROCS=1 GOMEMLIMIT=512MiB GOBIN=/out
+RUN set -eux; mkdir -p /out; \
+    go version | grep -E '^go version go1\.27\.4 '; \
+    go mod download -json github.com/tianon/gosu@v1.20.0 > /out/source.json; \
+    grep -q '"Version": "v1.20.0"' /out/source.json; \
+    grep -q '"Sum": "h1:' /out/source.json; \
+    grep -q '"GoModSum": "h1:' /out/source.json; \
+    go install -p 1 -trimpath -ldflags '-X main.version=1.20' github.com/tianon/gosu@v1.20.0; \
+    go version -m /out/gosu > /out/build-info.txt; \
+    grep -E '^/out/gosu: go1\.27\.4$' /out/build-info.txt; \
+    grep -E '[[:space:]]mod[[:space:]]+github\.com/tianon/gosu[[:space:]]+v1\.20\.0[[:space:]]+h1:' /out/build-info.txt; \
+    grep -F 'h1:RgjRlaDKi/Xmyrz4t8lyzXT6v2ooFeO/7xtchmhVWE0=' /out/build-info.txt; \
+    grep -F 'h1:kunALQeHf1/185U1i0GOB/fy1IPRDDpuoOOqRReG57U=' /out/build-info.txt; \
+    cp "$(go env GOMODCACHE)/github.com/tianon/gosu@v1.20.0/LICENSE" /out/LICENSE; \
+    cp "$(go env GOROOT)/LICENSE" /out/LICENSE-go; \
+    cp "$(go env GOMODCACHE)/github.com/moby/sys/user@v0.4.1/LICENSE" /out/LICENSE-moby-sys-user; \
+    cp "$(go env GOMODCACHE)/golang.org/x/sys@v0.1.0/LICENSE" /out/LICENSE-x-sys; \
+    sha256sum /out/gosu > /out/gosu.sha256
+FROM ${POSTGRES_BASE}
+COPY --from=gosu_build /out/gosu /usr/local/bin/gosu
+COPY --from=gosu_build /out/source.json /out/build-info.txt /out/LICENSE /out/LICENSE-go /out/LICENSE-moby-sys-user /out/LICENSE-x-sys /out/gosu.sha256 /usr/local/share/doc/xtrapec-gosu/
+RUN set -eux; gosu --version | grep -E '^1\.20 \(go1\.27\.4 '; \
+    test "$(gosu postgres id -u)" = "$(id -u postgres)"; \
+    test "$(gosu postgres id -u)" != 0

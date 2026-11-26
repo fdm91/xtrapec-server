@@ -1,0 +1,79 @@
+# XtraPEC 0.3.0-beta.21 - same-stack UPGRADE, WITHOUT IMAP worker; never create a duplicate stack.
+# UPDATE THE EXISTING xtrapec STACK (legacy Docker project ID, do not rename), preserving all environment values and volumes. Build local pinned 0.3.0-beta.21 images first.
+name: xtrapec
+x-backend-env: &backend-env
+  POSTGRES_HOST: db
+  POSTGRES_DB: ${POSTGRES_DB:?Configure POSTGRES_DB}
+  POSTGRES_USER: ${POSTGRES_USER:?Configure POSTGRES_USER}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Configure POSTGRES_PASSWORD}
+  APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:?Configure APP_ENCRYPTION_KEY}
+  BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
+  BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+  COOKIE_SECURE: ${COOKIE_SECURE:-true}
+  STORAGE_ROOT: /data/mail
+  MAX_MESSAGE_BYTES: ${MAX_MESSAGE_BYTES:-150000000}
+  APP_WEBAUTHN_RP_ID: ${APP_WEBAUTHN_RP_ID:-}
+  APP_WEBAUTHN_ORIGIN: ${APP_WEBAUTHN_ORIGIN:-}
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?}
+      POSTGRES_USER: ${POSTGRES_USER:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [appnet]
+
+  migrate:
+    image: xtrapec-api:0.3.0-beta.21
+    pull_policy: never
+    environment: *backend-env
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      db: { condition: service_healthy }
+    restart: "no"
+    networks: [appnet]
+
+  api:
+    image: xtrapec-api:0.3.0-beta.21
+    pull_policy: never
+    restart: unless-stopped
+    environment: *backend-env
+    volumes:
+      - mail_data:/data/mail
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=5)"]
+      interval: 15s
+      timeout: 8s
+      retries: 6
+    networks: [appnet]
+
+  web:
+    image: xtrapec-web:0.3.0-beta.21
+    pull_policy: never
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${APP_HTTP_PORT:-8088}:80"
+    depends_on:
+      api: { condition: service_healthy }
+    networks: [appnet]
+
+networks:
+  appnet:
+volumes:
+  postgres_data:
+    external: true
+    name: megapec_postgres_data
+  mail_data:
+    external: true
+    name: megapec_mail_data

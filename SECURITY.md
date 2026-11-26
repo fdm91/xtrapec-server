@@ -1,0 +1,69 @@
+> **0.4.0-rc.4:** unchanged schema and no new dependencies; historical EML without a reference digest may be used for replies only by already full-send authorized users, with explicit warning, and never by reply-only users. Existing hashes and ACLs remain mandatory. No security gate approval. / Le PEC storiche senza hash sono rispondibili soltanto con invio completo e avviso, mai in sola risposta; hash presenti e ACL restano obbligatori. [IT/EN acceptance](docs/RELEASE_NOTES_0.4.0-rc.4.md).
+
+# Security policy / Politica di sicurezza
+
+## Reporting a vulnerability
+
+XtraPEC handles sensitive certified email. Please report suspected security flaws privately using the repository's **Security > Advisories > Report a vulnerability** feature, once private vulnerability reporting is enabled on the official GitHub repository. Do not post exploit details, credentials, production logs, PEC messages or backups in a public issue. The planned repository is [github.com/fdm91github/xtrapec](https://github.com/fdm91github/xtrapec); it is not public yet. Private reporting must be enabled and verified before publication.
+
+Include the affected version or commit, deployment topology, affected component, sanitized reproduction with synthetic data, impact, and proposed mitigation if known. Never test against an installation without its owner's permission. Share only the minimum necessary information. The maintainer aims to acknowledge reports within 7 calendar days and coordinate disclosure and remediation according to severity and available resources; these are targets, not a commercial SLA. Do not publish a working exploit before a coordinated fix or agreed disclosure date. A public advisory will identify affected versions, mitigation, and a fixed version when available.
+
+## Supported versions
+
+| Channel | Security support |
+| --- | --- |
+| Latest stable (once published) | Intended maintained release |
+| Current RC | Candidate fixes; not a production support promise |
+| Alpha/beta | Development previews; upgrade to the latest tested build; no production guarantee |
+| Older unsupported releases | Upgrade; no guaranteed backports |
+
+As of 2026-11-27, 0.8.2 is a first-release candidate, not approved for deployment. No stable or public RC is represented as available. Enable private vulnerability reporting and verify the actual reporting route before public release.
+
+## Scope and deployment
+
+In scope: API authentication/authorization, CSRF/session/MFA/passkey handling, mailbox isolation, MIME and attachments, workers, backups/restore, admin integrations, audit and logging, frontend build and distributed images. Findings involving dependencies should identify their affected package/version and deployment applicability. The project is not a certification of NIS2, ISO 27001 or legal PEC preservation. See the bilingual security and installation guides. Use HTTPS, restrict network access, keep one combined worker unless experimental modes are tested, preserve encryption keys separately, and validate restoration in an isolated clone. Never expose the Vite development server to the Internet.
+
+## Italiano — segnalazione delle vulnerabilità
+
+XtraPEC gestisce comunicazioni certificate sensibili. Segnalare le vulnerabilità tramite il canale privato GitHub, da attivare prima della pubblicazione. Il repository ufficiale previsto è [github.com/fdm91github/xtrapec](https://github.com/fdm91github/xtrapec), non ancora pubblicato. Quando sarà disponibile, sarà possibile usare **Security > Advisories > Report a vulnerability**, dopo l'attivazione e la verifica del canale privato.
+
+Non pubblicare dettagli tecnici sensibili, password, token, log di produzione, PEC o backup. Indicare versione o commit, architettura, componente interessato, riproduzione con dati sintetici, impatto e possibile mitigazione. Non effettuare test su installazioni senza autorizzazione del titolare. L'obiettivo di presa in carico è entro sette giorni di calendario, senza SLA commerciale. Correzione e divulgazione saranno coordinate in base alla gravità e alle risorse disponibili.
+
+Le versioni alpha, beta e RC sono anteprime, non garantiscono supporto in produzione. La stable più recente sarà la versione mantenuta. Al 27/11/2026 la 0.8.2 è la candidata al primo rilascio non autorizzata al deploy; non è stata pubblicata una RC. Il perimetro include autenticazione, autorizzazioni, PEC/MIME, worker, backup, integrazioni, audit e supply chain. Applicare TLS, isolamento, aggiornamenti, protezione delle chiavi e ripristino isolato. XtraPEC non certifica l'organizzazione né sostituisce la conservazione digitale a norma.
+
+## Beta.30 release gate
+
+Candidate remains blocked pending actual image scans and manual approval. Historical review retained privately. Candidata bloccata fino a nuove scansioni e approvazione esplicita. No automatic exceptions or publication.
+
+## RC2 security release gate / Gate sicurezza RC2
+
+The raw scanner reports remain immutable. Only demonstrated, individually reviewed non-applicability bound to exact source, image and scan evidence can satisfy an otherwise blocking finding; applicable, uncertain, stale or incomplete evidence blocks publication. Known required fixes cannot be overridden, including the CMS/CRL issue when reported. A tool result is not an independent security opinion or guarantee. See the official release status; historical review retained privately. / Report originali intatti, valutazione di non applicabilità motivata per singolo finding e digest, nessun bypass per rischi applicabili o ignoti, evidenze scadute o mancanti. Verificare anche le correzioni upstream e la sicurezza effettiva del percorso PEC. Nessuna pubblicazione senza approvazione esplicita.
+
+## 0.4.0-rc.3 / Impersonificazione amministrativa
+
+IT: sola consultazione, nuova prova admin, ACL effettive, contesto vincolato, niente token target, audit reale e scadenza fail-closed. [Dettagli](docs/content/impersonificazione-040rc3.md). Nessuna nuova attestazione di sicurezza; gate bloccato.
+
+EN: read-only inspection, fresh administrator factor, effective ACL, bound context, no target token, real actor audit and fail-closed expiry. [Details](docs/content/en/impersonation-040rc3.md). No new security attestation; release blocked.
+
+
+RC5: la modalità privata non protegge dall’owner amministrativo o da chi controlla server e backup. I vincoli applicativi/API non sostituiscono hardening e test PG/SPA. / Private mode does not protect against the owner or server/backup administrators. The release security gate remains blocked.
+
+## RC6 development recovery
+See [IT](docs/content/recupero-account-040rc6.md) / [EN](docs/content/en/account-recovery-040rc6.md). Recovery codes are one-use, short-lived and encrypted in temporary delivery outbox; no MFA removal during password recovery, no admin email-only MFA reset, require current password/live LDAP for self-service MFA recovery. Public gate stays blocked pending PostgreSQL concurrency, actual delivery, HTTP/browser and independent security review.
+
+
+## 0.8.1 rule execution / Esecuzione regole
+
+Reports use current owner/curator ACL and terminal confirmed records only, no PEC contents or formulas, audited downloads and seven-day job expiry. Narrow own-assignment rejection does not grant workflow-wide write access. / Report limitati ad autore autorizzato e job terminali confermati, senza contenuti PEC o formule, download tracciati e scadenza sette giorni. Il rifiuto della propria assegnazione non conferisce permessi generali.
+
+
+## 0.8.2
+
+Il nuovo campo del rifiuto è riservato ai gestori della casella controllata; motivo da audit cifrato, nessun duplicato persistente, risposta API no-store. / New rejection field is limited to controlled-mailbox curators; reason from encrypted audit, no duplicate persistence, API no-store.
+
+
+## 0.8.2 REV2
+
+Una PEC ancora Da gestire può essere rifiutata anche se presenta il badge Risposta. Il rifiuto non annulla né modifica le risposte già inviate, la data della risposta o i messaggi archiviati. Restano esclusi invii/risposte in corso, PEC gestite o spam, ricevute tecniche, inviate, caselle non controllate, assegnazioni indipendenti multiple e utenti non autorizzati.
+
+A still-unmanaged PEC can be rejected even when it has the Reply badge. Rejection never cancels or alters previously sent replies, their timestamp or archived messages. Active reply/send leases, managed or spam messages, technical receipts, outbound messages, non-controlled mailboxes, multiple independent assignments and unauthorized users remain excluded.

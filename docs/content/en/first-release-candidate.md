@@ -1,0 +1,5 @@
+# Preparing the first release
+
+This is a 0.8.2 (REV2) candidate, not a published version. The maintainer may manually run `candidate.yaml` in the private repository after CI passes for the exact commit. The AMD64 runner builds API, web and PostgreSQL 17 using resolved base digests, performs an isolated synthetic fresh-install smoke test, verifies health, version and schema and retains the exact images in a private archive together with evidence. It never pushes to registries, creates tags or releases, or deploys any existing installation. Image IDs in the archive are not remote manifest digests. Do not rebuild for promotion; private staging, digest verification, full QA, security, disaster recovery, approvals and live documentation gate remain mandatory. Retain the archive securely before its expiry. Candidate build success is not release approval. Do not expose private artifacts or logs. Official Compose and env assets will be attached to the approved release.
+
+The first import preserves the REV2 license and behavior; only whitespace normalization, project documentation and CI tooling are separate changes.

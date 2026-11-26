@@ -1,0 +1,37 @@
+name: XtraPEC private candidate images
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: xtrapec-private-candidate
+  cancel-in-progress: false
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Private repository and exact CI gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRIVATE_REPO: ${{ github.event.repository.private }}
+        run: |
+          set -euo pipefail
+          test "$PRIVATE_REPO" = true
+          test "$GITHUB_REF" = refs/heads/develop
+          test "$GITHUB_REPOSITORY" = fdm91github/xtrapec
+          test "$(gh run list -R "$GITHUB_REPOSITORY" --workflow ci.yaml --branch develop --commit "$GITHUB_SHA" --limit 20 --json conclusion,status --jq '[.[] | select(.status == "completed" and .conclusion == "success")] | length')" -ge 1
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and smoke exact images in isolated runner
+        run: bash scripts/build_private_candidate.sh
+      - name: Save candidate images and evidence privately
+        uses: actions/upload-artifact@v4
+        with:
+          name: xtrapec-candidate-${{ github.sha }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/xtrapec-candidate/
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error

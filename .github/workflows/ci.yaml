@@ -1,0 +1,127 @@
+name: XtraPEC CI — tests, bilingual strings, documentation
+on:
+  pull_request:
+    branches: [develop, stable]
+  push:
+    branches: [develop, stable]
+permissions:
+  contents: read
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: xtrapec
+          POSTGRES_PASSWORD: ci-test-only
+          POSTGRES_DB: xtrapec
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U xtrapec -d xtrapec"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install backend dependencies
+        run: pip install -r backend/requirements.txt -r backend/requirements-dev.txt
+      - name: Compile and run all tests
+        env:
+          DATABASE_URL: 'sqlite+pysqlite:///:memory:'
+          PYTHONPATH: backend
+          COOKIE_SECURE: 'false'
+          APP_ENCRYPTION_KEY: 'YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE='
+        run: |
+          python -m compileall -q backend/app
+          python -m pytest -q backend/tests
+      - name: PostgreSQL Alembic upgrade smoke test
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql+psycopg://xtrapec:ci-test-only@localhost:5432/xtrapec
+        run: |
+          alembic upgrade head
+          python -c "from sqlalchemy import create_engine,text; from app.config import get_settings; engine=create_engine(get_settings().database_url); v=engine.connect().execute(text('SELECT version_num FROM alembic_version')).scalar_one(); assert v == '036_rule_run_reports',v"
+      - name: PostgreSQL worker lock and disconnect tests
+        env:
+          DATABASE_URL: 'sqlite+pysqlite:///:memory:'
+          PYTHONPATH: backend
+          XTRAPEC_TEST_PG_URL: postgresql+psycopg://xtrapec:ci-test-only@localhost:5432/xtrapec
+        run: python -m pytest -q backend/tests/test_postgres_locks_030b24.py
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned frontend dependencies
+        working-directory: frontend
+        run: |
+          npm ci --no-audit --no-fund
+      - name: Check Italian/English catalog and documentation
+        run: |
+          node scripts/check_i18n.cjs
+          node scripts/check_recipients.cjs
+          node scripts/check_ui_copy.cjs
+          node scripts/check_brand.cjs
+          node scripts/test_webauthn_encoding.mjs
+          node scripts/check_change_contract.cjs
+          node scripts/check_design_contract.cjs
+          node scripts/check_release_lockfile.cjs
+          node scripts/test_label_contrast.cjs
+          node scripts/test_compose_seed_040rc3.cjs
+          node scripts/test_sidebar_search_040rc4.cjs
+          node scripts/test_rules_081.cjs
+          node scripts/test_assignment_rejection_082.cjs
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Chromium computed-style regression
+        run: |
+          pip install playwright Pillow
+          python -m playwright install --with-deps chromium
+          python scripts/test_ui_layout.py
+          python scripts/test_settings_030b20.py
+          python scripts/test_ui_030b21.py
+          python scripts/test_ui_030b23.py
+          python scripts/test_ui_030b24.py
+          python scripts/test_ui_030b25.py
+          python scripts/test_ui_030b27.py
+          python scripts/test_ui_071.py
+          python scripts/test_theme_030b19.py
+          node scripts/test_pwa_contract.cjs
+          python scripts/test_mobile_pwa.py
+      - name: TypeScript and Vite production build
+        working-directory: frontend
+        run: npm run build
+  docs-and-compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install 'mkdocs-material>=9,<10'
+      - name: Build bilingual documentation
+        run: mkdocs build --strict -f docs/mkdocs.yml -d "$RUNNER_TEMP/xtrapec-docs"
+      - name: Test candidate asset generator
+        run: |
+          pip install PyYAML
+          cd release/first-public
+          python -m unittest -q test_release_kit.py
+      - name: Validate published and local compose files
+        run: |
+          docker compose --env-file .env.example -f compose.yaml config --quiet
+          docker compose --env-file .env.example -f compose.prod.yaml config --quiet
+          for file in config/compose.portainer-*.yaml; do
+            docker compose --env-file .env.example -f "$file" config --quiet
+          done
+
+# Full digest-bound candidate QA is executed on the build host with the exact beta30 baseline.
+# CI tests above do not replace the candidate runner or authorize publication.

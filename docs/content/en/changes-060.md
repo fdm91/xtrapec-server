@@ -1,0 +1,19 @@
+# XtraPEC 0.6.0 — development candidate
+
+26 November 2026. Do not publish or upgrade a real archive before the encryption and PostgreSQL migration gates pass.
+
+## Workspace
+
+- Compact desktop overview and three charts based on authorized data: daily traffic, inbound/outbound split, and traffic per mailbox. Inclusive UTC date ranges, at most 366 days: today, last 7/30 days, week, month, year, custom dates. Technical receipts excluded. Recent messages open on click; draft count and inbound mailbox totals respect ACL; unassigned applies to managers of controlled mailboxes.
+- Onboarding copy spacing, plain checkbox layout, replied/assignment badges and semantic service indicators. User filters include role, mailbox, effective permissions and enrolled MFA. Presence is session-based. Sidebar search must be updated with every menu change.
+- Confirmed SMTP reply without refused recipients records `replied_at`; an authorized operator can confirm handling of an unmanaged original. SMTP acceptance is not PEC delivery. No inferred historical reply backfill. Forward sent messages only with source visibility and full sending rights; no reply-only forwarding.
+- Mailbox preference matrix: Email and Notifications for new messages, assignments, sync errors and quota. Notifications unifies push/in-app, browser consent remains separate. Disabled global preferences clear child settings; re-enable them explicitly. Sync/quota email restricted to managers/admins. Private mode has no assignments.
+- Independent signature creation. Per-user/group MFA overrides in action menus: user > group > global; same-priority groups combine requirements. Administrator and other mandatory strong-factor floors remain. Hide MFA reset when no factor exists. Effective permission filtering precedes pagination; large-directory performance needs measurement.
+
+## Mandatory encryption
+
+Application AES-256-GCM, random nonces, authenticated table/column context (file paths for EML), HKDF from the existing `APP_ENCRYPTION_KEY`, domain-separated HMAC indexes. Schemas 031 and 032. Message content, subject, sender, recipients, previews, RFC/receipt references, drafts, attachment metadata, EML, audit details, email queues, signatures and campaign data are encrypted. Existing credential encryption remains unchanged. Keep the installation key outside the DB and back it up separately; loss of the key makes data unreadable. PEC key rotation is not implemented yet.
+
+Exact keyed word/contact lookup replaces plaintext FTS. Authorized substring searches are limited to 25,000 candidate rows; narrow by mailbox/date. No previous FTS stemming/ranking guarantee, token indexes leak equality/frequency/cardinality and index bounded portions of fields. Technical IDs, dates, mailbox, size, state, ACL and EML hashes remain visible. This is not E2EE, does not protect against host/root, a compromised key or a write-capable DBA modifying authorization or swapping same-column ciphertext. External bearer-token content read/download is denied; message state/assignment mutation responses expose only minimal status/IDs. The authenticated UI session API remains necessary.
+
+Migration does not physically erase old PostgreSQL pages, WAL, replicas, snapshots, disk copies or historical backups. Verify on a clone, restore encrypted logical data into a clean cluster and use new verified storage volumes before cutover. Offline file converter checks inventory, size and available hashes, supports dry run/repeat and refuses mismatches; no automatic deletion. Whole-file encryption/reads have memory overhead, including the configured 150 MB message maximum. Real resource testing is mandatory. Temporary signature/export files and old-backup restore staging may contain transient plaintext; protect host storage. Do not claim physical erasure. See the bilingual upgrade and QA guides. No live migration or publication performed here.

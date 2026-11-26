@@ -1,0 +1,1 @@
+{"format":1,"target":"0.3.0-rc.2","schema":"024_storage_monitor","postgres_major":17,"planned_architectures":["amd64"],"proposed_tested_edges":[{"from":"0.3.0-beta.30","to":"0.3.0-rc.2","source_schema":"024_storage_monitor","source_postgres_major":17,"architectures":["amd64"]}],"status":"pending-real-QA-not-public-manifest"}

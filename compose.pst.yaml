@@ -1,0 +1,12 @@
+# Optional development overlay; no parser and no automatic import.
+services:
+  api:
+    environment:
+      PST_IMPORT_ROOT: /imports/pst
+    volumes:
+      - type: bind
+        source: ${PST_IMPORT_ROOT:?Set private host directory}
+        target: /imports/pst
+        read_only: true
+        bind:
+          create_host_path: false

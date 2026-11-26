@@ -1,0 +1,11 @@
+[Unit]
+Description=Collect XtraPEC host filesystem metrics every minute
+
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=60s
+AccuracySec=10s
+Unit=xtrapec-host-storage.service
+
+[Install]
+WantedBy=timers.target

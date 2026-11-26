@@ -1,0 +1,12 @@
+# XtraPEC 0.7.1 — development candidate
+
+## English
+
+- Desktop statistics: center Traffic distribution over the donut; show localized exact values on hover and keyboard focus for days (including zero), donut segments and total, and per-mailbox traffic. Preserve data visibility and date range.
+- Reader: consistent reply, reply-all and forward icons, unchanged ACLs, list actions and original EML. Inbox/Sent: refresh and filters on the left, authorized New PEC action on the right, responsive toolbar. Configuration save actions below the section, including bulk settings.
+- Impersonate, Reset password, Reset MFA, Disable and Delete open administrative TOTP/passkey verification immediately, before any reset inputs, disable confirmation or reassignment form. Impersonation remains read-only. Server proof is single-use, actor/session/action/target-bound, valid for up to 90 seconds; if expired, reopen the action. No weakened MFA/longer TTL. Reactivation and group retirement unchanged.
+- Admin-created local users and admin password resets set `users.password_change_required=true`. Complete required MFA before mandatory password replacement. The restricted session may only read its own state, log out, finish required MFA and change password; no workspace/PEC/configuration API access or remember me. The new password must differ and meet policy; revoke other sessions/challenges after change, revoke sessions/tokens on reset. Existing email recovery satisfies the requirement only with a valid recovery code and a different personal password. LDAP, bootstrap owner and existing users unchanged (false by default).
+- Signature settings: when mailbox/group/user enforcement applies, hide personal default selector/save and explain enforced policy. GET returns null default_id if forced_id is set; PUT denies all modifications including clearing. Preserve dormant prior selection until enforcement removed. Existing priority/conflicts/send-time enforcement unchanged. Default and binding mutations lock the same mailbox row.
+- Additive schema 034 from 033, non-null Boolean default false. New backups include the flag; earlier schemas decode with explicit defaults. No EML conversion, re-encryption, new environment keys or network/volume changes.
+
+**Gate:** development QA only; public release and production upgrade not approved until the remaining checks pass. / Solo QA di sviluppo, pubblicazione e upgrade non autorizzati finché i controlli residui non sono completati.

@@ -1,0 +1,124 @@
+/* XtraPEC UI design tokens. Edit here, never redefine these per page. */
+:root {
+  --ui-space-1: 4px;
+  --ui-space-2: 8px;
+  --ui-space-3: 12px;
+  --ui-space-4: 16px;
+  --ui-space-5: 20px;
+  --ui-space-6: 24px;
+  --ui-space-8: 32px;
+  --ui-radius-sm: 8px;
+  --ui-radius-md: 12px;
+  --ui-radius-lg: 16px;
+  --ui-control-height: 42px;
+  --ui-section-gap: var(--ui-space-6);
+  --ui-card-padding: var(--ui-space-6);
+  --ui-font-sm: 12px;
+  --ui-font-md: 14px;
+  --ui-font-lg: 16px;
+  --ui-font-xl: 19px;
+  --ui-control-border: #75869d;
+  --ui-status-positive: #146b57;
+  --ui-status-warning: #855707;
+  --ui-status-negative: #aa2d43;
+  --ui-focus-ring: 0 0 0 3px rgba(130, 118, 255, .35);
+  --ui-primary: #286acc;
+  --ui-primary-hover: #1858af;
+  --ui-danger: #c83454;
+  --ui-danger-hover: #a51e3e;
+  --ui-success: #137e65;
+  --ui-success-hover: #0d6552;
+}
+:root[data-theme="dark"] {
+  --ui-control-border: #8098b1;
+  --ui-status-positive: #73d9bc;
+  --ui-status-warning: #f6c56a;
+  --ui-status-negative: #ff99ae;
+  --ui-primary: #2566c4;
+  --ui-primary-hover: #2464bc;
+  --ui-danger: #bd3556;
+  --ui-danger-hover: #bb3454;
+  --ui-success: #137e65;
+  --ui-success-hover: #19705c;
+}
+
+@media(max-width:660px){:root{--ui-section-gap:var(--ui-space-4);--ui-card-padding:var(--ui-space-4);}}
+
+@media(prefers-color-scheme:dark){:root[data-theme="system"]{--ui-control-border:#8098b1;--ui-status-positive:#73d9bc;--ui-status-warning:#f6c56a;--ui-status-negative:#ff99ae;--ui-primary:#2566c4;--ui-primary-hover:#2464bc;--ui-danger:#bd3556;--ui-danger-hover:#bb3454;--ui-success:#137e65;--ui-success-hover:#19705c;}}
+
+/* v2.2: mobile breakpoint 768px. Keep the same spacing/density contract everywhere. */
+:root {
+  --ui-touch-size:44px;
+  --ui-mobile-gutter:12px;
+  --ui-mobile-input-font:16px;
+  --ui-mobile-heading:22px;
+  --ui-mobile-header:56px;
+}
+@media(max-width:768px){:root{--ui-section-gap:var(--ui-space-4);--ui-card-padding:var(--ui-space-4);}}
+
+/* Global theme palette, including surfaces and navigation, with semantic status colors unchanged. */
+:root[data-palette]:not([data-palette="xtrapec"]) {
+  --bg:color-mix(in srgb,var(--brand-primary) 7%,white);
+  --surface:color-mix(in srgb,var(--brand-primary) 2%,white);
+  --surface-soft:color-mix(in srgb,var(--brand-primary) 10%,white);
+  --ink:color-mix(in srgb,var(--brand-primary) 28%,#101418);
+  --muted:color-mix(in srgb,var(--brand-primary) 30%,#39424c);
+  --faint:var(--muted);
+  --line:color-mix(in srgb,var(--brand-primary) 21%,white);
+  --navy:color-mix(in srgb,var(--brand-primary) 42%,#101418);
+  --ui-control-border:color-mix(in srgb,var(--brand-primary) 55%,#727b84);
+  --ui-primary:var(--brand-primary);
+  --ui-primary-hover:color-mix(in srgb,var(--brand-primary) 85%,black);
+  --button:var(--brand-primary);
+  --blue:color-mix(in srgb,var(--brand-primary) 78%,black);
+  --accent:color-mix(in srgb,var(--brand-accent) 78%,black);
+  --ui-focus-ring:0 0 0 3px color-mix(in srgb,var(--brand-accent) 35%,transparent);
+}
+:root[data-theme="dark"][data-palette]:not([data-palette="xtrapec"]) {
+  --bg:color-mix(in srgb,var(--brand-primary) 20%,#090d12);
+  --surface:color-mix(in srgb,var(--brand-primary) 35%,#10151b);
+  --surface-soft:color-mix(in srgb,var(--brand-primary) 43%,#151c24);
+  --ink:color-mix(in srgb,var(--brand-primary) 8%,white);
+  --muted:color-mix(in srgb,var(--brand-primary) 24%,white);
+  --faint:var(--muted);
+  --line:color-mix(in srgb,var(--brand-primary) 52%,#46505c);
+  --navy:var(--bg);
+  --ui-control-border:color-mix(in srgb,var(--brand-primary) 30%,#b4bec9);
+  --blue:color-mix(in srgb,var(--brand-primary) 28%,white);
+  --accent:color-mix(in srgb,var(--brand-accent) 28%,white);
+}
+@media(prefers-color-scheme:dark){
+  :root[data-theme="system"][data-palette]:not([data-palette="xtrapec"]) {
+    --bg:color-mix(in srgb,var(--brand-primary) 20%,#090d12);
+    --surface:color-mix(in srgb,var(--brand-primary) 35%,#10151b);
+    --surface-soft:color-mix(in srgb,var(--brand-primary) 43%,#151c24);
+    --ink:color-mix(in srgb,var(--brand-primary) 8%,white);
+    --muted:color-mix(in srgb,var(--brand-primary) 24%,white);
+    --faint:var(--muted);
+    --line:color-mix(in srgb,var(--brand-primary) 52%,#46505c);
+    --navy:var(--bg);
+    --ui-control-border:color-mix(in srgb,var(--brand-primary) 30%,#b4bec9);
+    --blue:color-mix(in srgb,var(--brand-primary) 28%,white);
+    --accent:color-mix(in srgb,var(--brand-accent) 28%,white);
+  }
+}
+/* Navigation and common accents follow the active palette. */
+:root[data-palette]:not([data-palette="xtrapec"]) .nav-item.active{background:color-mix(in srgb,var(--blue) 12%,var(--surface));}
+:root[data-palette]:not([data-palette="xtrapec"]) :is(.avatar,.top-avatar){background:linear-gradient(135deg,var(--brand-primary),var(--brand-accent));}
+:root[data-palette]:not([data-palette="xtrapec"]) .sidebar-help{background:var(--navy);}
+:root[data-palette]:not([data-palette="xtrapec"]) .login-story h1 em{color:var(--accent);}
+:root[data-palette]:not([data-palette="xtrapec"]) .login-story>p{color:var(--muted);}
+:root[data-palette]:not([data-palette="xtrapec"]) input[type=checkbox]{accent-color:var(--ui-primary);}
+/* Shared dark brand treatment: keep the original icon and legible text on dark surfaces. */
+:root[data-theme="dark"] .login-top .brand-wide{display:none}
+:root[data-theme="dark"] .login-top .brand-mark,:root[data-theme="dark"] .login-top .brand-name{display:block}
+@media(prefers-color-scheme:dark){
+  :root[data-theme="system"] .login-top .brand-wide{display:none}
+  :root[data-theme="system"] .login-top .brand-mark,:root[data-theme="system"] .login-top .brand-name{display:block}
+}
+
+/* Shared accent surfaces and login decoration follow the same palette. */
+:root[data-palette]:not([data-palette="xtrapec"]) .welcome{background:linear-gradient(105deg,var(--navy),var(--brand-primary) 65%,var(--brand-accent));}
+:root[data-palette]:not([data-palette="xtrapec"]) .welcome-icon{color:white;}
+:root[data-palette]:not([data-palette="xtrapec"]) .login-decoration-one{background:radial-gradient(circle,color-mix(in srgb,var(--brand-primary) 18%,transparent),transparent 68%);}
+:root[data-palette]:not([data-palette="xtrapec"]) .login-decoration-two{background:radial-gradient(circle,color-mix(in srgb,var(--brand-accent) 18%,transparent),transparent 68%);}

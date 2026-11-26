@@ -1,0 +1,11 @@
+name: XtraPEC release guard
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo 'Tag event never builds or publishes images. Use the approved digest-bound scripts/release.sh workflow.'

@@ -1,0 +1,18 @@
+import {useEffect,useState} from 'react'
+import {get,put} from '../lib/api'
+import {useI18n} from '../lib/i18n'
+import {UiField,UiFieldActionRow,UiInfoDialog} from './UiPrimitives'
+export type Policy='optional'|'any'|'totp'|'passkey'|'both'
+const choices:Policy[]=['optional','any','totp','passkey','both']
+const labels:Record<Policy,string>={optional:'Facoltativa',any:'TOTP oppure passkey',totp:'TOTP obbligatorio',passkey:'Passkey obbligatoria',both:'TOTP e passkey'}
+export function StrongAuthAdmin({notify}:{privateMode?:boolean;notify:(s:string)=>void}){
+ const tr=useI18n(),[draft,setDraft]=useState<Policy|null>(null),[busy,setBusy]=useState(false)
+ useEffect(()=>{let live=true;void get<{global_policy:Policy}>('/auth/policies').then(v=>{if(live)setDraft(v.global_policy)}).catch(e=>notify(e.message));return()=>{live=false}},[notify])
+ const save=async()=>{if(draft===null||busy)return;setBusy(true);try{await put('/auth/policies',{policy:draft});notify(tr('Policy globale salvata'))}catch(e){notify(e instanceof Error?tr(e.message):String(e))}finally{setBusy(false)}}
+ return <section className="ui-embedded-panel"><p>{tr('Priorità MFA: utente, gruppo, globale. Gli amministratori richiedono sempre almeno un fattore forte.')}</p><UiFieldActionRow><UiField title={tr('Policy globale utenti')}><select value={draft??''} disabled={busy||draft===null} onChange={e=>setDraft(e.target.value as Policy)}>{draft===null&&<option value="">{tr('Caricamento...')}</option>}{choices.map(p=><option value={p} key={p}>{tr(labels[p])}</option>)}</select></UiField><button className="btn btn-primary" disabled={busy||draft===null} onClick={()=>void save()}>{tr('Salva')}</button></UiFieldActionRow></section>
+}
+export function MfaPolicyDialog({kind,id,name,initial,onClose,onSaved,notify}:{kind:'users'|'groups';id:string;name:string;initial:string|null;onClose:()=>void;onSaved:()=>void;notify:(s:string)=>void}){
+ const tr=useI18n(),[inherit,setInherit]=useState(initial===null),[any,setAny]=useState(initial==='any'),[totp,setTotp]=useState(initial==='totp'||initial==='both'),[passkey,setPasskey]=useState(initial==='passkey'||initial==='both'),[busy,setBusy]=useState(false)
+ const save=async()=>{setBusy(true);try{await put(`/auth/policies/${kind}/${id}`,{policy:inherit?null:any?'any':totp&&passkey?'both':totp?'totp':passkey?'passkey':'optional'});notify(tr('Policy di autenticazione aggiornata'));onSaved();onClose()}catch(e){notify(e instanceof Error?tr(e.message):String(e))}finally{setBusy(false)}}
+ return <UiInfoDialog title={tr('Policy MFA')} description={name} onClose={()=>{if(!busy)onClose()}}><div className="ui-section-stack"><p>{tr('Priorità MFA: utente, gruppo, globale. Gli amministratori richiedono sempre almeno un fattore forte.')}</p><label className="ui-checkline ui-checkline-plain"><input type="checkbox" checked={inherit} disabled={busy} onChange={e=>setInherit(e.target.checked)}/>{tr('Eredita policy')}</label><label className="ui-checkline ui-checkline-plain"><input type="checkbox" checked={any} disabled={busy||inherit} onChange={e=>setAny(e.target.checked)}/>{tr('TOTP oppure passkey')}</label><label className="ui-checkline ui-checkline-plain"><input type="checkbox" checked={totp} disabled={busy||inherit||any} onChange={e=>setTotp(e.target.checked)}/>{tr('TOTP obbligatorio')}</label><label className="ui-checkline ui-checkline-plain"><input type="checkbox" checked={passkey} disabled={busy||inherit||any} onChange={e=>setPasskey(e.target.checked)}/>{tr('Passkey obbligatoria')}</label><button className="btn btn-primary" disabled={busy} onClick={()=>void save()}>{tr('Salva')}</button></div></UiInfoDialog>
+}

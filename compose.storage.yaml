@@ -1,0 +1,21 @@
+# Optional overlay: docker compose -f compose.yaml -f compose.storage.yaml ...
+# Only after operator has provisioned the actual host collector.
+services:
+  api:
+    environment:
+      HOST_STORAGE_MONITOR_ENABLED: "true"
+    volumes:
+      - type: bind
+        source: /var/lib/xtrapec-monitor
+        target: /run/xtrapec-monitor
+        read_only: true
+        bind: {create_host_path: false}
+  worker:
+    environment:
+      HOST_STORAGE_MONITOR_ENABLED: "true"
+    volumes:
+      - type: bind
+        source: /var/lib/xtrapec-monitor
+        target: /run/xtrapec-monitor
+        read_only: true
+        bind: {create_host_path: false}

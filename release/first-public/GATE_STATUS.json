@@ -1,0 +1,23 @@
+{
+  "version": "0.8.2",
+  "source_revision": "rev2",
+  "public_release": "BLOCKED",
+  "source_integrity": "PASS",
+  "docs_archive_integrity": "PASS",
+  "update_checker_existing_synthetic_tests": "PASS (18)",
+  "github_repo_creation": "PASS (private empty repo confirmed)",
+  "public_source_secret_review": "NOT_RUN",
+  "protected_CI_and_publication_controller": "NOT_IMPLEMENTED",
+  "actual_build_and_digest_bound_staging": "NOT_RUN",
+  "full_QA_security_DR": "NOT_RUN",
+  "docs_HTTPS_approved_commit": "BLOCKED (private-preview)",
+  "dockerhub_public_images": "NOT_RUN",
+  "portainer_public_install": "NOT_RUN",
+  "stable_real_registry": "NOT_RUN",
+  "donation_campaign": "NOT_ACTIVATED",
+  "update_checker_082_synthetic_tests": "PASS (10)",
+  "release_kit_unit_tests": "PASS (11)",
+  "compose_static_shapes": "PASS (8 layouts, PyYAML only)",
+  "docs_gate_negative_test": "PASS (blocked unapproved candidate, exit 2)",
+  "private_candidate_workflow": "PREPARED; remote CI/build NOT_RUN"
+}
