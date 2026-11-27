@@ -35,3 +35,7 @@ EN: CI can also be dispatched manually; the isolated PWA test now verifies gener
 IT: corretto il percorso delle dipendenze TypeScript nei controlli CI dalla root, con verifica della versione del lockfile. Nessuna dipendenza aggiunta o modificata.
 
 EN: fixed TypeScript dependency resolution for root-level CI checks, with lockfile version verification. No added or changed dependencies.
+
+IT: smoke PostgreSQL CI con chiave temporanea valida per la migrazione 032; nessuna modifica alle migrazioni o alle protezioni crittografiche.
+
+EN: PostgreSQL CI smoke uses a valid ephemeral key for migration 032; migration chain and cryptographic protections unchanged.
