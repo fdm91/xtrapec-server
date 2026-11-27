@@ -31,3 +31,7 @@ Use synthetic data to check rejection, administrator/direct and group manager ac
 IT: CI avviabile anche manualmente; il test isolato PWA ora verifica il testo generico IT/EN, la riservatezza del payload e il fallback. Nessuna modifica funzionale, di schema o di dipendenze.
 
 EN: CI can also be dispatched manually; the isolated PWA test now verifies generic IT/EN copy, payload privacy and fallback. No functional, schema or dependency changes.
+
+IT: corretto il percorso delle dipendenze TypeScript nei controlli CI dalla root, con verifica della versione del lockfile. Nessuna dipendenza aggiunta o modificata.
+
+EN: fixed TypeScript dependency resolution for root-level CI checks, with lockfile version verification. No added or changed dependencies.

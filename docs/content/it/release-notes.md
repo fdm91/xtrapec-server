@@ -35,3 +35,5 @@ Il manutentore riferisce collaudo della 0.8.2 REV2. Questa indicazione non equiv
 ## Preparazione release
 
 Aggiornati i controlli PWA IT/EN e l’avvio manuale CI; comportamento applicativo invariato.
+
+La CI risolve ora TypeScript dal lockfile frontend anche per i controlli avviati dalla root; nessuna modifica applicativa.

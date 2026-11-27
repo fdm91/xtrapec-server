@@ -9,3 +9,5 @@ Il repository contiene esclusivamente i manuali della candidata corrente e gli s
 ## Avvio esplicito della CI
 
 Dal repository privato eseguire `gh workflow run ci.yaml --ref develop -R fdm91github/xtrapec`. Controllare `gh run list -R fdm91github/xtrapec --workflow ci.yaml --branch develop`. La CI deve terminare con successo sul commit esatto prima di avviare `candidate.yaml`. Nessuna pubblicazione automatica.
+
+Il job frontend usa `NODE_PATH` verso `frontend/node_modules` dopo `npm ci`. Un controllo preliminare confronta il percorso e la versione TypeScript risolta dalla root con il lockfile; non richiede installazioni globali. In caso di errore correggere la CI e rieseguirla sul nuovo commit, senza saltare controlli.

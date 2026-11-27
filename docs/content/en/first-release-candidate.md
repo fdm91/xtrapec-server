@@ -9,3 +9,5 @@ The repository contains only the current candidate manuals and active tooling. T
 ## Explicit CI dispatch
 
 From the private repository run `gh workflow run ci.yaml --ref develop -R fdm91github/xtrapec`. Check `gh run list -R fdm91github/xtrapec --workflow ci.yaml --branch develop`. CI must succeed on the exact commit before starting `candidate.yaml`. No automatic publication.
+
+The frontend job sets `NODE_PATH` to `frontend/node_modules` after `npm ci`. A preflight checks the root-resolved TypeScript path and version against the lockfile; no global installation is required. If it fails, fix CI and rerun it on the new commit without skipping checks.

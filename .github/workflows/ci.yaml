@@ -54,6 +54,9 @@ jobs:
         run: python -m pytest -q backend/tests/test_postgres_locks_030b24.py
   frontend:
     runs-on: ubuntu-latest
+    env:
+      # Root-level CJS checks and Python-launched Node tests use the locked frontend dependencies.
+      NODE_PATH: ${{ github.workspace }}/frontend/node_modules
     steps:
       - uses: actions/checkout@v4
         with:
@@ -65,6 +68,9 @@ jobs:
         working-directory: frontend
         run: |
           npm ci --no-audit --no-fund
+      - name: Verify root-level TypeScript resolution
+        run: |
+          node -e 'const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"); const root=path.resolve("frontend/node_modules/typescript"); assert.equal(fs.realpathSync(require.resolve("typescript/package.json")),fs.realpathSync(path.join(root,"package.json"))); assert.equal(require("typescript/package.json").version,require("./frontend/package-lock.json").packages["node_modules/typescript"].version); console.log("PASS: root checks resolve locked frontend TypeScript");'
       - name: Check Italian/English catalog and documentation
         run: |
           node scripts/check_i18n.cjs

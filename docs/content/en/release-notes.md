@@ -35,3 +35,5 @@ The maintainer reports acceptance of 0.8.2 REV2. This is not a stable publicatio
 ## Release preparation
 
 Updated IT/EN PWA checks and manual CI dispatch; application behavior is unchanged.
+
+CI now resolves TypeScript from the frontend lockfile for checks launched from the repository root; no application changes.
