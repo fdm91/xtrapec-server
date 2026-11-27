@@ -118,6 +118,8 @@ x-backend-env: &backend-env
 
 services:
   db:
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     image: ${XTRAPEC_POSTGRES_IMAGE:?Use the exact PostgreSQL digest from the release manifest}
     pull_policy: never
     restart: unless-stopped
@@ -195,12 +197,13 @@ services:
     networks: [appnet]
 
   web:
+    cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     image: ${XTRAPEC_WEB_IMAGE:?Set exact published image reference from upgrade manifest}
     pull_policy: never
     restart: unless-stopped
     ports:
-      - "127.0.0.1:${APP_HTTP_PORT:-8088}:80"
+      - "127.0.0.1:${APP_HTTP_PORT:-8088}:8080"
     depends_on:
       api: { condition: service_healthy }
     networks: [appnet]
@@ -220,10 +223,12 @@ Before image publication a maintainer can build the candidate from an authorized
 
 ```bash
 sha256sum -c SOURCE_SHA256SUMS.txt
-QA_LOW_MEMORY=1 bash scripts/check_development_082.sh
+gh workflow run ci.yaml -R fdm91github/xtrapec --ref develop
+# After CI succeeds on the exact commit:
+gh workflow run candidate.yaml -R fdm91github/xtrapec --ref develop
 ```
 
-Runner builds unique QA tags from locally pinned bases without automatic pulls, runs isolated SQLite migrations/regression and generates evidence ZIP. Exit 3 means development PASS only with public gate blocked; exit 2 means error. Image IDs are in `images.txt`; never retag or assume production readiness. Validate PostgreSQL 17, browser and security first. Once approved transfer images with `docker save`/`docker load`, verify ID/digest and fill Compose references. Future releases use published images with verified release manifest. Intended repository: https://github.com/fdm91github/xtrapec; published tags/images are not established here.
+The hosted runner uses the exact CI-approved commit, pinned base references, separate Alpine test target and runtime images, isolated PostgreSQL and HTTP smoke, raw Trivy scans and SBOM. It retains the exact three tested images only when the automated gates pass. A private candidate archive is not an approved registry release; separate review, staging, full QA, DR and HTTPS documentation approval remain mandatory. Do not build on existing production hosts.
 
 ## Operational references
 
@@ -238,3 +243,9 @@ Check local web from the host, for example `curl -fsS http://127.0.0.1:8088/api/
 ## Identifying the 0.8.2 REV2 artifact
 
 Verify the exact REV2 source archive and its manifest before preparing images. Embedded APP_VERSION is 0.8.2: do not replace it with 0.8.2-rev2. The suffix identifies candidate package revision, not a published stable tag. The `source-compose*.yaml` files are unchanged original source references; use the isolated-installation templates only after topology acceptance. Never import old private Portainer templates over an existing encrypted archive. For an existing instance follow [upgrade](upgrade.md).
+
+## Candidate 0.8.2 packaging
+
+The new API image uses Python 3.13 on Alpine and retains UID/GID `10001:10001`; runtime dependency versions are constrained to those observed in the AMD64 lab. Runtime images do not provide `pip` or `ensurepip`; the `qa` build target is for testing only, not installation. Web runs non-root Nginx on internal port `8080`; the host mapping remains `127.0.0.1:${APP_HTTP_PORT:-8088}`. A Docker/NPM proxy must reach the Web alias on `8080`, not `80`. Integrated PostgreSQL 17 starts directly as user `postgres`, without `gosu` or automatic root volume ownership repair. Do not replace images independently of their corresponding port mappings.
+
+Before upgrading, inspect the new image's actual UID/GID in a lab and compare existing PGDATA and mount ownership/modes; Docker handles fresh named volumes, while operators must provision bind mounts. Never use `chmod -R 777` or indiscriminate chown: stop on a mismatch, validate an isolated clone with a coherent DB/EML/key backup and approve targeted remediation. Preserve project, volumes and encryption key. This candidate is not approved for deployment; exact CI, image/digest, QA, restore and HTTPS documentation gates are required before release.

@@ -18,7 +18,7 @@ Four paths cover three common setups: single Linux server with host proxy, Docke
 
 1. Verify Portainer manages Docker Standalone on the same Engine as NPM. Reserve dedicated web ingress bridge and unique alias; check collisions, membership and default route before attaching NPM. Never reuse DB/API networks.
 2. Portainer → Stacks → Add stack, unique name; Web editor or Upload. Use [integrated preflight YAML](../downloads/portainer.integrated.preflight.yaml). Add env in Advanced mode, preserve volume mapping and stack name. Do not force image repull.
-3. Check migrator exit 0, DB/API healthy and no worker; new NPM vhost to web alias:80, TLS, private ACL. Complete wizard and configuration. Replace only with [integrated sync YAML](../downloads/portainer.integrated.sync.yaml) after diff review; preserve other settings. Follow [Portainer](portainer.md).
+3. Check migrator exit 0, DB/API healthy and no worker; new NPM vhost to web alias:8080, TLS, private ACL. Complete wizard and configuration. Replace only with [integrated sync YAML](../downloads/portainer.integrated.sync.yaml) after diff review; preserve other settings. Follow [Portainer](portainer.md).
 
 ## C and D. DBA-managed external PostgreSQL
 

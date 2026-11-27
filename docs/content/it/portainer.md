@@ -22,7 +22,7 @@ Scarica anche [env.example.txt](../downloads/env.example.txt). Non modificare il
 
 ## 3. Configura NPM
 
-Crea un Proxy Host nuovo con nome DNS dedicato, schema `http`, hostname uguale a `XTRAPEC_WEB_ALIAS`, porta `80`. NPM e `web` devono condividere la rete indicata. Certificato TLS valido, Force SSL dopo la verifica, accesso privato fino al collaudo. Nessun riavvio del proxy è necessario per creare un vhost. Vedi [reverse proxy](proxy.md). Completa il primo login e il wizard.
+Crea un Proxy Host nuovo con nome DNS dedicato, schema `http`, hostname uguale a `XTRAPEC_WEB_ALIAS`, porta `8080`. NPM e `web` devono condividere la rete indicata. Certificato TLS valido, Force SSL dopo la verifica, accesso privato fino al collaudo. Nessun riavvio del proxy è necessario per creare un vhost. Vedi [reverse proxy](proxy.md). Completa il primo login e il wizard.
 
 ## 4. Abilita la sincronizzazione
 
@@ -87,6 +87,8 @@ x-backend-env: &backend-env
 
 services:
   db:
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     image: ${XTRAPEC_POSTGRES_IMAGE:?Use the exact PostgreSQL digest from the release manifest}
     pull_policy: never
     restart: unless-stopped
@@ -142,6 +144,7 @@ services:
     networks: [appnet]
 
   web:
+    cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     image: ${XTRAPEC_WEB_IMAGE:?Set exact published image reference from upgrade manifest}
     pull_policy: never
@@ -178,3 +181,5 @@ Dopo Deploy apri Containers, filtra per stack, esamina stato/health e il log di 
 ## Verifica versione e revisione
 
 Controllare in Portainer gli ID delle immagini API e web corrispondenti alla REV2, non solo il tag 0.8.2. Il valore applicativo è 0.8.2 e lo schema 036. Non cambiare nome stack o volumi durante l’upgrade; i template qui riportati sono per nuove installazioni, non sostituiscono il Compose effettivo di un archivio cifrato. Vedere [aggiornamenti](upgrade.md).
+
+Per il nuovo packaging, upstream HTTP `8080` nell'alias Web; non modificare NPM di altre installazioni. I template e le immagini devono appartenere alla stessa candidata.

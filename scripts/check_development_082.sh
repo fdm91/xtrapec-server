@@ -5,7 +5,7 @@ umask 077
 cd "$(dirname "$0")/.."; ROOT=$PWD
 command -v docker >/dev/null; command -v python3 >/dev/null
 out=$(mktemp -d "$ROOT/qa-082-dev-XXXXXXXX"); runid=${out##*/}; runid=${runid,,}
-api="xtrapec-qa-api:$runid"; web="xtrapec-qa-web:$runid"; runner="xtrapec-qa-regression:$runid"
+api="xtrapec-qa-api:$runid"; web="xtrapec-qa-web:$runid"; runner="xtrapec-qa-regression:$runid"; deps="xtrapec-qa-dependencies:$runid"
 scratch=$(mktemp -d); name=xtrapec-$runid; net=""; vol=""; cid=""; app_owned=0; phase=preflight
 finish(){ local rc=$?; trap - EXIT;
     if [[ "$app_owned" == 1 ]] && docker container inspect "$name-app" >/dev/null 2>&1; then docker rm -f "$name-app" >/dev/null || rc=2; fi
@@ -43,14 +43,14 @@ resource_guard
 sha256sum -c SOURCE_SHA256SUMS.txt > "$out/source-checksums.txt"
 free -h > "$out/memory-before.txt"
 run(){ local label=$1 rc=0; shift; printf '\n=== %s ===\n' "$label"; "$@" > "$out/$label.log" 2>&1 || rc=$?; printf '%s exit=%s\n' "$label" "$rc" | tee -a "$out/status.txt"; tail -n 20 "$out/$label.log"; return "$rc"; }
-# Historical RC3 build base digests, verified locally; no automatic fallback or pull.
+# Pinned bases from the successful Alpine lab; no automatic fallback or pull.
 resolve(){ local tag=$1 ref=$2; docker image inspect "$ref" >/dev/null || { echo "Missing pinned local base: $ref" >&2; return 2; }; printf '%s %s\n' "$tag" "$ref" >> "$out/base-digests.txt"; printf '%s' "$ref"; }
-build(){ local py rb node nginx; py=$(resolve python:3.13-slim-trixie python@sha256:7249d5587b78209a006dc4a3b5340678f84ea729239193aa559962cd8c1fce50) || return $?; rb=$(resolve rclone/rclone:1.76.0 rclone/rclone@sha256:7cbeec24a44f206067597c0368be4de90ae19a64d5113c7d1938bd737a81e466) || return $?; node=$(resolve node:22-alpine node@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a) || return $?; nginx=$(resolve nginx:stable-alpine nginx@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3) || return $?; docker build --pull=false "${qa_build_args[@]}" --build-arg "PYTHON_BASE=$py" --build-arg "RCLONE_BASE=$rb" -t "$api" ./backend || return $?; docker build --pull=false "${qa_build_args[@]}" --build-arg "NODE_BASE=$node" --build-arg "NGINX_BASE=$nginx" -t "$web" ./frontend || return $?; docker image inspect "$api" "$web" --format '{{.RepoTags}} {{.Id}}' > "$out/images.txt"; }
+build(){ local py rb node nginx; py=$(resolve python:3.13-alpine python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e) || return $?; rb=$(resolve rclone/rclone:1.76.0 rclone/rclone@sha256:7cbeec24a44f206067597c0368be4de90ae19a64d5113c7d1938bd737a81e466) || return $?; node=$(resolve node:22-alpine node@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a) || return $?; nginx=$(resolve nginx:stable-alpine nginx@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3) || return $?; docker build --target dependencies --pull=false "${qa_build_args[@]}" --build-arg "PYTHON_BASE=$py" --build-arg "RCLONE_BASE=$rb" -t "$deps" ./backend || return $?; docker build --target runtime --pull=false "${qa_build_args[@]}" --build-arg "PYTHON_BASE=$py" --build-arg "RCLONE_BASE=$rb" -t "$api" ./backend || return $?; docker build --target qa --pull=false "${qa_build_args[@]}" --build-arg "PYTHON_BASE=$py" --build-arg "RCLONE_BASE=$rb" -t "$runner" ./backend || return $?; docker build --pull=false "${qa_build_args[@]}" --build-arg "NODE_BASE=$node" --build-arg "NGINX_BASE=$nginx" -t "$web" ./frontend || return $?; docker image inspect "$api" "$web" --format '{{.RepoTags}} {{.Id}}' > "$out/images.txt"; }
 phase=build
 run build build || exit 2
 phase=regression
 api_id=$(docker image inspect --format '{{.Id}}' "$api"); web_id=$(docker image inspect --format '{{.Id}}' "$web")
-regression(){ printf 'FROM %s\nUSER root\nRUN python -m pip install --no-cache-dir pytest==9.0.2 httpx==0.28.1 && python -m pip check\nUSER app\n' "$api" | docker build --pull=false "${qa_build_args[@]}" -t "$runner" -f - "$scratch" || return $?; docker run --rm --pull never --network none "${qa_run_args[@]}" --cap-drop ALL --security-opt no-new-privileges -e PYTHONPATH=/app -e DATABASE_URL=sqlite+pysqlite:///:memory: -e COOKIE_SECURE=false -e APP_ENCRYPTION_KEY=YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE= -v "$ROOT/backend/tests:/qa-tests:ro" --entrypoint python "$runner" -m pytest -q -p no:cacheprovider /qa-tests; }
+regression(){ docker run --rm --pull never --network none "${qa_run_args[@]}" --cap-drop ALL --security-opt no-new-privileges -e PYTHONPATH=/app -e DATABASE_URL=sqlite+pysqlite:///:memory: -e COOKIE_SECURE=false -e APP_ENCRYPTION_KEY=YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE= -v "$ROOT/backend/tests:/qa-tests:ro" --entrypoint python "$runner" -m pytest -q -p no:cacheprovider /qa-tests; }
 fail=0
 run api-import docker run --rm --pull never --network none "${qa_run_args[@]}" --cap-drop ALL --security-opt no-new-privileges -e APP_ENCRYPTION_KEY=YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE= -e DATABASE_URL=sqlite+pysqlite:///:memory: --entrypoint python "$api_id" -c 'import app.main; print("API import PASS")' || fail=1
 run regression regression || fail=1
@@ -61,13 +61,14 @@ free -h > "$out/memory-after.txt"
 if (( fail )); then exit 2; fi
 
 
-grep -Eq '^385 passed, 4 skipped, [0-9]+ warnings? in [0-9.]+s' "$out/regression.log" || fail 'Unexpected full regression summary'
+grep -Eq '^395 passed, 4 skipped(, [0-9]+ warnings?)? in [0-9.]+s' "$out/regression.log" || fail 'Unexpected full regression summary'
 # Pin the newly built images and regression ancestry. No extra rebuilds for PG.
 api=$api_id; web=$web_id; runner=$(docker image inspect -f '{{.Id}}' "$runner")
 for img in "$api" "$web" "$runner"; do [[ $(docker image inspect -f '{{.Id}} {{.Os}}/{{.Architecture}}' "$img") == "$img linux/amd64" ]] || fail 'Unexpected candidate architecture or identity'; done
-layers=$(docker image inspect -f '{{join .RootFS.Layers ","}}' "$api")
+layers=$(docker image inspect -f '{{join .RootFS.Layers ","}}' "$deps")
+alayers=$(docker image inspect -f '{{join .RootFS.Layers ","}}' "$api")
 rlayers=$(docker image inspect -f '{{join .RootFS.Layers ","}}' "$runner")
-[[ -n "$layers" && "$rlayers" == "$layers,"* ]] || fail 'Regression ancestry mismatch'
+[[ -n "$layers" && "$alayers" == "$layers,"* && "$rlayers" == "$layers,"* ]] || fail 'Regression ancestry mismatch'
 printf '%s\n' "$api" "$web" "$runner" "$old" "$pg" > "$out/exact-images.txt"
 resource_guard
 

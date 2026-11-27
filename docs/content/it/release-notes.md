@@ -43,3 +43,5 @@ Corretto inoltre lo smoke test PostgreSQL della CI: genera una chiave temporanea
 Reso indipendente dalla serializzazione CSS del browser il controllo del footer: verifica geometrica su desktop/mobile e prova negativa. Nessuna modifica al layout applicativo.
 
 Corretto anche il collaudo PWA in un profilo Chromium temporaneo non in incognito; il controllo di installabilità resta obbligatorio e nessuna protezione applicativa cambia.
+
+Packaging candidato: Python 3.13 Alpine con dipendenze vincolate; Web non-root 8080; PostgreSQL 17 non-root senza gosu. Nessuna modifica funzionale, schema 036 invariato. Test separati dall'immagine finale; nuova CI e scansioni sulle immagini definitive obbligatorie.

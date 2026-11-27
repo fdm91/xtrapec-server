@@ -22,7 +22,7 @@ Download [env.example.txt](../downloads/env.example.txt). Do not change existing
 
 ## 3. Set up NPM
 
-Create a new Proxy Host with dedicated DNS name, `http` scheme, hostname matching `XTRAPEC_WEB_ALIAS`, port `80`. NPM and `web` must share the network. Set valid TLS, Force SSL after checking, and private access until acceptance. No proxy restart is needed to create a vhost. See [reverse proxy](proxy.md). Complete the first login and wizard.
+Create a new Proxy Host with dedicated DNS name, `http` scheme, hostname matching `XTRAPEC_WEB_ALIAS`, port `8080`. NPM and `web` must share the network. Set valid TLS, Force SSL after checking, and private access until acceptance. No proxy restart is needed to create a vhost. See [reverse proxy](proxy.md). Complete the first login and wizard.
 
 ## 4. Enable synchronization
 
@@ -87,6 +87,8 @@ x-backend-env: &backend-env
 
 services:
   db:
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     image: ${XTRAPEC_POSTGRES_IMAGE:?Use the exact PostgreSQL digest from the release manifest}
     pull_policy: never
     restart: unless-stopped
@@ -142,6 +144,7 @@ services:
     networks: [appnet]
 
   web:
+    cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     image: ${XTRAPEC_WEB_IMAGE:?Set exact published image reference from upgrade manifest}
     pull_policy: never
@@ -178,3 +181,5 @@ After Deploy open Containers, filter stack and inspect health/status and migrate
 ## Version and revision verification
 
 Check API and web image IDs matching REV2 in Portainer, not just the 0.8.2 tag. App version is 0.8.2 and schema 036. Do not change stack name or volumes during upgrade; these templates are for new installations, not replacements for an existing encrypted archive Compose. See [upgrades](upgrade.md).
+
+For the new packaging use HTTP `8080` on the Web alias; do not change other NPM hosts. Templates and images must belong to the same candidate.

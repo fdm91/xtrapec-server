@@ -30,3 +30,9 @@ Archive encryption protects persistent data according to app model; it is not E2
 ## Rejection reason and report confidentiality
 
 The backend returns current reasons only to authorized curators of already visible PEC. The badge does not alter ACL or expose reasons to ordinary operators through the API. XLSX reports omit body, attachments, subject and PEC addresses; IDs and rule name remain confidential. Text cells are not formulas. Do not publish report links or copies.
+
+## Candidate 0.8.2 packaging
+
+The new API image uses Python 3.13 on Alpine and retains UID/GID `10001:10001`; runtime dependency versions are constrained to those observed in the AMD64 lab. Runtime images do not provide `pip` or `ensurepip`; the `qa` build target is for testing only, not installation. Web runs non-root Nginx on internal port `8080`; the host mapping remains `127.0.0.1:${APP_HTTP_PORT:-8088}`. A Docker/NPM proxy must reach the Web alias on `8080`, not `80`. Integrated PostgreSQL 17 starts directly as user `postgres`, without `gosu` or automatic root volume ownership repair. Do not replace images independently of their corresponding port mappings.
+
+Before upgrading, inspect the new image's actual UID/GID in a lab and compare existing PGDATA and mount ownership/modes; Docker handles fresh named volumes, while operators must provision bind mounts. Never use `chmod -R 777` or indiscriminate chown: stop on a mismatch, validate an isolated clone with a coherent DB/EML/key backup and approve targeted remediation. Preserve project, volumes and encryption key. This candidate is not approved for deployment; exact CI, image/digest, QA, restore and HTTPS documentation gates are required before release.

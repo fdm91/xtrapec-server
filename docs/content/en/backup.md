@@ -63,3 +63,5 @@ For each plan record included/excluded categories, destination, time/time zone, 
 ## Historical runs and schema 036 backups
 
 Application backups do not export `rule_runs`, `rule_run_items` or `rule_run_results`; transient jobs are cleared on restore. A coherent physical backup includes those tables. Download needed reports before the seven-day expiry, retain them in authorized storage according to policy and finish or cancel jobs before freeze. Data recovery does not reconstruct expired application reports. The decoder supports 035 and compatible older versions, but the current target must use schema 036 and the original key.
+
+Backup mounts must be readable/writable by UID/GID 10001 as appropriate; verify non-root PostgreSQL recovery on a clone before any upgrade. Do not mass-change keys or ownership.

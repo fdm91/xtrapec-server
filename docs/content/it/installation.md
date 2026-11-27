@@ -118,6 +118,8 @@ x-backend-env: &backend-env
 
 services:
   db:
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     image: ${XTRAPEC_POSTGRES_IMAGE:?Use the exact PostgreSQL digest from the release manifest}
     pull_policy: never
     restart: unless-stopped
@@ -195,12 +197,13 @@ services:
     networks: [appnet]
 
   web:
+    cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     image: ${XTRAPEC_WEB_IMAGE:?Set exact published image reference from upgrade manifest}
     pull_policy: never
     restart: unless-stopped
     ports:
-      - "127.0.0.1:${APP_HTTP_PORT:-8088}:80"
+      - "127.0.0.1:${APP_HTTP_PORT:-8088}:8080"
     depends_on:
       api: { condition: service_healthy }
     networks: [appnet]
@@ -220,10 +223,12 @@ Prima della pubblicazione delle immagini, un manutentore può compilare la candi
 
 ```bash
 sha256sum -c SOURCE_SHA256SUMS.txt
-QA_LOW_MEMORY=1 bash scripts/check_development_082.sh
+gh workflow run ci.yaml -R fdm91github/xtrapec --ref develop
+# Dopo CI verde sul commit esatto:
+gh workflow run candidate.yaml -R fdm91github/xtrapec --ref develop
 ```
 
-Il runner costruisce immagini QA con base pin locale, senza pull automatici, esegue regressioni e migrazioni SQLite isolate e produce ZIP evidenze. Exit 3 significa solo PASS di sviluppo con gate pubblico bloccato, exit 2 errore. Le immagini hanno tag univoci e ID in `images.txt`; non rinominarle o assumerle pronte a produzione. Devono essere validate con PostgreSQL 17, browser e sicurezza. Solo dopo approvazione trasferire immagini con `docker save`/`docker load` e verificarne ID/digest; compilare i riferimenti nei Compose. In futuro usare immagini pubblicate con manifest firmato/verificato secondo la release effettiva. Il repository previsto è https://github.com/fdm91github/xtrapec; non è confermata qui la pubblicazione dei tag o delle immagini.
+Il runner GitHub usa il commit esatto con CI superata, basi pin, target Alpine di test separato dalle immagini runtime, smoke isolato PostgreSQL e HTTP, scansioni Trivy raw e SBOM. Conserva le tre immagini esatte solo a gate automatici superati. Un archivio candidato privato non è una release approvata: revisione, staging, QA completa, DR e documentazione HTTPS approvata rimangono obbligatori. Non compilare sugli host di produzione.
 
 ## Riferimenti operativi
 
@@ -238,3 +243,9 @@ Verifica dalla macchina host il web locale, ad esempio `curl -fsS http://127.0.0
 ## Identificazione dell’artefatto 0.8.2 REV2
 
 Verificare l’archivio sorgente REV2 esatto e il relativo manifest prima di preparare le immagini. Il valore APP_VERSION incorporato è 0.8.2: non sostituirlo con 0.8.2-rev2. Il suffisso identifica la revisione del pacchetto candidato, non un tag stable pubblicato. I file `source-compose*.yaml` sono riferimenti originali invariati dal sorgente; usare i template di installazione isolata soltanto dopo collaudo della topologia. Non importare i vecchi template privati Portainer su un archivio cifrato esistente. Per un’istanza già attiva seguire [upgrade](upgrade.md).
+
+## Packaging della candidata 0.8.2
+
+La nuova immagine API usa Python 3.13 su Alpine e mantiene UID/GID `10001:10001`; le dipendenze runtime sono vincolate alle versioni osservate nel laboratorio AMD64. `pip` ed `ensurepip` non sono disponibili nel runtime; il target `qa` è esclusivamente per test, non per installazione. Web usa Nginx non-root sulla porta interna `8080`; la porta host resta `127.0.0.1:${APP_HTTP_PORT:-8088}`. Il proxy Docker/NPM deve raggiungere l'alias Web su `8080`, non `80`. PostgreSQL 17 integrato parte direttamente come utente `postgres` senza `gosu` e senza correzione automatica dei proprietari dei volumi da root. Non sostituire immagini o porta interna separatamente.
+
+Per upgrade, prima verificare UID/GID effettivi della nuova immagine in laboratorio e proprietari/permessi di PGDATA e mount esistenti; i volumi nominati fresh sono gestiti da Docker, i bind mount devono essere predisposti dal gestore. Non eseguire `chmod -R 777` o chown indiscriminati: in caso di differenza arrestare il piano, verificare un clone con backup coerente DB/EML/chiavi e concordare la correzione mirata. Mantenere nome progetto, volumi e chiave. La nuova candidata non è ancora approvata per deploy; verificare CI, immagini/digest, QA, restore e documentazione HTTPS prima del rilascio.

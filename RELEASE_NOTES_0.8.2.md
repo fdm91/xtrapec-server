@@ -47,3 +47,9 @@ EN: CI footer check uses rendered geometry and a negative control, independently
 IT: il test PWA reale usa un profilo Chromium temporaneo non in incognito e non ignora errori CDP. Nessuna modifica al service worker o al prodotto.
 
 EN: real PWA testing uses a disposable non-incognito Chromium profile and does not ignore CDP errors. Service worker and product unchanged.
+
+## Candidate container packaging / Packaging candidato
+
+IT: API Python 3.13 Alpine, UID/GID 10001 invariati, installer assente nel runtime; Web Nginx non-root, porta interna 8080 (host 8088 invariata); PostgreSQL 17 come postgres, senza gosu. Usare solo profili Compose corrispondenti alle immagini. Verificare volumi, permessi, backup/restore e proxy su clone; nessun chown automatico da root o pubblicazione anticipata. Schema 036 invariato.
+
+EN: Alpine Python 3.13 API, unchanged UID/GID 10001 and no runtime installer; unprivileged Nginx on internal 8080 (host default 8088 unchanged); PostgreSQL 17 runs as postgres without gosu. Use matching Compose and images, test volume permissions, recovery and proxy on an isolated clone. Schema 036 unchanged. No public or production approval.

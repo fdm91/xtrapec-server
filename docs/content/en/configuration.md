@@ -24,7 +24,7 @@
 | `HOST_STORAGE_MONITOR_ENABLED`, `PST_IMPORT_ROOT` | Optional storage collector/PST archive dedicated mounts |
 | `UPDATE_IMAGE_NAMESPACE`, `UPDATE_AUTO_CHECK`, `UPDATE_CHANNEL` | Update checks, not automatic deployment approval |
 
-Never copy real credentials into guides or logs. Manage functional settings in Administration; TLS, mounts and host secrets remain infrastructure concerns. Preserve DB, EML (`/data/mail`), backups (`/data/backups`) and keys with separate access. API uses internal port 8000, web 80 and PostgreSQL 5432; do not expose internal ports.
+Never copy real credentials into guides or logs. Manage functional settings in Administration; TLS, mounts and host secrets remain infrastructure concerns. Preserve DB, EML (`/data/mail`), backups (`/data/backups`) and keys with separate access. API uses internal port 8000, web 8080 and PostgreSQL 5432; do not expose internal ports.
 
 ## Reverse proxy and resources
 The browser must access frontend and API through the same HTTPS origin. Configure timeouts and body limits for PEC/backup sizes and avoid excessive buffering on large downloads. Require authentication for administrative endpoints; do not expose direct DB/API ports. Validate forwarded IP headers and trusted proxies; do not blindly trust X-Forwarded-For.

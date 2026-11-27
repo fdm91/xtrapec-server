@@ -59,3 +59,5 @@ Correggi la causa più circoscritta e verifica il risultato su un caso test. Se 
 | Badge assente dopo rifiuto | Verificare grant gestione, riassegnazione, stato operativo, retention e storia determinabile. |
 
 Non alterare direttamente assegnazioni, job o audit in PostgreSQL; usare le azioni autorizzate e consultare [report](rule-executions.md) e [rifiuto](assignment-rejection.md).
+
+Con il nuovo Web verificare alias e porta interna 8080 e modalità dei file; un 502 non giustifica l'avvio root. Se PGDATA non è accessibile, fermare il piano e verificare UID/GID sul clone, non fare chown a caldo.

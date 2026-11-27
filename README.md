@@ -40,3 +40,9 @@ XtraPEC is free software under the [MIT License](LICENSE). Donations are volunta
 See [SECURITY.md](SECURITY.md). Never submit PEC content, credentials or personal data in public issues. XtraPEC does not claim legal preservation or regulatory certification.
 
 Official project website: [xtrapec.it](https://xtrapec.it/).
+
+## Candidate container packaging / Packaging candidato
+
+IT: API Python 3.13 Alpine, UID/GID 10001 invariati, installer assente nel runtime; Web Nginx non-root, porta interna 8080 (host 8088 invariata); PostgreSQL 17 come postgres, senza gosu. Usare solo profili Compose corrispondenti alle immagini. Verificare volumi, permessi, backup/restore e proxy su clone; nessun chown automatico da root o pubblicazione anticipata. Schema 036 invariato.
+
+EN: Alpine Python 3.13 API, unchanged UID/GID 10001 and no runtime installer; unprivileged Nginx on internal 8080 (host default 8088 unchanged); PostgreSQL 17 runs as postgres without gosu. Use matching Compose and images, test volume permissions, recovery and proxy on an isolated clone. Schema 036 unchanged. No public or production approval.

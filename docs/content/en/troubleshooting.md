@@ -59,3 +59,5 @@ Correct narrowest cause and verify on test case. For data/send outcomes prioriti
 | Badge missing after rejection | Check manage grant, reassignment, operational state, retention and resolvable history. |
 
 Do not directly edit assignments, jobs or audit in PostgreSQL; use authorized actions and see [reports](rule-executions.md) and [rejection](assignment-rejection.md).
+
+With the new Web check alias/internal port 8080 and file modes; a 502 does not justify root startup. If PGDATA is inaccessible, stop the plan and verify UID/GID on a clone, never live chown.

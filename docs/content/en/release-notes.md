@@ -43,3 +43,5 @@ The PostgreSQL CI smoke test also generates a valid ephemeral key for migration 
 Made the footer regression check independent of browser CSS serialization: desktop/mobile geometry and a negative control. No application layout changes.
 
 PWA testing now uses a disposable non-incognito Chromium profile; installability remains a mandatory check and application protections are unchanged.
+
+Candidate packaging: Python 3.13 Alpine with constrained dependencies; non-root Web on 8080; non-root PostgreSQL 17 without gosu. No functional changes, schema 036 unchanged. Tests separated from final runtime; new exact CI and security scans are mandatory.

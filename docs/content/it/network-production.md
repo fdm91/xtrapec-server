@@ -6,7 +6,7 @@
 |---|---|---|---|
 | Client | Reverse proxy | TCP 443, 80 solo redirect/ACME | TLS valido, accesso privato iniziale |
 | Nginx host | Web | 127.0.0.1:8088 HTTP | Solo host, CLI |
-| NPM | Web | alias:80 HTTP | Solo rete ingress Docker dedicata |
+| NPM | Web | alias:8080 HTTP | Solo rete ingress Docker dedicata |
 | Web | API | api:8000 HTTP | Rete applicativa, nessuna porta host |
 | API/migrate/worker | PostgreSQL | 5432 TCP o porta configurata | Rete applicativa o allowlist esterna + verify-full |
 | Worker/API test | Provider IMAP | tipico 993 TLS / 143 STARTTLS | Egress verso provider autorizzato |

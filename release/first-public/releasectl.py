@@ -122,7 +122,7 @@ def render_text(digests, external=False, preflight=False, proxy=False):
         s = before + '\n  worker:\n' + worker
     if proxy:
         # Only web joins an explicitly selected reverse-proxy network.
-        s = s.replace('    ports:\n      - "127.0.0.1:${APP_HTTP_PORT:-8088}:80"\n', '')
+        s = s.replace('    ports:\n      - "127.0.0.1:${APP_HTTP_PORT:-8088}:8080"\n', '')
         before, web = s.split('\n  web:\n', 1)
         web = web.replace('    networks: [appnet]', '    networks:\n      appnet: {}\n      proxy:\n        aliases: ["${XTRAPEC_PROXY_ALIAS:?Set a unique proxy alias}"]', 1)
         web = web.replace('  appnet:\nvolumes:', '  appnet:\n  proxy:\n    external: true\n    name: ${XTRAPEC_PROXY_NETWORK:?Set the existing reverse proxy network}\nvolumes:', 1)

@@ -18,7 +18,7 @@ I quattro percorsi coprono tre configurazioni tipiche: server singolo con proxy 
 
 1. Verifica endpoint Portainer = Docker Standalone, stesso Engine di NPM. Riserva rete bridge dedicata al solo ingresso web e alias univoco; verifica collisioni, membership e default route prima di collegare NPM. Non riusare reti di DB/API.
 2. In Portainer → Stacks → Add stack, nome nuovo; Web editor o Upload. Usa [YAML preflight integrato](../downloads/portainer.integrated.preflight.yaml). Aggiungi env in Advanced mode, mantieni mapping di volumi e nome stack. Non attivare re-pull forzato.
-3. Controlla migrator exit 0, DB/API healthy, assenza worker; crea nuovo vhost NPM verso alias web:80, TLS, ACL privata. Esegui wizard e configurazione. Sostituisci solo con [YAML sync integrato](../downloads/portainer.integrated.sync.yaml) dopo confronto; non cambiare altri valori. Segui [Portainer](portainer.md).
+3. Controlla migrator exit 0, DB/API healthy, assenza worker; crea nuovo vhost NPM verso alias web:8080, TLS, ACL privata. Esegui wizard e configurazione. Sostituisci solo con [YAML sync integrato](../downloads/portainer.integrated.sync.yaml) dopo confronto; non cambiare altri valori. Segui [Portainer](portainer.md).
 
 ## C e D. PostgreSQL esterno gestito dal DBA
 

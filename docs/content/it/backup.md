@@ -90,3 +90,5 @@ Per ogni piano registra categorie incluse/escluse, destinazione, orario/fuso, re
 ## Esecuzioni storiche e backup 036
 
 I backup applicativi non esportano `rule_runs`, `rule_run_items` e `rule_run_results`; al ripristino i job transitori vengono azzerati. Un backup fisico coerente include queste tabelle. Scaricare i report richiesti prima della scadenza di sette giorni, conservarli in area autorizzata secondo policy e terminare o annullare job prima del freeze. Il ripristino dei dati non ricostruisce i report applicativi scaduti. Il decoder supporta 035 e versioni precedenti compatibili, ma il target attuale deve usare schema 036 e chiave originale.
+
+I mount di backup devono essere leggibili/scrivibili dall'UID/GID 10001 secondo lo scopo; verificare il ripristino di PostgreSQL non-root su clone prima di qualsiasi upgrade. Non cambiare chiavi o proprietari in massa.

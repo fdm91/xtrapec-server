@@ -17,3 +17,9 @@ The PostgreSQL smoke test generates a masked ephemeral encryption key for its is
 Footer layout tests verify rendered item coordinates, including wrapped lines, rather than Chromium-specific CSS serialization (`flex-end` or `flow-end`). A negative control detects deliberately incorrect alignment. Application layout and CSS are unchanged.
 
 PWA installability is checked using full Chromium with a disposable non-incognito profile, removed on completion even after failure. The CDP check must succeed; no installability error is ignored. Service-worker, API, offline and reconnection tests remain mandatory.
+
+## Candidate 0.8.2 packaging
+
+The new API image uses Python 3.13 on Alpine and retains UID/GID `10001:10001`; runtime dependency versions are constrained to those observed in the AMD64 lab. Runtime images do not provide `pip` or `ensurepip`; the `qa` build target is for testing only, not installation. Web runs non-root Nginx on internal port `8080`; the host mapping remains `127.0.0.1:${APP_HTTP_PORT:-8088}`. A Docker/NPM proxy must reach the Web alias on `8080`, not `80`. Integrated PostgreSQL 17 starts directly as user `postgres`, without `gosu` or automatic root volume ownership repair. Do not replace images independently of their corresponding port mappings.
+
+Before upgrading, inspect the new image's actual UID/GID in a lab and compare existing PGDATA and mount ownership/modes; Docker handles fresh named volumes, while operators must provision bind mounts. Never use `chmod -R 777` or indiscriminate chown: stop on a mismatch, validate an isolated clone with a coherent DB/EML/key backup and approve targeted remediation. Preserve project, volumes and encryption key. This candidate is not approved for deployment; exact CI, image/digest, QA, restore and HTTPS documentation gates are required before release.

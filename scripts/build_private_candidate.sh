@@ -1,42 +1,79 @@
 #!/usr/bin/env bash
-# GitHub-hosted disposable runner only. Never run on an existing Docker host.
+# GitHub-hosted disposable runner only. No registry pushes or live hosts.
 set -Eeuo pipefail
 umask 077
 [[ ${GITHUB_ACTIONS:-} == true && ${RUNNER_ENVIRONMENT:-} == github-hosted && ${GITHUB_REPOSITORY:-} == fdm91github/xtrapec && ${GITHUB_REF:-} == refs/heads/develop && $(uname -m) == x86_64 ]] || { echo 'BLOCKED: disposable GitHub AMD64 runner required'; exit 3; }
-[[ $GITHUB_SHA =~ ^[0-9a-f]{40}$ && $(git rev-parse HEAD) == "$GITHUB_SHA" ]]
 cd "$(dirname "$0")/.."
-[[ -z $(git status --porcelain) ]]
+[[ $GITHUB_SHA =~ ^[0-9a-f]{40}$ && $(git rev-parse HEAD) == "$GITHUB_SHA" && -z $(git status --porcelain) ]]
 sha256sum -c SOURCE_SHA256SUMS.txt >/dev/null
 version=$(python3 -c 'import json; print(json.load(open("frontend/package.json"))["version"])')
 [[ "$version" == 0.8.2 ]]
-out="$RUNNER_TEMP/xtrapec-candidate"; mkdir "$out"
+out="$RUNNER_TEMP/xtrapec-candidate"; work="$RUNNER_TEMP/xtrapec-candidate-work"; mkdir "$out" "$work"
+root="$work/source"; mkdir "$root"
+git archive "$GITHUB_SHA" | tar -xf - -C "$root"
+(cd "$root"; sha256sum -c SOURCE_SHA256SUMS.txt >/dev/null)
 project="xtrapec-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
 api="xtrapec-candidate-api:$GITHUB_SHA"; web="xtrapec-candidate-web:$GITHUB_SHA"; pg="xtrapec-candidate-postgres:$GITHUB_SHA"
+qa="xtrapec-candidate-qa:$GITHUB_SHA"; deps="xtrapec-candidate-deps:$GITHUB_SHA"
 secret_file=$(mktemp "$RUNNER_TEMP/xtrapec-env-XXXXXXXX")
-compose(){ docker compose -p "$project" --env-file "$secret_file" -f compose.prod.yaml "$@"; }
-cleanup(){ local rc=$?; trap - EXIT; if [[ -s "$secret_file" ]]; then compose down --volumes --remove-orphans >/dev/null || rc=2; fi; rm -f "$secret_file"; exit "$rc"; }
+compose(){ docker compose -p "$project" --env-file "$secret_file" -f "$root/compose.prod.yaml" "$@"; }
+cleanup(){
+  local rc=$?; trap - EXIT
+  if [[ -s "$secret_file" ]]; then
+    if (( rc != 0 )); then
+      compose ps -a > "$out/compose-ps.txt" 2>&1 || true
+      compose logs --no-color --tail 80 web > "$out/web-runtime.log" 2>&1 || true
+    fi
+    compose down --volumes --remove-orphans >/dev/null 2>&1 || rc=2
+  fi
+  rm -f "$secret_file"
+  if (( rc != 0 )); then
+    printf 'candidate_exit=%s\npublic_release=BLOCKED\n' "$rc" > "$out/failure.txt"
+    # No incomplete or unapproved image archive is publishable.
+    rm -f "$out/images.tar.gz" "$out/status.txt" "$out/SHA256SUMS.txt"
+  fi
+  exit "$rc"
+}
 trap cleanup EXIT
-resolve(){ local tag=$1 ref; docker pull --platform linux/amd64 "$tag" >&2; ref=$(docker image inspect --format '{{index .RepoDigests 0}}' "$tag"); [[ "$ref" =~ @sha256:[a-f0-9]{64}$ ]]; printf '%s %s\n' "$tag" "$ref" >> "$out/base-digests.txt"; printf '%s' "$ref"; }
-py=$(resolve python:3.13-slim-trixie)
-rclone=$(resolve rclone/rclone:1.76.0)
-node=$(resolve node:22-alpine)
-nginx=$(resolve nginx:stable-alpine)
-postgres=$(resolve postgres:17-alpine)
+# Pin the exact observed lab bases. A later base refresh requires a new candidate.
+resolve(){ local ref=$1; [[ "$ref" =~ @sha256:[a-f0-9]{64}$ ]]; docker pull --platform linux/amd64 "$ref" >&2; docker image inspect "$ref" >/dev/null; printf '%s\n' "$ref" >> "$out/base-digests.txt"; printf '%s' "$ref"; }
+base_arg(){ sed -n "s/^ARG $1=//p" "$root/$2/Dockerfile"; }
+py=$(resolve "$(base_arg PYTHON_BASE backend)")
+rclone=$(resolve "$(base_arg RCLONE_BASE backend)")
+node=$(resolve "$(base_arg NODE_BASE frontend)")
+nginx=$(resolve "$(base_arg NGINX_BASE frontend)")
+postgres=$(resolve "$(base_arg POSTGRES_BASE postgres)")
 label="org.opencontainers.image.revision=$GITHUB_SHA"
-docker build --platform linux/amd64 --pull=false --label "$label" --label "org.opencontainers.image.version=$version" --build-arg "PYTHON_BASE=$py" --build-arg "RCLONE_BASE=$rclone" -t "$api" backend
-docker build --platform linux/amd64 --pull=false --label "$label" --label "org.opencontainers.image.version=$version" --build-arg "NODE_BASE=$node" --build-arg "NGINX_BASE=$nginx" -t "$web" frontend
-docker build --platform linux/amd64 --pull=false --label "$label" --label "org.opencontainers.image.version=$version" --build-arg "POSTGRES_BASE=$postgres" -t "$pg" postgres
+backend_build(){ docker build --platform linux/amd64 --pull=false --label "$label" --label "org.opencontainers.image.version=$version" --build-arg "PYTHON_BASE=$py" --build-arg "RCLONE_BASE=$rclone" --target "$1" -t "$2" "$root/backend"; }
+backend_build dependencies "$deps" > "$out/dependencies-build.log" 2>&1 || { tail -n 30 "$out/dependencies-build.log"; exit 2; }
+backend_build qa "$qa" > "$out/qa-build.log" 2>&1 || { tail -n 30 "$out/qa-build.log"; exit 2; }
+backend_build runtime "$api" > "$out/api-build.log" 2>&1 || { tail -n 30 "$out/api-build.log"; exit 2; }
+docker build --platform linux/amd64 --pull=false --label "$label" --label "org.opencontainers.image.version=$version" --build-arg "NODE_BASE=$node" --build-arg "NGINX_BASE=$nginx" -t "$web" "$root/frontend" > "$out/web-build.log" 2>&1 || { tail -n 30 "$out/web-build.log"; exit 2; }
+docker build --platform linux/amd64 --pull=false --label "$label" --label "org.opencontainers.image.version=$version" --build-arg "POSTGRES_BASE=$postgres" -t "$pg" "$root/postgres" > "$out/postgres-build.log" 2>&1 || { tail -n 30 "$out/postgres-build.log"; exit 2; }
+# Distinguish test image from final runtime, and require common dependency ancestry.
+layers(){ docker image inspect -f '{{join .RootFS.Layers ","}}' "$1"; }
+common=$(layers "$deps"); [[ -n "$common" && $(layers "$api") == "$common,"* && $(layers "$qa") == "$common,"* ]]
 for image in "$api" "$web" "$pg"; do
   [[ $(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image") == linux/amd64 ]]
   docker image inspect --format '{{index .RepoTags 0}} {{.Id}} {{index .Config.Labels "org.opencontainers.image.revision"}}' "$image" >> "$out/image-ids.txt"
 done
-docker run --rm --network none --entrypoint python "$api" -m pip check
-docker run --rm --network none --entrypoint postgres "$pg" --version | tee "$out/postgres-version.txt"
-grep -Eq '^postgres \(PostgreSQL\) 17\.' "$out/postgres-version.txt"
-# Random, disposable synthetic credentials only; never print or persist them in the artifact.
-export CI_DB_PASSWORD=$(python3 -c 'import secrets;print(secrets.token_hex(24))')
-export CI_BOOTSTRAP_PASSWORD=$(python3 -c 'import secrets;print("Qa!aA9"+secrets.token_hex(24))')
-export CI_FERNET=$(python3 -c 'import secrets,base64;print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())')
+# Run the full suite in Alpine test target with the shared dependency stage, not in production images.
+# Checkout test files (ordinary checkout modes) rather than the restrictive archived source.
+docker run --rm --pull never --network none --cap-drop ALL --security-opt no-new-privileges \
+  -e PYTHONPATH=/app -e DATABASE_URL=sqlite+pysqlite:///:memory: -e COOKIE_SECURE=false \
+  -e APP_ENCRYPTION_KEY=YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE= \
+  -v "$PWD/backend/tests:/qa-tests:ro" --entrypoint python "$qa" -m pytest -q -p no:cacheprovider /qa-tests > "$out/alpine-regression.log" 2>&1 || { tail -n 60 "$out/alpine-regression.log"; exit 2; }
+tail -n 8 "$out/alpine-regression.log"
+grep -Eq '^395 passed, 4 skipped(, [0-9]+ warnings?)? in [0-9.]+s' "$out/alpine-regression.log"
+# Runtime checks (no pip, no test dependencies, exact version and import behavior).
+docker run --rm --network none --entrypoint python "$api" -c 'import importlib.util as u,importlib.metadata as m; assert all(u.find_spec(x) is None for x in ("pip","ensurepip","pytest")); assert m.version("setuptools")=="84.2.1"; assert m.version("http-ece")=="1.2.1"; import ssl,sqlite3,zoneinfo,psycopg,cryptography,ldap3,PIL,openpyxl,webauthn,argon2,pywebpush,http_ece; from cryptography.hazmat.backends.openssl.backend import backend; print(ssl.OPENSSL_VERSION,backend.openssl_version_text(),sqlite3.sqlite_version,psycopg.pq.version(),zoneinfo.ZoneInfo("Europe/Rome"))' > "$out/api-runtime.txt"
+docker run --rm --network none --entrypoint sh "$api" -ec 'test "$(id -u):$(id -g)" = 10001:10001; openssl version; rclone version; apk info -vv' >> "$out/api-runtime.txt"
+docker run --rm --network none --entrypoint sh "$pg" -ec 'test "$(id -u)" != 0; test ! -e /usr/local/bin/gosu; id; stat -c "%u:%g %a" /var/lib/postgresql/data; postgres --version' > "$out/postgres-runtime.txt"
+grep -Eq '^postgres \(PostgreSQL\) 17\.' "$out/postgres-runtime.txt"
+# Random, disposable synthetic credentials only; never store in artifact.
+CI_DB_PASSWORD=$(python3 -c 'import secrets;print(secrets.token_hex(24))')
+CI_BOOTSTRAP_PASSWORD=$(python3 -c 'import secrets;print("Qa!aA9"+secrets.token_hex(24))')
+CI_FERNET=$(python3 -c 'import secrets,base64;print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())')
 for name in CI_DB_PASSWORD CI_BOOTSTRAP_PASSWORD CI_FERNET; do printf '::add-mask::%s\n' "${!name}"; done
 cat > "$secret_file" <<EOF
 POSTGRES_DB=xtrapec
@@ -57,29 +94,66 @@ XTRAPEC_POSTGRES_IMAGE=$pg
 EOF
 unset CI_DB_PASSWORD CI_BOOTSTRAP_PASSWORD CI_FERNET
 compose config --quiet
-# Migrate and start only preflight services; no real PEC account is configured.
-compose up -d --pull never --no-build db migrate api web
-migrate_id=$(compose ps -a -q migrate); [[ -n "$migrate_id" ]]
-[[ $(docker wait "$migrate_id") == 0 ]]
+compose up -d --pull never --no-build db migrate api
+mid=$(compose ps -a -q migrate); [[ -n "$mid" && $(docker wait "$mid") == 0 ]]
+compose run --rm --no-deps --pull never --entrypoint nginx web -t
+compose up -d --pull never --no-build web
+[[ $(compose port web 8080) == '127.0.0.1:18088' ]]
+webid=$(compose ps -q web); [[ -n "$webid" ]]
+ready=false
 for i in $(seq 1 90); do
-  if curl -fsS --max-time 3 http://127.0.0.1:18088/api/health > "$out/health.json"; then break; fi
+  [[ $(docker inspect -f '{{.State.Running}} {{.RestartCount}}' "$webid") == 'true 0' ]] || break
+  if [[ $(docker inspect -f '{{.State.Health.Status}}' "$webid") == healthy ]] && compose exec -T web wget -qO- http://127.0.0.1:8080/api/health >/dev/null && curl -fsS --max-time 3 http://127.0.0.1:18088/api/health > "$out/health.json"; then ready=true; break; fi
   sleep 2
 done
+[[ "$ready" == true ]]
 python3 - "$out/health.json" <<'PY'
 import json,sys
 x=json.load(open(sys.argv[1])); assert x['status']=='ok' and x['version']=='0.8.2',x
 PY
-curl -fsS --max-time 10 http://127.0.0.1:18088/ >/dev/null
-schema=$(compose exec -T db psql -U xtrapec -d xtrapec -tAc 'SELECT version_num FROM alembic_version')
-[[ "$schema" == 036_rule_run_reports ]]; printf '%s\n' "$schema" > "$out/schema.txt"
+for asset in index.html service-worker.js manifest.webmanifest; do
+  curl -fsS --max-time 10 "http://127.0.0.1:18088/$asset" > "$work/web-$asset"
+  compose exec -T web cat "/usr/share/nginx/html/$asset" | cmp - "$work/web-$asset"
+done
+curl -fsS --max-time 10 http://127.0.0.1:18088/ | cmp - "$work/web-index.html"
+curl -fsS -D "$out/web-headers.txt" -o /dev/null http://127.0.0.1:18088/
+grep -iq '^Content-Security-Policy:' "$out/web-headers.txt"
+compose exec -T db sh -ec 'test "$(id -u)" != 0 && test ! -e /usr/local/bin/gosu'
+compose exec -T web sh -ec 'test "$(id -u)" != 0'
+compose exec -T api sh -ec 'test "$(id -u):$(id -g)" = 10001:10001'
+schema=$(compose exec -T db psql -U xtrapec -d xtrapec -tAc 'SELECT version_num FROM alembic_version'); [[ "$schema" == 036_rule_run_reports ]]; printf '%s\n' "$schema" > "$out/schema.txt"
 compose run --rm --no-deps --pull never migrate alembic upgrade head
+compose exec -T db psql -U xtrapec -d xtrapec -v ON_ERROR_STOP=1 -c 'CREATE TABLE candidate_marker (v integer); INSERT INTO candidate_marker VALUES (82);'
+compose restart db
+for i in $(seq 1 60); do if compose exec -T db pg_isready -U xtrapec -d xtrapec; then break; fi; sleep 2; done
+[[ $(compose exec -T db psql -U xtrapec -d xtrapec -tAc 'SELECT v FROM candidate_marker') == 82 ]]
 compose up -d --pull never --no-build worker
-worker_id=$(compose ps -q worker); [[ -n "$worker_id" ]]; sleep 10
-[[ $(docker inspect -f '{{.State.Running}} {{.RestartCount}}' "$worker_id") == 'true 0' ]]
+wid=$(compose ps -q worker); [[ -n "$wid" ]]; sleep 10
+[[ $(docker inspect -f '{{.State.Running}} {{.RestartCount}}' "$wid") == 'true 0' ]]
 compose ps -a > "$out/compose-ps.txt"
-# Prove the exact tested local image IDs survived smoke. Registry manifest digests are NOT image IDs.
+printf 'PASS\n' > "$out/smoke-pass.txt"
+# Scan the exact source archive and exact final image IDs with the verified scanner.
+curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 --retry 2 --max-time 300 https://github.com/aquasecurity/trivy/releases/download/v0.76.2/trivy_0.76.2_Linux-64bit.tar.gz -o "$work/trivy.tgz"
+printf '%s  %s\n' bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf "$work/trivy.tgz" | sha256sum -c -
+tar -xzf "$work/trivy.tgz" -C "$work" trivy
+scanner="$work/trivy"; export TRIVY_CACHE_DIR="$work/trivy-cache"
+"$scanner" image --download-db-only --timeout 10m
+"$scanner" --version > "$out/trivy-version.txt"
+"$scanner" fs --scanners vuln,secret,misconfig --ignorefile /dev/null --format json --output "$out/source-scan.json" --exit-code 0 --timeout 10m "$root"
+for component in api web postgres; do
+  case "$component" in api) image=$api;; web) image=$web;; postgres) image=$pg;; esac
+  docker save -o "$work/image.tar" "$image"
+  "$scanner" image --input "$work/image.tar" --scanners vuln,secret --ignorefile /dev/null --format json --output "$out/$component-scan.json" --exit-code 0 --timeout 10m
+  "$scanner" image --input "$work/image.tar" --format cyclonedx --output "$out/$component-sbom.cdx.json" --timeout 10m
+  rm "$work/image.tar"
+done
+python3 scripts/candidate_security.py "$out"
+# Archive only if the gate passed; image IDs are not registry manifest digests.
 while read -r tag id commit; do [[ $(docker image inspect -f '{{.Id}}' "$tag") == "$id" && "$commit" == "$GITHUB_SHA" ]]; done < "$out/image-ids.txt"
+# Complete cleanup before producing the successful immutable artifact.
+compose down --volumes --remove-orphans >/dev/null
+rm -f "$secret_file"
 printf 'commit=%s\nversion=%s\narchitecture=amd64\nrun=%s\npublic_release=BLOCKED\n' "$GITHUB_SHA" "$version" "$GITHUB_RUN_ID" > "$out/status.txt"
 docker save "$api" "$web" "$pg" | gzip -1 > "$out/images.tar.gz"
 (cd "$out"; sha256sum -- * > SHA256SUMS.txt)
-echo 'Candidate build and synthetic smoke PASS. Public release remains BLOCKED.'
+echo 'Private candidate build, Alpine regression, smoke and raw security thresholds PASS. Public release remains BLOCKED.'

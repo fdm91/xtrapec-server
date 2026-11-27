@@ -24,7 +24,7 @@ Il file [env.example.txt](../downloads/env.example.txt) è un modello per nuove 
 | `HOST_STORAGE_MONITOR_ENABLED`, `PST_IMPORT_ROOT` | Collector storage/archivi PST opzionali, mount dedicati |
 | `UPDATE_IMAGE_NAMESPACE`, `UPDATE_AUTO_CHECK`, `UPDATE_CHANNEL` | Verifica aggiornamenti; non autorizza installazione automatica |
 
-Non copiare credenziali reali nelle guide o nei log. Le impostazioni funzionali si gestiscono dalla dashboard Amministrazione; configurazione TLS, mount e segreti host restano infrastrutturali. Conservare DB, EML (`/data/mail`), backup (`/data/backups`) e chiavi con accessi separati. L'API interna usa porta 8000, il web 80 nel container, PostgreSQL 5432; non esporre le porte interne.
+Non copiare credenziali reali nelle guide o nei log. Le impostazioni funzionali si gestiscono dalla dashboard Amministrazione; configurazione TLS, mount e segreti host restano infrastrutturali. Conservare DB, EML (`/data/mail`), backup (`/data/backups`) e chiavi con accessi separati. L'API interna usa porta 8000, il web 8080 nel container, PostgreSQL 5432; non esporre le porte interne.
 
 ## Reverse proxy e risorse
 Il browser deve raggiungere il frontend e le API sullo stesso origin HTTPS. Impostare i timeout e il limite body coerenti con i file PEC/backup, senza buffering eccessivo per download grandi. Proteggere gli endpoint amministrativi con autenticazione, non rendere pubbliche porte DB/API dirette. Verificare gli header IP e la fiducia proxy; non fidarsi ciecamente di X-Forwarded-For.

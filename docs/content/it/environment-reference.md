@@ -61,7 +61,7 @@ I valori seguenti sono estratti dal modello `Settings` di questa versione. Il de
 | XTRAPEC_POSTGRES_IMAGE | DB integrato | digest PG17 collaudato; non per DB esterno |
 | APP_HTTP_PORT | CLI | 8088 default, mapping solo 127.0.0.1, verificare porta libera |
 | XTRAPEC_PROXY_NETWORK | Portainer | rete bridge esterna dedicata già esistente |
-| XTRAPEC_WEB_ALIAS | Portainer | alias univoco web, upstream NPM:80 |
+| XTRAPEC_WEB_ALIAS | Portainer | alias univoco web, upstream NPM:8080 |
 | EXTERNAL_POSTGRES_HOST | DB esterno | hostname con SAN TLS verificabile |
 | EXTERNAL_POSTGRES_PORT | DB esterno | 5432 default |
 | EXTERNAL_POSTGRES_PASSWORD_FILE | DB esterno | percorso assoluto host a file password privato |

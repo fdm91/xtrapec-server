@@ -30,3 +30,9 @@ La cifratura dell'archivio protegge dati persistenti secondo il modello applicat
 ## Riservatezza dei motivi di rifiuto e report
 
 Il backend restituisce il motivo corrente solo ai curatori autorizzati delle PEC già visibili. Il badge non modifica ACL e non espone il motivo agli operatori ordinari tramite API. Il report XLSX non contiene corpo, allegati, oggetto o indirizzi PEC; include identificativi e nome regola, quindi rimane riservato. Celle testuali non sono formule. Non pubblicare link o copie dei report.
+
+## Packaging della candidata 0.8.2
+
+La nuova immagine API usa Python 3.13 su Alpine e mantiene UID/GID `10001:10001`; le dipendenze runtime sono vincolate alle versioni osservate nel laboratorio AMD64. `pip` ed `ensurepip` non sono disponibili nel runtime; il target `qa` è esclusivamente per test, non per installazione. Web usa Nginx non-root sulla porta interna `8080`; la porta host resta `127.0.0.1:${APP_HTTP_PORT:-8088}`. Il proxy Docker/NPM deve raggiungere l'alias Web su `8080`, non `80`. PostgreSQL 17 integrato parte direttamente come utente `postgres` senza `gosu` e senza correzione automatica dei proprietari dei volumi da root. Non sostituire immagini o porta interna separatamente.
+
+Per upgrade, prima verificare UID/GID effettivi della nuova immagine in laboratorio e proprietari/permessi di PGDATA e mount esistenti; i volumi nominati fresh sono gestiti da Docker, i bind mount devono essere predisposti dal gestore. Non eseguire `chmod -R 777` o chown indiscriminati: in caso di differenza arrestare il piano, verificare un clone con backup coerente DB/EML/chiavi e concordare la correzione mirata. Mantenere nome progetto, volumi e chiave. La nuova candidata non è ancora approvata per deploy; verificare CI, immagini/digest, QA, restore e documentazione HTTPS prima del rilascio.

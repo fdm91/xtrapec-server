@@ -61,7 +61,7 @@ Values below come from this version's `Settings` model. Compose may override bac
 | XTRAPEC_POSTGRES_IMAGE | integrated DB | tested PG17 digest; not external DB |
 | APP_HTTP_PORT | CLI | default 8088, 127.0.0.1 only; check unused port |
 | XTRAPEC_PROXY_NETWORK | Portainer | existing dedicated external bridge |
-| XTRAPEC_WEB_ALIAS | Portainer | unique web alias, NPM upstream:80 |
+| XTRAPEC_WEB_ALIAS | Portainer | unique web alias, NPM upstream:8080 |
 | EXTERNAL_POSTGRES_HOST | external DB | hostname with verifiable TLS SAN |
 | EXTERNAL_POSTGRES_PORT | external DB | default 5432 |
 | EXTERNAL_POSTGRES_PASSWORD_FILE | external DB | absolute host private password file |

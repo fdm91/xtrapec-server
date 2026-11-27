@@ -1,0 +1,70 @@
+"""Static packaging contract; real Docker smoke and scans are separate gates."""
+import re
+import unittest
+from pathlib import Path
+import yaml
+ROOT=Path(__file__).resolve().parents[1]
+
+def read(name): return (ROOT/name).read_text()
+
+class PackagingTests(unittest.TestCase):
+    def test_exact_pinned_bases_and_stages(self):
+        api=read('backend/Dockerfile'); web=read('frontend/Dockerfile'); db=read('postgres/Dockerfile')
+        for text, count in ((api,2),(web,2),(db,1)):
+            self.assertEqual(len(re.findall(r'^ARG \w+=[^\n]+@sha256:[0-9a-f]{64}$',text,re.M)),count)
+        self.assertIn('AS dependencies',api); self.assertIn('FROM dependencies AS qa',api)
+        runtime=api.split('FROM dependencies AS runtime',1)[1]
+        self.assertIn('python -m pip uninstall --yes pip',runtime); self.assertIn('find_spec("ensurepip") is None',runtime)
+        self.assertNotIn('pip install',runtime); self.assertNotIn('requirements-dev.txt',runtime)
+        self.assertIn('USER 10001:10001',runtime); self.assertIn('-c constraints-amd64.txt',api)
+        self.assertIn('http-ece==1.2.1',read('backend/constraints-amd64.txt'))
+        self.assertIn('pydantic-settings==2.14.1',read('backend/constraints-amd64.txt'))
+        self.assertIn('USER postgres',db); self.assertIn('rm /usr/local/bin/gosu',db)
+        self.assertFalse((ROOT/'postgres/Dockerfile.gosu-candidate').exists())
+    def test_web_unprivileged(self):
+        web=read('frontend/Dockerfile'); conf=read('frontend/nginx.conf')
+        self.assertIn('USER nginx',web); self.assertIn('--chmod=0644 nginx.conf',web)
+        self.assertIn('EXPOSE 8080',web); self.assertIn('127.0.0.1:8080/',web)
+        self.assertIn('listen 8080;',conf); self.assertNotIn('listen 80;',conf)
+        self.assertIn('proxy_pass http://api:8000;',conf); self.assertIn('Content-Security-Policy',conf)
+    def test_compose_profiles(self):
+        files=[ROOT/n for n in ('compose.yaml','compose.external.yaml','compose.prod.yaml','compose.external.prod.yaml')]
+        files+=list((ROOT/'docs/content/downloads').glob('*.yaml'))+list((ROOT/'release/first-public/templates').glob('*.yaml'))
+        checked=0
+        for f in files:
+            obj=yaml.safe_load(f.read_text()); services=obj['services']
+            if 'web' not in services: continue
+            checked+=1
+            with self.subTest(path=str(f.relative_to(ROOT))):
+                self.assertTrue(all('ports' not in s for n,s in services.items() if n!='web'))
+                self.assertTrue(all(s.get('cap_drop')==['ALL'] for s in services.values()))
+                self.assertTrue(all('no-new-privileges:true' in s.get('security_opt',[]) for s in services.values()))
+                web=services['web']
+                self.assertNotIn('user',web)
+                if 'ports' in web: self.assertEqual(web['ports'],['127.0.0.1:${APP_HTTP_PORT:-8088}:8080'])
+                else: self.assertIn('ingress',web['networks'])
+                if 'db' in services:
+                    self.assertEqual(services['db']['volumes'],['postgres_data:/var/lib/postgresql/data'])
+                    self.assertNotIn('user',services['db'])
+                self.assertEqual(set(obj['volumes']),{'mail_data','backup_data'}|({'postgres_data'} if 'db' in services else set()))
+        self.assertEqual(checked,14)
+    def test_inline_examples_exact(self):
+        for lang in ('it','en'):
+            for name,download in [('installation','compose.integrated.yaml'),('portainer','portainer.integrated.preflight.yaml')]:
+                self.assertIn('```yaml\n'+read('docs/content/downloads/'+download)+'```',read(f'docs/content/{lang}/{name}.md'))
+            for name in ('configuration','network-production','deployment-path','portainer','environment-reference'):
+                self.assertNotRegex(read(f'docs/content/{lang}/{name}.md'),r'(?i)\b(?:web|alias|NPM|upstream):80\b|\b(?:port|porta) `80`|\bweb 80\b')
+    def test_runtime_and_scan_pipeline(self):
+        s=read('scripts/build_private_candidate.sh')
+        self.assertIn('backend_build qa',s); self.assertIn('backend_build runtime',s)
+        self.assertIn('smoke-pass.txt',s); self.assertIn('compose restart db',s); self.assertIn('compose port web 8080',s)
+        self.assertIn('--scanners vuln,secret,misconfig --ignorefile /dev/null',s)
+        self.assertLess(s.index('python3 scripts/candidate_security.py'),s.index('docker save "$api" "$web" "$pg"'))
+        self.assertNotRegex(s,r'\bdocker (?:push|login)\b')
+        self.assertNotIn('git push',s)
+        self.assertIn('public_release=BLOCKED',s)
+    def test_source_template_has_no_old_db_tag(self):
+        db=yaml.safe_load(read('compose.yaml'))['services']['db']
+        self.assertEqual(db['build'],'./postgres'); self.assertEqual(db['image'],'xtrapec-postgres:0.8.2-development')
+
+if __name__=='__main__': unittest.main(verbosity=2)

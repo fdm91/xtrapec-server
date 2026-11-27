@@ -122,6 +122,11 @@ jobs:
       - run: pip install 'mkdocs-material>=9,<10'
       - name: Build bilingual documentation
         run: mkdocs build --strict -f docs/mkdocs.yml -d "$RUNNER_TEMP/xtrapec-docs"
+      - name: Test packaging and fail-closed security gate
+        run: |
+          pip install PyYAML
+          python scripts/test_packaging_082.py
+          python scripts/test_candidate_security.py
       - name: Test candidate asset generator
         run: |
           pip install PyYAML
