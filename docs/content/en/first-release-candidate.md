@@ -13,3 +13,7 @@ From the private repository run `gh workflow run ci.yaml --ref develop -R fdm91g
 The frontend job sets `NODE_PATH` to `frontend/node_modules` after `npm ci`. A preflight checks the root-resolved TypeScript path and version against the lockfile; no global installation is required. If it fails, fix CI and rerun it on the new commit without skipping checks.
 
 The PostgreSQL smoke test generates a masked ephemeral encryption key for its isolated CI database and validates it before Alembic. Migration 032 must reject missing or invalid keys; never use live installation keys or databases.
+
+Footer layout tests verify rendered item coordinates, including wrapped lines, rather than Chromium-specific CSS serialization (`flex-end` or `flow-end`). A negative control detects deliberately incorrect alignment. Application layout and CSS are unchanged.
+
+PWA installability is checked using full Chromium with a disposable non-incognito profile, removed on completion even after failure. The CDP check must succeed; no installability error is ignored. Service-worker, API, offline and reconnection tests remain mandatory.

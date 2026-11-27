@@ -39,3 +39,11 @@ EN: fixed TypeScript dependency resolution for root-level CI checks, with lockfi
 IT: smoke PostgreSQL CI con chiave temporanea valida per la migrazione 032; nessuna modifica alle migrazioni o alle protezioni crittografiche.
 
 EN: PostgreSQL CI smoke uses a valid ephemeral key for migration 032; migration chain and cryptographic protections unchanged.
+
+IT: controllo CI del footer basato sulla geometria effettiva e prova negativa, indipendente da `flex-end`/`flow-end`. CSS e runtime invariati.
+
+EN: CI footer check uses rendered geometry and a negative control, independently of `flex-end`/`flow-end`. CSS and runtime unchanged.
+
+IT: il test PWA reale usa un profilo Chromium temporaneo non in incognito e non ignora errori CDP. Nessuna modifica al service worker o al prodotto.
+
+EN: real PWA testing uses a disposable non-incognito Chromium profile and does not ignore CDP errors. Service worker and product unchanged.

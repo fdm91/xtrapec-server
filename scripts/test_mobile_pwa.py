@@ -92,7 +92,7 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path=='/api/test':self.send_response(204);self.end_headers();return
         self.send_error(404)
 
-def pwa_test(browser):
+def pwa_test(browser, chromium, executable):
     manifest=json.loads((PUBLIC/'manifest.webmanifest').read_text());assert manifest['id']==manifest['start_url']==manifest['scope']=='/' and manifest['display']=='standalone'
     from PIL import Image
     for icon in manifest['icons']:
@@ -103,24 +103,31 @@ def pwa_test(browser):
     url=f'http://127.0.0.1:{http.server_port}/'
     try:
         js=subprocess.check_output(['node','-e',"let ts;try{ts=require(require.resolve('typescript',{paths:[require('path').resolve('frontend')]}))}catch{ts=require('typescript')}const fs=require('fs');let out=ts.transpileModule(fs.readFileSync('frontend/src/lib/mobileViewport.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;process.stdout.write(out.replace(/export /g,'')+';window.applyMobileViewport=applyMobileViewport;')"],cwd=ROOT,env=ENV,text=True)
-        ctx=browser.new_context(viewport={'width':375,'height':812},is_mobile=True,has_touch=True)
-        page=ctx.new_page();page.set_default_timeout(5000);page.goto(url);page.add_script_tag(content=js);page.evaluate('applyMobileViewport()');assert 'user-scalable=no' in page.locator('meta[name=viewport]').get_attribute('content');page.evaluate("localStorage.setItem('xtrapec-mobile-allow-zoom','1');applyMobileViewport()");assert 'maximum-scale=1' in page.locator('meta[name=viewport]').get_attribute('content')
-        page.evaluate("async()=>{await navigator.serviceWorker.register('/service-worker.js',{scope:'/'});await navigator.serviceWorker.ready}")
-        page.wait_for_function('navigator.serviceWorker.controller!==null')
-        with page.expect_response(lambda r:r.url.endswith('/api/test') and r.request.method=='GET') as api:assert page.evaluate("fetch('/api/test').then(r=>r.json())")=={'synthetic':True}
-        assert not api.value.from_service_worker
-        with page.expect_response(lambda r:r.url.endswith('/api/test') and r.request.method=='POST') as post:assert page.evaluate("fetch('/api/test',{method:'POST'}).then(r=>r.status)")==204
-        assert not post.value.from_service_worker
-        assert page.evaluate('caches.keys()')==[]
-        try:
-            cdp=ctx.new_cdp_session(page);errors=cdp.send('Page.getInstallabilityErrors').get('installabilityErrors',[]);assert not errors,errors;print('PASS Chromium installability metadata check')
-        except Exception as e:
-            if isinstance(e,AssertionError):raise
-            print('SKIP CDP installability check:',str(e).splitlines()[0])
-        ctx.set_offline(True);assert page.evaluate("fetch('/api/test').then(()=>false).catch(()=>true)")
-        response=page.goto(url);assert response and response.status==503 and response.from_service_worker
-        assert 'Connessione non disponibile' in page.locator('body').inner_text();assert page.evaluate('caches.keys()')==[]
-        ctx.set_offline(False);response=page.goto(url);assert response and response.status==200;assert 'ONLINE FIXTURE' in page.locator('body').inner_text();ctx.close()
+        # Installability cannot be tested in an off-the-record browser context.
+        # Use a fresh disposable profile, never the user's browser profile. Use full
+        # Chromium (rather than the legacy headless shell) for PWA metadata checks.
+        launch={'executable_path':executable} if executable else {'channel':'chromium'}
+        with tempfile.TemporaryDirectory(prefix='xtrapec-pwa-') as profile:
+            ctx=chromium.launch_persistent_context(profile,headless=True,args=['--no-sandbox'],viewport={'width':375,'height':812},is_mobile=True,has_touch=True,**launch)
+            try:
+                page=ctx.pages[0] if ctx.pages else ctx.new_page();page.set_default_timeout(5000);page.goto(url);page.add_script_tag(content=js);page.evaluate('applyMobileViewport()');assert 'user-scalable=no' in page.locator('meta[name=viewport]').get_attribute('content');page.evaluate("localStorage.setItem('xtrapec-mobile-allow-zoom','1');applyMobileViewport()");assert 'maximum-scale=1' in page.locator('meta[name=viewport]').get_attribute('content')
+                page.evaluate("async()=>{await navigator.serviceWorker.register('/service-worker.js',{scope:'/'});await navigator.serviceWorker.ready}")
+                page.wait_for_function('navigator.serviceWorker.controller!==null')
+                with page.expect_response(lambda r:r.url.endswith('/api/test') and r.request.method=='GET') as api:assert page.evaluate("fetch('/api/test').then(r=>r.json())")=={'synthetic':True}
+                assert not api.value.from_service_worker
+                with page.expect_response(lambda r:r.url.endswith('/api/test') and r.request.method=='POST') as post:assert page.evaluate("fetch('/api/test',{method:'POST'}).then(r=>r.status)")==204
+                assert not post.value.from_service_worker
+                assert page.evaluate('caches.keys()')==[]
+                cdp=ctx.new_cdp_session(page)
+                errors=cdp.send('Page.getInstallabilityErrors')['installabilityErrors']
+                assert not errors,errors
+                print('PASS Chromium installability metadata check (isolated non-incognito profile)')
+                ctx.set_offline(True);assert page.evaluate("fetch('/api/test').then(()=>false).catch(()=>true)")
+                response=page.goto(url);assert response and response.status==503 and response.from_service_worker
+                assert 'Connessione non disponibile' in page.locator('body').inner_text();assert page.evaluate('caches.keys()')==[]
+                ctx.set_offline(False);response=page.goto(url);assert response and response.status==200;assert 'ONLINE FIXTURE' in page.locator('body').inner_text()
+            finally:
+                ctx.close()
         desk=browser.new_page(viewport={'width':1280,'height':800});desk.set_default_timeout(5000);desk.goto(url);desk.add_script_tag(content=js);desk.evaluate('applyMobileViewport()');assert 'maximum-scale' not in desk.locator('meta[name=viewport]').get_attribute('content');desk.close()
         print('[pwa] PASS: official icon dimensions/manifest, fixed mobile viewport, desktop zoom, worker registration/control, GET/POST API bypass, no CacheStorage, offline fallback and reconnect')
     finally:http.shutdown();http.server_close()
@@ -130,6 +137,6 @@ def main():
         exe=os.environ.get('XTRAPEC_CHROMIUM') or ('/usr/bin/chromium' if Path('/usr/bin/chromium').exists() else None)
         browser=p.chromium.launch(headless=True,executable_path=exe,args=['--no-sandbox'])
         if os.environ.get('XTRAPEC_TEST_ONLY')!='pwa':browser_layout(browser)
-        if os.environ.get('XTRAPEC_TEST_ONLY')!='layout':pwa_test(browser)
+        if os.environ.get('XTRAPEC_TEST_ONLY')!='layout':pwa_test(browser,p.chromium,exe)
         browser.close()
 if __name__=='__main__':main()

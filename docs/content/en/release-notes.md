@@ -39,3 +39,7 @@ Updated IT/EN PWA checks and manual CI dispatch; application behavior is unchang
 CI now resolves TypeScript from the frontend lockfile for checks launched from the repository root; no application changes.
 
 The PostgreSQL CI smoke test also generates a valid ephemeral key for migration 032 without altering the migration chain.
+
+Made the footer regression check independent of browser CSS serialization: desktop/mobile geometry and a negative control. No application layout changes.
+
+PWA testing now uses a disposable non-incognito Chromium profile; installability remains a mandatory check and application protections are unchanged.

@@ -13,3 +13,7 @@ Dal repository privato eseguire `gh workflow run ci.yaml --ref develop -R fdm91g
 Il job frontend usa `NODE_PATH` verso `frontend/node_modules` dopo `npm ci`. Un controllo preliminare confronta il percorso e la versione TypeScript risolta dalla root con il lockfile; non richiede installazioni globali. In caso di errore correggere la CI e rieseguirla sul nuovo commit, senza saltare controlli.
 
 Lo smoke test PostgreSQL genera una chiave di cifratura temporanea e mascherata per il solo database isolato della CI, verificata prima di Alembic. La migrazione 032 deve rifiutare chiavi mancanti o invalide; non usare chiavi o database di installazioni reali.
+
+I test grafici del footer verificano le coordinate effettive degli elementi, anche su più righe, invece della rappresentazione CSS restituita da Chromium (`flex-end` o `flow-end`). Un controllo negativo rileva intenzionalmente un allineamento errato. Nessuna modifica a layout o CSS applicativi.
+
+Il controllo di installabilità PWA avviene con Chromium completo e un profilo temporaneo non in incognito, eliminato al termine anche in caso di errore. Il controllo CDP deve riuscire; nessun errore di installabilità viene ignorato. Restano obbligatorie le prove del service worker, API, offline e riconnessione.

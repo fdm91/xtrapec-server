@@ -39,3 +39,7 @@ Aggiornati i controlli PWA IT/EN e l’avvio manuale CI; comportamento applicati
 La CI risolve ora TypeScript dal lockfile frontend anche per i controlli avviati dalla root; nessuna modifica applicativa.
 
 Corretto inoltre lo smoke test PostgreSQL della CI: genera una chiave temporanea valida per la migrazione 032 senza modificare la catena delle migrazioni.
+
+Reso indipendente dalla serializzazione CSS del browser il controllo del footer: verifica geometrica su desktop/mobile e prova negativa. Nessuna modifica al layout applicativo.
+
+Corretto anche il collaudo PWA in un profilo Chromium temporaneo non in incognito; il controllo di installabilità resta obbligatorio e nessuna protezione applicativa cambia.
