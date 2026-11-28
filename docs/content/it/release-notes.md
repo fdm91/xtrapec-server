@@ -70,3 +70,12 @@ Reso indipendente dalla serializzazione CSS del browser il controllo del footer:
 Corretto anche il collaudo PWA in un profilo Chromium temporaneo non in incognito; il controllo di installabilità resta obbligatorio e nessuna protezione applicativa cambia.
 
 Packaging candidato: Python 3.13 Alpine con dipendenze vincolate; Web non-root 8080; PostgreSQL 17 non-root senza gosu. Nessuna modifica funzionale, schema 036 invariato. Test separati dall'immagine finale; nuova CI e scansioni sulle immagini definitive obbligatorie.
+
+
+## Gateway centrale 0.1.0 — implementazione candidata
+
+Il servizio è nel repository server, directory `push-gateway/`, indipendente dalle installazioni cliente; usa FastAPI, SQLite WAL, Firebase Admin Python 7.8.0 (App Check consumabile) e invio HTTPS FCM HTTP v1. Non è stato esposto né configurato su Firebase. La build privata e la CI verificano il protocollo con provider sintetico; non attestano consegna FCM reale. Nessuna chiave di invio è inclusa nelle immagini o nel repository.
+
+Il client ufficiale dovrà usare App Check con token monouso nuovo per ogni richiesta di enrollment; `POST /v1/enroll/start` e `POST /v1/enroll/confirm` richiedono `X-Firebase-AppCheck` verificato e consumato, App ID esatto del progetto e prova di possesso del token FCM. La challenge vale 120 s; il nonce viaggia solo via FCM. Il grant casuale dura al massimo sette giorni, è vincolato a un solo binding e token, e sostituisce quello precedente solo dopo prova riuscita. Il backend riceve solo grant e binding. La revoca è disponibile anche durante un guasto Firebase. I limiti persistono al riavvio (coalescing 15 s, 4/min e 240/giorno per token, 120/min e 20.000/giorno globali includendo challenge); gli eccessi sono rifiutati, le notifiche nel centro in-app rimangono. Il gateway invia esclusivamente segnali data-only, senza payload PEC né destinazioni arbitrarie. Un segnale in volo non può essere richiamato.
+
+Configurazione solo del manutentore e istruzioni di laboratorio: [Gateway push](push-gateway.md). L'app Android contract 1 non è ancora compatibile. Le flag centrali di provisioning/readiness rimangono false fino alle verifiche; non esiste un interruttore globale Android nelle installazioni clienti. I volumi del gateway sono separati da PostgreSQL/PEC. Nessuna pubblicazione prima di scansioni, test con App Check/FCM reali, test Android e approvazione.

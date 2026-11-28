@@ -144,4 +144,61 @@ jobs:
           docker compose --env-file .env.example -f compose.external.prod.yaml config --quiet
           docker compose --env-file .env.example -f release/first-public/templates/compose.external.yaml config --quiet
 
+  push-gateway:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install gateway test dependencies
+        run: |
+          python -m pip install --only-binary=:all: -r push-gateway/requirements-dev.txt
+          python -m pip check
+      - name: Test gateway and real installation-adapter contract (synthetic provider)
+        env:
+          PYTHONPATH: push-gateway
+        run: |
+          python -m compileall -q push-gateway/gateway
+          python -m pytest -q push-gateway/tests
+      - name: Validate isolated gateway Compose
+        run: docker compose --env-file push-gateway/.env.example -f push-gateway/compose.yaml config --quiet
+      - name: Build private gateway image without credentials
+        run: |
+          docker build --platform linux/amd64 --label "org.opencontainers.image.revision=$GITHUB_SHA" -t xtrapec-push-gateway:ci push-gateway
+          mkdir -p "$RUNNER_TEMP/push-evidence"
+          docker image inspect --format '{{.Id}}' xtrapec-push-gateway:ci > "$RUNNER_TEMP/push-evidence/image-id.txt"
+          docker run --rm --network none --read-only --entrypoint cat xtrapec-push-gateway:ci /app/dependencies.txt > "$RUNNER_TEMP/push-evidence/dependencies.txt"
+          cat "$RUNNER_TEMP/push-evidence/dependencies.txt"
+          docker run --rm --network none --read-only --entrypoint python xtrapec-push-gateway:ci -c 'import inspect,os,importlib.util; from gateway.api import app; from firebase_admin import app_check; assert os.getuid()==10001; assert "consume" in inspect.signature(app_check.verify_token).parameters; assert importlib.util.find_spec("pip") is None; assert not os.path.exists("/run/secrets/push_firebase_service_account"); assert not os.path.exists("/run/secrets/push_registry_key"); print("PASS: unprivileged runtime, App Check API and no embedded credentials")'
+      - name: Scan exact gateway image and sources
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/push-scan"
+          evidence="$RUNNER_TEMP/push-evidence"
+          mkdir -p "$work" "$evidence"
+          curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 --retry 2 --max-time 300 https://github.com/aquasecurity/trivy/releases/download/v0.76.2/trivy_0.76.2_Linux-64bit.tar.gz -o "$work/trivy.tgz"
+          printf '%s  %s\n' bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf "$work/trivy.tgz" | sha256sum -c -
+          tar -xzf "$work/trivy.tgz" -C "$work" trivy
+          export TRIVY_CACHE_DIR="$work/cache"
+          scanner="$work/trivy"
+          "$scanner" --version > "$evidence/trivy-version.txt"
+          "$scanner" image --download-db-only --timeout 10m
+          docker save xtrapec-push-gateway:ci -o "$work/gateway.tar"
+          "$scanner" image --input "$work/gateway.tar" --scanners vuln,secret --ignorefile /dev/null --format json --output "$evidence/image-scan.json" --timeout 10m
+          "$scanner" fs --scanners secret,misconfig --ignorefile /dev/null --format json --output "$evidence/source-scan.json" --timeout 5m push-gateway
+          "$scanner" image --input "$work/gateway.tar" --format cyclonedx --output "$evidence/sbom.cdx.json" --timeout 10m
+          python push-gateway/check_scan.py "$evidence/image-scan.json" "$evidence/source-scan.json"
+      - name: Preserve private gateway evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: xtrapec-push-gateway-${{ github.sha }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/push-evidence/
+          retention-days: 7
+          if-no-files-found: warn
+
 # CI checks do not replace full digest-bound QA or authorize publication.

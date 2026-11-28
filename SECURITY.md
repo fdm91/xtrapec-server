@@ -77,3 +77,8 @@ EN: Alpine Python 3.13 API, unchanged UID/GID 10001 and no runtime installer; un
 
 ## 0.8.3 Android push / notifiche Android
 IT: nessuna chiave Firebase di invio nel container pubblico o nei build args, grant limitato a singolo device/sessione, cifrato e revocabile; solo gateway del manutentore conserva credenziali FCM. Verifica ACL/MFA al claim e prima dell'I/O, nessun payload PEC, backup senza grant/code, nessuna pubblicazione finché gateway e app non superano i test di attestation/possesso, abuse e revoca. EN: no Firebase sender key in distributed images/build args; revocable encrypted single-device/session grant; maintainer-only gateway credentials. ACL/MFA recheck before I/O, no PEC payload, exclude grants/jobs from backups, no publication until real gateway/app attestation, possession, abuse and revocation tests pass.
+
+
+## Push gateway 0.1.0 candidate
+
+IT: Firebase App Check verificato e consumato, allowlist App ID esatto, challenge FCM monouso, grant per token/binding e rate limit persistenti; OAuth e chiave cifratura montati solo a runtime del servizio centrale. Nessun log di grant, nonce, token o provider body; attivazione reale bloccata fino a QA. EN: consumed App Check, exact app-ID allowlist, one-time FCM challenge, per-token/binding grant and durable rate limits; runtime-only operator secrets, no credential/provider-body logs; real activation blocked pending QA.

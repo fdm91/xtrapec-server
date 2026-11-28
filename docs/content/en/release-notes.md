@@ -70,3 +70,12 @@ Made the footer regression check independent of browser CSS serialization: deskt
 PWA testing now uses a disposable non-incognito Chromium profile; installability remains a mandatory check and application protections are unchanged.
 
 Candidate packaging: Python 3.13 Alpine with constrained dependencies; non-root Web on 8080; non-root PostgreSQL 17 without gosu. No functional changes, schema 036 unchanged. Tests separated from final runtime; new exact CI and security scans are mandatory.
+
+
+## Central gateway 0.1.0 — candidate implementation
+
+The separate maintainer service is in the server repository under `push-gateway/`; it uses FastAPI, SQLite WAL, Firebase Admin Python 7.8.0 (consumable App Check) and HTTPS FCM HTTP v1. It is not exposed or configured in Firebase. Private build and synthetic-provider CI exercise the protocol, not actual FCM delivery. No sender key is included in images or source.
+
+The official client must obtain a fresh limited-use App Check token for each enrollment request. `POST /v1/enroll/start` and `POST /v1/enroll/confirm` require verified, consumed `X-Firebase-AppCheck`, the exact project app ID and FCM token possession proof. The challenge lasts 120 seconds; the nonce travels only through FCM. A random grant lasts at most seven days, is bound to one binding and token, and replaces the previous grant only after successful proof. Instances receive only grant and binding. Revocation works during Firebase outages. Limits survive restart (15-second coalescing, 4/min and 240/day per token, 120/min and 20,000/day globally including challenges); excess signals are refused, in-app notifications remain. The gateway sends only data-only signals without PEC payloads or arbitrary destinations. In-flight signals cannot be recalled.
+
+Maintainer-only configuration and lab instructions: [Push gateway](push-gateway.md). Android contract 1 is not yet compatible. Central provisioning/readiness flags stay false until verification; no installation-wide Android toggle is added. Gateway storage is separate from customer PostgreSQL/PEC. No publication before scans, real App Check/FCM, Android QA and approval.

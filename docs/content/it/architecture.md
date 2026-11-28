@@ -28,3 +28,8 @@ Per upgrade, prima verificare UID/GID effettivi della nuova immagine in laborato
 ## Android 0.8.3
 
 La coda native push 0.8.3 è additiva (schema 037) e processata dal worker coordinatore/combinato, separata da Web Push/email. HTTPS verso gateway fisso del manutentore; credenziali FCM solo nel suo runtime. Nessun servizio aggiuntivo obbligatorio per l'installazione, nessun dato PEC al gateway. Guasto push non blocca posta. Gateway/app e collaudo ancora mancanti: [contratto](release-notes.md).
+
+
+## Gateway push 0.1.0
+
+Servizio centrale candidato implementato nel repository server, separato dalle istanze. Contratto 2 con App Check monouso, challenge FCM, grant vincolato, rate limit e segreto solo al manutentore. Non ancora operativo; vedere [Gateway push](push-gateway.md) per configurazione, sicurezza e test.

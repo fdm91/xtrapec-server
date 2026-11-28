@@ -28,3 +28,8 @@ Before upgrading, inspect the new image's actual UID/GID in a lab and compare ex
 ## Android 0.8.3
 
 The additive 0.8.3 native push outbox (schema 037) runs on the coordinator/combined worker, independent of Web Push/email. HTTPS to fixed maintainer gateway; FCM credentials only in its trusted runtime. No extra container required in individual installations, no PEC content at gateway. Push outage does not block mail. Gateway/client implementation and QA still pending: [contract](release-notes.md).
+
+
+## Push gateway 0.1.0
+
+Central candidate service implemented separately from instances. Contract 2 uses one-time App Check, FCM challenge, scoped grants, rate limits and maintainer-only secrets. Not operational yet; see [Push gateway](push-gateway.md) for configuration, security and tests.

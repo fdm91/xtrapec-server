@@ -41,3 +41,8 @@ Per upgrade, prima verificare UID/GID effettivi della nuova immagine in laborato
 ## Android 0.8.3
 
 Il grant nativo è cifrato e limitato al device/binding e sessione, escluso dai backup. ACL/MFA e preferenze ricontrollate prima della consegna. Nessun service account nel container ufficiale; gateway fisso e protocollo senza dati PEC. Gate pubblicazione bloccato finché App Check/prova di possesso, revoca, quote, migrazione e verifica reale FCM non risultano positivi. Vedi [contratto 0.8.3](release-notes.md).
+
+
+## Gateway push 0.1.0
+
+Servizio centrale candidato implementato nel repository server, separato dalle istanze. Contratto 2 con App Check monouso, challenge FCM, grant vincolato, rate limit e segreto solo al manutentore. Non ancora operativo; vedere [Gateway push](push-gateway.md) per configurazione, sicurezza e test.

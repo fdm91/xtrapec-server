@@ -35,3 +35,8 @@ System notifications show only XtraPEC and a generic notice in Italian or Englis
 ## Android 0.8.3
 
 Backend 0.8.3 introduces contract 2: new APK with official gateway enrollment via App Check and token possession proof, explicit consent, opaque grant and binding. Android 0.9.1 contract 1 is incompatible. No installer Firebase configuration; maintainer holds the private key. Delivery is not operational yet. See [0.8.3 notes](release-notes.md).
+
+
+## Push gateway 0.1.0
+
+Central candidate service implemented separately from instances. Contract 2 uses one-time App Check, FCM challenge, scoped grants, rate limits and maintainer-only secrets. Not operational yet; see [Push gateway](push-gateway.md) for configuration, security and tests.

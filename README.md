@@ -50,3 +50,8 @@ EN: Alpine Python 3.13 API, unchanged UID/GID 10001 and no runtime installer; un
 
 ## Android push 0.8.3
 Backend registration and outbox implemented for a scoped central gateway contract. No shared FCM sender key is distributed; gateway and compatible Android client are not operational yet. / Registrazione e coda backend implementate; gateway centrale e APK compatibile ancora da completare. Nessuna chiave di invio distribuita. See [release notes](RELEASE_NOTES_0.8.3.md).
+
+
+### Central push gateway / Gateway push centrale
+
+Separate maintainer-only service in `push-gateway/`, version 0.1.0 candidate. No public image, sender secret or production deployment. / Servizio autonomo per il manutentore, nessuna immagine pubblica, credenziale di invio o deploy. [IT](docs/content/it/push-gateway.md) · [EN](docs/content/en/push-gateway.md).

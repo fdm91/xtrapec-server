@@ -41,3 +41,8 @@ Before upgrading, inspect the new image's actual UID/GID in a lab and compare ex
 ## Android 0.8.3
 
 Native grants are encrypted, limited to device/binding/session and excluded from backups. ACL/MFA and preferences are rechecked before delivery. No service account in official image; fixed gateway and PEC-free protocol. Publication blocked pending real App Check/possession, revocation, rate limits, migration and FCM tests. See [0.8.3 contract](release-notes.md).
+
+
+## Push gateway 0.1.0
+
+Central candidate service implemented separately from instances. Contract 2 uses one-time App Check, FCM challenge, scoped grants, rate limits and maintainer-only secrets. Not operational yet; see [Push gateway](push-gateway.md) for configuration, security and tests.
