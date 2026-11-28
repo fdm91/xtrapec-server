@@ -19,7 +19,7 @@ RUN python -m pip install --only-binary=:all: --upgrade pip==26.3 setuptools==84
     && cd /tmp/wheelhouse && sha256sum -c SHA256SUMS \
     && cp SHA256SUMS /app/crc32c-wheel.sha256 \
     && python -m pip install --only-binary=:all: /tmp/wheelhouse/google_crc32c-1.9.0-*.whl -c /app/constraints-amd64.txt -r /app/requirements.txt \
-    && rm -rf /tmp/wheelhouse \
+    && cd /app && rm -rf /tmp/wheelhouse \
     && python -m pip check && python -m pip freeze --all > /app/dependencies.txt \
     && python -c 'import google_crc32c; assert google_crc32c.implementation == "c"; assert google_crc32c.value(b"123456789") == 0xe3069283'
 COPY --chown=10001:10001 gateway/ /app/gateway/

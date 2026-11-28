@@ -43,6 +43,7 @@ class PackagingTests(unittest.TestCase):
         self.assertIn('--no-deps --no-build-isolation --no-index',builder)
         self.assertIn('COPY --from=crc32c_wheel /wheelhouse/',dockerfile)
         self.assertIn('sha256sum -c SHA256SUMS',dockerfile)
+        self.assertIn('cd /app && rm -rf /tmp/wheelhouse',dockerfile)
         self.assertIn('google_crc32c.implementation == "c"',dockerfile)
         self.assertNotIn('build-base',runtime)
         self.assertNotIn('crc32c-dev',runtime)
