@@ -97,3 +97,7 @@ I mount di backup devono essere leggibili/scrivibili dall'UID/GID 10001 secondo 
 ## Android 0.8.3
 
 Schema 037: i device/grant Android e i job di consegna sono transitori ed esclusi dall'archivio selettivo. Il ripristino isolato li elimina anche nel target; l'app deve associarsi di nuovo. Il decoder conserva compatibilità con archivi 036. Conservare separatamente chiavi e backup coerente; non ripristinare una sessione o un grant.
+
+## Integrazione dipendenze 0.8.3 — candidata privata
+
+Ripristinata la recipe completa rclone verificata sulla 0.8.2 (Go 1.27.4, OpenTelemetry 1.47.0, lock del sorgente e controllo govulncheck) e Pydantic Settings 2.14.2 con hash della wheel. La compatibilità deve essere verificata sul commit esatto 0.8.3. Non cambia la migrazione 037 né il contratto push 2. Il laboratorio OpenSSL non equivale a pacchetti runtime approvati: rimangono il blocco esplicito della build candidata, la qualificazione delle librerie e la review del gateway. Nessun digest GHCR, release o deploy attestato. Usare esclusivamente un manifest verificato e le procedure di backup/restore prima di aggiornare.

@@ -1,0 +1,3 @@
+
+# Unified diff context lines contain a leading space before upstream Go tabs.
+backend/rclone-build/module-update.patch whitespace=-space-before-tab

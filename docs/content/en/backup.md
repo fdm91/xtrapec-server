@@ -70,3 +70,7 @@ Backup mounts must be readable/writable by UID/GID 10001 as appropriate; verify 
 ## Android 0.8.3
 
 Schema 037: Android device grants and delivery jobs are transient and excluded from selective archives. Isolated restore clears them on the target too; the app must enroll again. Decoder retains schema 036 compatibility. Preserve coherent backups and keys separately; never restore a session or grant.
+
+## Dependency integration 0.8.3 — private candidate
+
+Restore the full rclone recipe tested on 0.8.2 (Go 1.27.4, OpenTelemetry 1.47.0, source lock and govulncheck) and Pydantic Settings 2.14.2 with verified wheel hash. Compatibility must be checked on the exact 0.8.3 commit. Migration 037 and push contract 2 are unchanged. The OpenSSL source experiment is not an approved runtime package: the candidate-build hold, library qualification and gateway review remain mandatory. No GHCR digest, release or deployment is attested. Use only a verified manifest and the documented backup/restore procedures before upgrading.

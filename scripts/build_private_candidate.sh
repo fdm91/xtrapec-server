@@ -6,6 +6,9 @@ umask 077
 cd "$(dirname "$0")/.."
 [[ $GITHUB_SHA =~ ^[0-9a-f]{40}$ && $(git rev-parse HEAD) == "$GITHUB_SHA" && -z $(git status --porcelain) ]]
 sha256sum -c SOURCE_SHA256SUMS.txt >/dev/null
+# Explicit hold: remove only as part of complete, reviewed crypto remediation.
+echo "BLOCKED: system and embedded OpenSSL remediation not complete" >&2
+exit 3
 version=$(python3 -c 'import json; print(json.load(open("frontend/package.json"))["version"])')
 [[ "$version" == 0.8.3 ]]
 out="$RUNNER_TEMP/xtrapec-candidate"; work="$RUNNER_TEMP/xtrapec-candidate-work"; mkdir "$out" "$work"
@@ -39,12 +42,11 @@ trap cleanup EXIT
 resolve(){ local ref=$1; [[ "$ref" =~ @sha256:[a-f0-9]{64}$ ]]; docker pull --platform linux/amd64 "$ref" >&2; docker image inspect "$ref" >/dev/null; printf '%s\n' "$ref" >> "$out/base-digests.txt"; printf '%s' "$ref"; }
 base_arg(){ sed -n "s/^ARG $1=//p" "$root/$2/Dockerfile"; }
 py=$(resolve "$(base_arg PYTHON_BASE backend)")
-rclone=$(resolve "$(base_arg RCLONE_BASE backend)")
 node=$(resolve "$(base_arg NODE_BASE frontend)")
 nginx=$(resolve "$(base_arg NGINX_BASE frontend)")
 postgres=$(resolve "$(base_arg POSTGRES_BASE postgres)")
 label="org.opencontainers.image.revision=$GITHUB_SHA"
-backend_build(){ docker build --platform linux/amd64 --pull=false --label "$label" --label "org.opencontainers.image.version=$version" --build-arg "PYTHON_BASE=$py" --build-arg "RCLONE_BASE=$rclone" --target "$1" -t "$2" "$root/backend"; }
+backend_build(){ docker build --platform linux/amd64 --pull=false --label "$label" --label "org.opencontainers.image.version=$version" --build-arg "PYTHON_BASE=$py" --target "$1" -t "$2" "$root/backend"; }
 backend_build dependencies "$deps" > "$out/dependencies-build.log" 2>&1 || { tail -n 30 "$out/dependencies-build.log"; exit 2; }
 backend_build qa "$qa" > "$out/qa-build.log" 2>&1 || { tail -n 30 "$out/qa-build.log"; exit 2; }
 backend_build runtime "$api" > "$out/api-build.log" 2>&1 || { tail -n 30 "$out/api-build.log"; exit 2; }
@@ -64,7 +66,7 @@ docker run --rm --pull never --network none --cap-drop ALL --security-opt no-new
   -e APP_ENCRYPTION_KEY=YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE= \
   -v "$PWD/backend/tests:/qa-tests:ro" --entrypoint python "$qa" -m pytest -q -p no:cacheprovider /qa-tests > "$out/alpine-regression.log" 2>&1 || { tail -n 60 "$out/alpine-regression.log"; exit 2; }
 tail -n 8 "$out/alpine-regression.log"
-grep -Eq '^395 passed, 4 skipped(, [0-9]+ warnings?)? in [0-9.]+s' "$out/alpine-regression.log"
+grep -Eq '^411 passed, 4 skipped(, [0-9]+ warnings?)? in [0-9.]+s' "$out/alpine-regression.log"
 # Runtime checks (no pip, no test dependencies, exact version and import behavior).
 docker run --rm --network none --entrypoint python "$api" -c 'import importlib.util as u,importlib.metadata as m; assert all(u.find_spec(x) is None for x in ("pip","ensurepip","pytest")); assert m.version("setuptools")=="84.2.1"; assert m.version("http-ece")=="1.2.1"; import ssl,sqlite3,zoneinfo,psycopg,cryptography,ldap3,PIL,openpyxl,webauthn,argon2,pywebpush,http_ece; from cryptography.hazmat.backends.openssl.backend import backend; print(ssl.OPENSSL_VERSION,backend.openssl_version_text(),sqlite3.sqlite_version,psycopg.pq.version(),zoneinfo.ZoneInfo("Europe/Rome"))' > "$out/api-runtime.txt"
 docker run --rm --network none --entrypoint sh "$api" -ec 'test "$(id -u):$(id -g)" = 10001:10001; openssl version; rclone version; apk info -vv' >> "$out/api-runtime.txt"

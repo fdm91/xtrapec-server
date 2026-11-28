@@ -4,10 +4,35 @@ on:
   pull_request:
     branches: [develop, stable]
   push:
-    branches: [develop, stable]
+    branches: [develop, stable, release-integration-083]
 permissions:
   contents: read
 jobs:
+  rclone-integration:
+    if: github.ref == 'refs/heads/release-integration-083' && github.event.repository.private == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test build provenance and build integrated rclone source stage
+        run: |
+          python3 -m unittest discover -s backend/rclone-build -p 'test_*.py'
+          docker build --platform linux/amd64 --target rclone_build -t xtrapec-rclone-integration:ci backend
+          mkdir -p "$RUNNER_TEMP/rclone-integration"
+          id=$(docker create xtrapec-rclone-integration:ci)
+          docker cp "$id:/out/." "$RUNNER_TEMP/rclone-integration/"
+          docker rm "$id"
+          (cd "$RUNNER_TEMP/rclone-integration" && sha256sum -c SHA256SUMS)
+          chmod a+rx "$RUNNER_TEMP/rclone-integration/rclone"
+          base=$(sed -n 's/^ARG PYTHON_BASE=//p' backend/Dockerfile)
+          docker run --rm --platform linux/amd64 --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user 10001:10001 --tmpfs /tmp:rw,noexec,nosuid,nodev,size=33554432,mode=1777 --mount "type=bind,src=$RUNNER_TEMP/rclone-integration/rclone,dst=/usr/local/bin/rclone,readonly" --mount "type=bind,src=$PWD/backend/rclone-build/smoke.sh,dst=/smoke.sh,readonly" --entrypoint /bin/sh "$base" /smoke.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rclone-integrated-private-evidence
+          path: ${{ runner.temp }}/rclone-integration/
+          retention-days: 7
   backend:
     runs-on: ubuntu-latest
     services:

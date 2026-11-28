@@ -41,7 +41,7 @@ py-vapid==1.9.6
 pyasn1==0.6.5
 pyasn1_modules==0.4.2
 pycparser==3.12
-pydantic-settings==2.14.1
+pydantic-settings==2.14.2
 pydantic==2.14.4
 pydantic_core==2.50.5
 pyOpenSSL==26.4.0

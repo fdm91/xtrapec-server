@@ -10,7 +10,7 @@ def read(name): return (ROOT/name).read_text()
 class PackagingTests(unittest.TestCase):
     def test_exact_pinned_bases_and_stages(self):
         api=read('backend/Dockerfile'); web=read('frontend/Dockerfile'); db=read('postgres/Dockerfile')
-        for text, count in ((api,2),(web,2),(db,1)):
+        for text, count in ((api,1),(web,2),(db,1)):
             self.assertEqual(len(re.findall(r'^ARG \w+=[^\n]+@sha256:[0-9a-f]{64}$',text,re.M)),count)
         self.assertIn('AS dependencies',api); self.assertIn('FROM dependencies AS qa',api)
         runtime=api.split('FROM dependencies AS runtime',1)[1]
@@ -18,9 +18,22 @@ class PackagingTests(unittest.TestCase):
         self.assertNotIn('pip install',runtime); self.assertNotIn('requirements-dev.txt',runtime)
         self.assertIn('USER 10001:10001',runtime); self.assertIn('-c constraints-amd64.txt',api)
         self.assertIn('http-ece==1.2.1',read('backend/constraints-amd64.txt'))
-        self.assertIn('pydantic-settings==2.14.1',read('backend/constraints-amd64.txt'))
+        self.assertIn('pydantic-settings==2.14.2',read('backend/constraints-amd64.txt'))
         self.assertIn('USER postgres',db); self.assertIn('rm /usr/local/bin/gosu',db)
         self.assertFalse((ROOT/'postgres/Dockerfile.gosu-candidate').exists())
+    def test_rclone_source_and_crypto_hold(self):
+        api=read('backend/Dockerfile'); recipe=read('backend/rclone-build/build.sh')
+        self.assertIn('FROM ${PYTHON_BASE} AS rclone_build',api)
+        self.assertIn('COPY --from=rclone_build /out/rclone',api)
+        self.assertNotIn('RCLONE_BASE',api)
+        self.assertIn('pydantic-settings==2.14.2',read('backend/requirements.txt'))
+        self.assertIn('sha256sum -c',api)
+        self.assertIn('git apply "$S/module-update.patch"',recipe)
+        self.assertIn('GOFLAGS=-mod=readonly',recipe)
+        self.assertIn('govulncheck -mode binary',recipe)
+        self.assertNotIn('go get ',recipe)
+        self.assertIn('BLOCKED: system and embedded OpenSSL remediation not complete',read('scripts/build_private_candidate.sh'))
+        self.assertLess(read('scripts/build_private_candidate.sh').index('exit 3\nversion='),read('scripts/build_private_candidate.sh').index('docker build'))
     def test_web_unprivileged(self):
         web=read('frontend/Dockerfile'); conf=read('frontend/nginx.conf')
         self.assertIn('USER nginx',web); self.assertIn('--chmod=0644 nginx.conf',web)
@@ -63,6 +76,11 @@ class PackagingTests(unittest.TestCase):
         self.assertNotRegex(s,r'\bdocker (?:push|login)\b')
         self.assertNotIn('git push',s)
         self.assertIn('public_release=BLOCKED',s)
+        self.assertIn('037_mobile_push',s)
+        self.assertIn('^411 passed, 4 skipped',s)
+        ci=read('.github/workflows/ci.yaml')
+        self.assertIn('  rclone-integration:',ci)
+        self.assertIn('  push-gateway:',ci)
     def test_source_template_has_no_old_db_tag(self):
         db=yaml.safe_load(read('compose.yaml'))['services']['db']
         self.assertEqual(db['build'],'./postgres'); self.assertEqual(db['image'],'xtrapec-postgres:0.8.3-development')

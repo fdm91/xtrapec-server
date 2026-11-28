@@ -82,3 +82,12 @@ IT: nessuna chiave Firebase di invio nel container pubblico o nei build args, gr
 ## Push gateway 0.1.0 candidate
 
 IT: Firebase App Check verificato e consumato, allowlist App ID esatto, challenge FCM monouso, grant per token/binding e rate limit persistenti; OAuth e chiave cifratura montati solo a runtime del servizio centrale. Nessun log di grant, nonce, token o provider body; attivazione reale bloccata fino a QA. EN: consumed App Check, exact app-ID allowlist, one-time FCM challenge, per-token/binding grant and durable rate limits; runtime-only operator secrets, no credential/provider-body logs; real activation blocked pending QA.
+
+## Integrazione dipendenze 0.8.3 — candidata privata
+
+Ripristinata la recipe completa rclone verificata sulla 0.8.2 (Go 1.27.4, OpenTelemetry 1.47.0, lock del sorgente e controllo govulncheck) e Pydantic Settings 2.14.2 con hash della wheel. La compatibilità deve essere verificata sul commit esatto 0.8.3. Non cambia la migrazione 037 né il contratto push 2. Il laboratorio OpenSSL non equivale a pacchetti runtime approvati: rimangono il blocco esplicito della build candidata, la qualificazione delle librerie e la review del gateway. Nessun digest GHCR, release o deploy attestato. Usare esclusivamente un manifest verificato e le procedure di backup/restore prima di aggiornare.
+
+
+## Dependency integration 0.8.3 — private candidate
+
+Restore the full rclone recipe tested on 0.8.2 (Go 1.27.4, OpenTelemetry 1.47.0, source lock and govulncheck) and Pydantic Settings 2.14.2 with verified wheel hash. Compatibility must be checked on the exact 0.8.3 commit. Migration 037 and push contract 2 are unchanged. The OpenSSL source experiment is not an approved runtime package: the candidate-build hold, library qualification and gateway review remain mandatory. No GHCR digest, release or deployment is attested. Use only a verified manifest and the documented backup/restore procedures before upgrading.
