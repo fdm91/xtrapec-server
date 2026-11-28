@@ -83,7 +83,7 @@ def register(request:Request,user:User=Depends(current_user),db:OrmSession=Depen
     if expiry<=now:
         raise HTTPException(422,'Registrazione Android non valida')
     digest=token_hash(grant)
-    db.execute(delete(MobilePushDevice).where(MobilePushDevice.user_id==uid,MobilePushDevice.expires_at<=now))
+    db.execute(delete(MobilePushDevice).where(MobilePushDevice.user_id==uid,MobilePushDevice.expires_at<=now).execution_options(synchronize_session=False))
     other=db.scalar(select(MobilePushDevice).where(MobilePushDevice.grant_hash==digest))
     if other and (other.user_id!=uid or other.session_id!=sid or other.binding!=binding):
         raise HTTPException(409,'Registrazione Android già associata')

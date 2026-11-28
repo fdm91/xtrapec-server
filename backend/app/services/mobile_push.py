@@ -69,12 +69,15 @@ def process_mobile_push(db, limit=1):
     No plaintext PEC fields, identifiers, origins or account names leave the instance.
     """
     now = datetime.now(timezone.utc)
-    db.execute(delete(MobilePushDevice).where(MobilePushDevice.expires_at <= now))
-    db.execute(delete(MobilePushJob).where(MobilePushJob.created_at < now-timedelta(days=1)))
+    db.execute(delete(MobilePushDevice).where(MobilePushDevice.expires_at <= now).execution_options(synchronize_session=False))
+    db.execute(delete(MobilePushJob).where(MobilePushJob.created_at < now-timedelta(days=1)).execution_options(synchronize_session=False))
     db.execute(update(MobilePushJob).where(
         MobilePushJob.status=='pending', MobilePushJob.created_at < now-QUEUE_TTL
-    ).values(status='expired'))
+    ).values(status='expired').execution_options(synchronize_session=False))
+    # Let the database compare timestamps; SQLite ORM objects may be offset-naive.
+    # Expire the identity map after bulk DML rather than evaluating date predicates in Python.
     db.commit()
+    db.expire_all()
     accepted = 0
     for _ in range(max(0,min(int(limit),3))):
         job = db.scalar(select(MobilePushJob).where(MobilePushJob.status=='pending')

@@ -101,7 +101,7 @@ def test_private_archive_mode_and_binding(lab,tmp_path,monkeypatch):
     db.add(MailboxRole(id='builtin-readonly',name='Read Only',can_read=True));db.commit()
     from sqlalchemy import text
     db.execute(text('CREATE TABLE alembic_version (version_num varchar(32) NOT NULL)'))
-    db.execute(text("INSERT INTO alembic_version VALUES ('036_rule_run_reports')"));db.commit()
+    db.execute(text("INSERT INTO alembic_version VALUES ('037_mobile_push')"));db.commit()
     cfg=get_settings();key=tmp_path/'key';key.write_bytes(base64.urlsafe_b64encode(b'z'*32))
     for name,value in {'backup_key_file':str(key),'backup_max_bytes':50*1024*1024,'backup_min_free_bytes':1024*1024,'app_encryption_key':base64.urlsafe_b64encode(b'a'*32).decode()}.items():monkeypatch.setattr(cfg,name,value)
     mail=tmp_path/'mail';mail.mkdir();spool=tmp_path/'spool';spool.mkdir();archive=tmp_path/'private.xpb'
