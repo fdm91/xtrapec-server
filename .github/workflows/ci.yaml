@@ -193,12 +193,27 @@ jobs:
         run: docker compose --env-file push-gateway/.env.example -f push-gateway/compose.yaml config --quiet
       - name: Build private gateway image without credentials
         run: |
-          docker build --platform linux/amd64 --label "org.opencontainers.image.revision=$GITHUB_SHA" -t xtrapec-push-gateway:ci push-gateway
+          docker build --platform linux/amd64 --target runtime --label "org.opencontainers.image.revision=$GITHUB_SHA" -t xtrapec-push-gateway:ci push-gateway
+          docker build --platform linux/amd64 --target qa --label "org.opencontainers.image.revision=$GITHUB_SHA" -t xtrapec-push-gateway:qa push-gateway
+          docker build --platform linux/amd64 --target dependencies -t xtrapec-push-gateway:deps push-gateway
+          layers(){ docker image inspect --format '{{join .RootFS.Layers ","}}' "$1"; }
+          common=$(layers xtrapec-push-gateway:deps)
+          [[ -n "$common" && $(layers xtrapec-push-gateway:ci) == "$common,"* && $(layers xtrapec-push-gateway:qa) == "$common,"* ]]
           mkdir -p "$RUNNER_TEMP/push-evidence"
           docker image inspect --format '{{.Id}}' xtrapec-push-gateway:ci > "$RUNNER_TEMP/push-evidence/image-id.txt"
           docker run --rm --network none --read-only --entrypoint cat xtrapec-push-gateway:ci /app/dependencies.txt > "$RUNNER_TEMP/push-evidence/dependencies.txt"
           cat "$RUNNER_TEMP/push-evidence/dependencies.txt"
+          docker run --rm --network none --read-only --entrypoint cat xtrapec-push-gateway:ci /app/crc32c-wheel.sha256 > "$RUNNER_TEMP/push-evidence/crc32c-wheel.sha256"
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint sh xtrapec-push-gateway:ci -ec 'test "$(id -u):$(id -g)" = 10001:10001; test -z "$(command -v gcc || true)"; test -z "$(command -v g++ || true)"; test -z "$(command -v make || true)"; apk info -vv; openssl version' > "$RUNNER_TEMP/push-evidence/apk-runtime.txt"
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint python xtrapec-push-gateway:ci -c 'import ssl,sqlite3,google_crc32c,grpc,importlib.util; from cryptography.hazmat.backends.openssl.backend import backend; assert google_crc32c.implementation=="c" and google_crc32c.value(b"123456789")==0xe3069283; assert all(importlib.util.find_spec(x) is None for x in ("pip","ensurepip","pytest","wheel")); print(ssl.OPENSSL_VERSION,backend.openssl_version_text(),sqlite3.sqlite_version,grpc.__version__)' > "$RUNNER_TEMP/push-evidence/python-runtime.txt"
           docker run --rm --network none --read-only --entrypoint python xtrapec-push-gateway:ci -c 'import inspect,os,importlib.util; from gateway.api import app; from firebase_admin import app_check; assert os.getuid()==10001; assert "consume" in inspect.signature(app_check.verify_token).parameters; assert importlib.util.find_spec("pip") is None; assert not os.path.exists("/run/secrets/push_firebase_service_account"); assert not os.path.exists("/run/secrets/push_registry_key"); print("PASS: unprivileged runtime, App Check API and no embedded credentials")'
+      - name: Run gateway regressions in Alpine QA target
+        run: |
+          set -o pipefail
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777 \
+            -e PYTHONPATH=/app -v "$PWD/push-gateway/tests:/qa/push-gateway/tests:ro" \
+            -v "$PWD/backend/app/services/mobile_push_relay.py:/qa/backend/app/services/mobile_push_relay.py:ro" \
+            --entrypoint python xtrapec-push-gateway:qa -m pytest -q -p no:cacheprovider /qa/push-gateway/tests | tee "$RUNNER_TEMP/push-evidence/alpine-tests.txt"
       - name: Scan exact gateway image and sources
         run: |
           set -euo pipefail

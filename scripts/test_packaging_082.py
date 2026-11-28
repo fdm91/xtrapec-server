@@ -34,6 +34,27 @@ class PackagingTests(unittest.TestCase):
         self.assertNotIn('go get ',recipe)
         self.assertIn('BLOCKED: system and embedded OpenSSL remediation not complete',read('scripts/build_private_candidate.sh'))
         self.assertLess(read('scripts/build_private_candidate.sh').index('exit 3\nversion='),read('scripts/build_private_candidate.sh').index('docker build'))
+    def test_gateway_alpine_wheel_isolated(self):
+        dockerfile=read('push-gateway/Dockerfile')
+        runtime=dockerfile.split('FROM dependencies AS runtime',1)[1]
+        builder=dockerfile.split(' AS crc32c_wheel',1)[1].split(' AS dependencies',1)[0]
+        self.assertIn('build-base crc32c-dev=1.1.2-r3',builder)
+        self.assertIn('google_crc32c-1.9.0.tar.gz#sha256=7b8c84c3d159ab6817fe3f74e6e6cef099c3f95dcec3abc0d8afb1404642efbe',builder)
+        self.assertIn('--no-deps --no-build-isolation --no-index',builder)
+        self.assertIn('COPY --from=crc32c_wheel /wheelhouse/',dockerfile)
+        self.assertIn('sha256sum -c SHA256SUMS',dockerfile)
+        self.assertIn('google_crc32c.implementation == "c"',dockerfile)
+        self.assertNotIn('build-base',runtime)
+        self.assertNotIn('crc32c-dev',runtime)
+        self.assertIn('USER 10001:10001',runtime)
+        self.assertIn('HEALTHCHECK',runtime)
+        ci=read('.github/workflows/ci.yaml')
+        self.assertIn('--target runtime --label',ci)
+        self.assertIn('--target qa --label',ci)
+        self.assertIn('Run gateway regressions in Alpine QA target',ci)
+        self.assertIn('apk-runtime.txt',ci)
+        self.assertIn('python-runtime.txt',ci)
+        self.assertIn('push-gateway/check_scan.py',ci)
     def test_web_unprivileged(self):
         web=read('frontend/Dockerfile'); conf=read('frontend/nginx.conf')
         self.assertIn('USER nginx',web); self.assertIn('--chmod=0644 nginx.conf',web)
