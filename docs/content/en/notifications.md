@@ -35,3 +35,8 @@ Admin enables and supplies an email contact; VAPID key generated and encrypted. 
 ## Separate event, authorization and channel
 
 First prove event is generated for an authorized recipient: controlled PEC requires assignments/grants; sync/quota error requires effective rights. Then inspect global channel, user settings, individual mailbox and browser consent. If in-app exists but email does not, problem lies in email path (provider, queue, settings), not necessarily PEC sync; for missing push check subscription/origin. Use test account and one event per test; do not disable security or repeatedly send PEC. Record outcome and saved preferences. Operator panel and devices are covered in [notification manual](operator-notifications.md).
+
+
+## Android 0.8.3
+
+Native 0.8.3 push is separate from Web Push/VAPID with no installation-wide Android admin toggle; user preferences, ACL and Android consent apply. New PEC, assignments, sync errors and quotas use a PG per-device/session outbox, recheck and TTL; no PEC data leaves for the gateway. Delivery requires verified gateway and contract-2 APK. See [0.8.3 notes](release-notes.md).

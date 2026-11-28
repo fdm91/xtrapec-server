@@ -43,7 +43,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     build: ./postgres
-    image: xtrapec-postgres:0.8.2-development
+    image: xtrapec-postgres:0.8.3-development
     pull_policy: never
     restart: unless-stopped
     environment:
@@ -63,7 +63,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     build: ./backend
-    image: xtrapec-api:0.8.2-development
+    image: xtrapec-api:0.8.3-development
     environment: *backend-env
     command: ["alembic", "upgrade", "head"]
     depends_on:
@@ -75,7 +75,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     build: ./backend
-    image: xtrapec-api:0.8.2-development
+    image: xtrapec-api:0.8.3-development
     restart: unless-stopped
     environment: *backend-env
     volumes:
@@ -100,7 +100,7 @@ services:
   worker:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
-    image: xtrapec-api:0.8.2-development
+    image: xtrapec-api:0.8.3-development
     restart: unless-stopped
     command: ["python", "-m", "app.worker"]
     environment: *backend-env
@@ -122,7 +122,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     build: ./frontend
-    image: xtrapec-web:0.8.2-development
+    image: xtrapec-web:0.8.3-development
     restart: unless-stopped
     ports:
       - "127.0.0.1:${APP_HTTP_PORT:-8088}:8080"

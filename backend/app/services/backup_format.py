@@ -15,14 +15,15 @@ from app.database import Base
 from app import models  # register metadata
 
 FORMAT=1
-SCHEMA='036_rule_run_reports'
+SCHEMA='037_mobile_push'
+REPORT_SCHEMA='036_rule_run_reports'
 RULE_SCHEMA='035_rule_runs'
 PASSWORD_SCHEMA='034_password_change_required'
 AUDIENCE_SCHEMA='033_signature_audience'
 ENCRYPTED_SCHEMA='032_pec_encryption'
-ENCRYPTED_SCHEMAS={ENCRYPTED_SCHEMA,AUDIENCE_SCHEMA,PASSWORD_SCHEMA,RULE_SCHEMA,SCHEMA}
+ENCRYPTED_SCHEMAS={ENCRYPTED_SCHEMA,AUDIENCE_SCHEMA,PASSWORD_SCHEMA,RULE_SCHEMA,REPORT_SCHEMA,SCHEMA}
 # 023/024 predate collaboration fields; the decoder supplies explicit legacy defaults.
-READABLE_SCHEMAS={SCHEMA,RULE_SCHEMA,PASSWORD_SCHEMA,AUDIENCE_SCHEMA,ENCRYPTED_SCHEMA,'031_notification_matrix','030_password_presence','029_recovery_preferences','028_installation_mode','027_impersonation','026_html_composer','025_collaboration','024_storage_monitor','023_backups'}
+READABLE_SCHEMAS={SCHEMA,REPORT_SCHEMA,RULE_SCHEMA,PASSWORD_SCHEMA,AUDIENCE_SCHEMA,ENCRYPTED_SCHEMA,'031_notification_matrix','030_password_presence','029_recovery_preferences','028_installation_mode','027_impersonation','026_html_composer','025_collaboration','024_storage_monitor','023_backups'}
 MAGIC=b'XTRAPEC-BACKUP-1\n'
 CHUNK=1024*1024
 GROUPS={
@@ -41,7 +42,7 @@ GROUPS={
 }
 CONFIG_GROUPS=tuple(k for k in GROUPS if k in ('admin','identities','permissions','mailboxes','integrations','appearance','rules_contacts'))
 DATA_GROUPS=tuple(k for k in GROUPS if k not in CONFIG_GROUPS)
-EXCLUDED={'installation_mode','sessions','login_challenges','browser_push_subscriptions','browser_push_jobs','email_outbox','worker_health','mailbox_quota_snapshots','backup_jobs','storage_alert_state','message_reply_leases','rule_runs','rule_run_items','rule_run_results'}
+EXCLUDED={'installation_mode','sessions','login_challenges','browser_push_subscriptions','browser_push_jobs','mobile_push_devices','mobile_push_jobs','email_outbox','worker_health','mailbox_quota_snapshots','backup_jobs','storage_alert_state','message_reply_leases','rule_runs','rule_run_items','rule_run_results'}
 assert set(Base.metadata.tables)=={t for tables in GROUPS.values() for t in tables}|EXCLUDED
 
 
@@ -108,21 +109,21 @@ def legacy_defaults(name,schema):
     added=legacy_collaboration_defaults(name) if schema in {'023_backups','024_storage_monitor'} else {}
     if name=='drafts' and schema in {'023_backups','024_storage_monitor','025_collaboration'}:
         added={**added,'body_html':None,'forward_message_id':None}
-    if schema not in (SCHEMA,RULE_SCHEMA,PASSWORD_SCHEMA,AUDIENCE_SCHEMA,ENCRYPTED_SCHEMA,'031_notification_matrix','030_password_presence','029_recovery_preferences','028_installation_mode'):
+    if schema not in (SCHEMA,REPORT_SCHEMA,RULE_SCHEMA,PASSWORD_SCHEMA,AUDIENCE_SCHEMA,ENCRYPTED_SCHEMA,'031_notification_matrix','030_password_presence','029_recovery_preferences','028_installation_mode'):
         if name=='mailbox_grants':added={**added,'private_binding':False}
         if name=='user_email_preferences':added={**added,'push_enabled':True}
         if name=='mailbox_email_preferences':added={**added,'push_enabled':True,'dashboard_visible':True}
-    if schema not in (SCHEMA,RULE_SCHEMA,PASSWORD_SCHEMA,AUDIENCE_SCHEMA,ENCRYPTED_SCHEMA,'031_notification_matrix','030_password_presence','029_recovery_preferences'):
+    if schema not in (SCHEMA,REPORT_SCHEMA,RULE_SCHEMA,PASSWORD_SCHEMA,AUDIENCE_SCHEMA,ENCRYPTED_SCHEMA,'031_notification_matrix','030_password_presence','029_recovery_preferences'):
         if name=='users':added={**added,'recovery_password_reset':False,'mfa_reenroll_required':False}
         if name=='mailbox_email_preferences':added={**added,'in_app_enabled':True,'sync_errors':True,'quota_alerts':True}
-    if schema not in (SCHEMA,RULE_SCHEMA,PASSWORD_SCHEMA,AUDIENCE_SCHEMA,ENCRYPTED_SCHEMA,'031_notification_matrix','030_password_presence') and name=='users':added={**added,'retired_email':None,'personal_palette':None}
-    if schema not in (SCHEMA,RULE_SCHEMA,PASSWORD_SCHEMA,AUDIENCE_SCHEMA,ENCRYPTED_SCHEMA,'031_notification_matrix','030_password_presence') and name=='theme_settings':added={**added,'force_theme':False}
-    if schema not in (SCHEMA,RULE_SCHEMA,PASSWORD_SCHEMA,AUDIENCE_SCHEMA,ENCRYPTED_SCHEMA,'031_notification_matrix') and name=='messages':added={**added,'replied_at':None}
-    if schema not in (SCHEMA,RULE_SCHEMA,PASSWORD_SCHEMA,AUDIENCE_SCHEMA,ENCRYPTED_SCHEMA,'031_notification_matrix') and name=='mailbox_email_preferences':added={**added,**{'notify_'+k:True for k in ('new_mail','assigned','sync_errors','quota_alerts')}}
+    if schema not in (SCHEMA,REPORT_SCHEMA,RULE_SCHEMA,PASSWORD_SCHEMA,AUDIENCE_SCHEMA,ENCRYPTED_SCHEMA,'031_notification_matrix','030_password_presence') and name=='users':added={**added,'retired_email':None,'personal_palette':None}
+    if schema not in (SCHEMA,REPORT_SCHEMA,RULE_SCHEMA,PASSWORD_SCHEMA,AUDIENCE_SCHEMA,ENCRYPTED_SCHEMA,'031_notification_matrix','030_password_presence') and name=='theme_settings':added={**added,'force_theme':False}
+    if schema not in (SCHEMA,REPORT_SCHEMA,RULE_SCHEMA,PASSWORD_SCHEMA,AUDIENCE_SCHEMA,ENCRYPTED_SCHEMA,'031_notification_matrix') and name=='messages':added={**added,'replied_at':None}
+    if schema not in (SCHEMA,REPORT_SCHEMA,RULE_SCHEMA,PASSWORD_SCHEMA,AUDIENCE_SCHEMA,ENCRYPTED_SCHEMA,'031_notification_matrix') and name=='mailbox_email_preferences':added={**added,**{'notify_'+k:True for k in ('new_mail','assigned','sync_errors','quota_alerts')}}
     if schema not in ENCRYPTED_SCHEMAS:added={**added,**{k:None for k in INDEX_FIELDS.get(name,())}}
-    if schema not in (SCHEMA,RULE_SCHEMA,PASSWORD_SCHEMA,AUDIENCE_SCHEMA) and name=='mail_signatures':added={**added,'restricted':False}
-    if schema not in (SCHEMA,RULE_SCHEMA,PASSWORD_SCHEMA) and name=='users':added={**added,'password_change_required':False}
-    if schema not in (SCHEMA,RULE_SCHEMA) and name=='assignment_rules':added={**added,'stop_processing':False}
+    if schema not in (SCHEMA,REPORT_SCHEMA,RULE_SCHEMA,PASSWORD_SCHEMA,AUDIENCE_SCHEMA) and name=='mail_signatures':added={**added,'restricted':False}
+    if schema not in (SCHEMA,REPORT_SCHEMA,RULE_SCHEMA,PASSWORD_SCHEMA) and name=='users':added={**added,'password_change_required':False}
+    if schema not in (SCHEMA,REPORT_SCHEMA,RULE_SCHEMA) and name=='assignment_rules':added={**added,'stop_processing':False}
     return added
 
 def decode_row(table,row,schema=SCHEMA):
@@ -285,11 +286,11 @@ def extract_verified(archive,work):
     plain.unlink()
     manifest=json.loads((payload/'manifest.json').read_text())
     if manifest.get('format')!=FORMAT or manifest.get('schema') not in READABLE_SCHEMAS or manifest.get('app_key_sha256')!=key_fingerprint():raise ValueError('BackupCompatibilityInvalid')
-    if manifest['schema'] in (SCHEMA,RULE_SCHEMA,PASSWORD_SCHEMA,AUDIENCE_SCHEMA,ENCRYPTED_SCHEMA,'031_notification_matrix','030_password_presence','029_recovery_preferences','028_installation_mode') and manifest.get('installation_mode') not in ('enterprise','private'):raise ValueError('BackupCompatibilityInvalid')
+    if manifest['schema'] in (SCHEMA,REPORT_SCHEMA,RULE_SCHEMA,PASSWORD_SCHEMA,AUDIENCE_SCHEMA,ENCRYPTED_SCHEMA,'031_notification_matrix','030_password_presence','029_recovery_preferences','028_installation_mode') and manifest.get('installation_mode') not in ('enterprise','private'):raise ValueError('BackupCompatibilityInvalid')
     groups=checked_selection(manifest['groups']);expected={t for g in groups for t in GROUPS[g]}
     if manifest['schema'] in {'023_backups','024_storage_monitor'}:expected.difference_update({'mail_signatures','pst_import_archives','pst_import_items'})
-    if manifest['schema'] not in (SCHEMA,RULE_SCHEMA,PASSWORD_SCHEMA,AUDIENCE_SCHEMA,ENCRYPTED_SCHEMA,'031_notification_matrix','030_password_presence'):expected.difference_update({'password_policy','signature_bindings'})
-    if manifest['schema'] not in (SCHEMA,RULE_SCHEMA,PASSWORD_SCHEMA,AUDIENCE_SCHEMA):expected.discard('signature_audiences')
+    if manifest['schema'] not in (SCHEMA,REPORT_SCHEMA,RULE_SCHEMA,PASSWORD_SCHEMA,AUDIENCE_SCHEMA,ENCRYPTED_SCHEMA,'031_notification_matrix','030_password_presence'):expected.difference_update({'password_policy','signature_bindings'})
+    if manifest['schema'] not in (SCHEMA,REPORT_SCHEMA,RULE_SCHEMA,PASSWORD_SCHEMA,AUDIENCE_SCHEMA):expected.discard('signature_audiences')
     if set(manifest['tables'])!=expected:raise ValueError('BackupTablesInvalid')
     expected_paths={'manifest.json'}
     for name,info in manifest['tables'].items():

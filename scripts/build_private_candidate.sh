@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 [[ $GITHUB_SHA =~ ^[0-9a-f]{40}$ && $(git rev-parse HEAD) == "$GITHUB_SHA" && -z $(git status --porcelain) ]]
 sha256sum -c SOURCE_SHA256SUMS.txt >/dev/null
 version=$(python3 -c 'import json; print(json.load(open("frontend/package.json"))["version"])')
-[[ "$version" == 0.8.2 ]]
+[[ "$version" == 0.8.3 ]]
 out="$RUNNER_TEMP/xtrapec-candidate"; work="$RUNNER_TEMP/xtrapec-candidate-work"; mkdir "$out" "$work"
 root="$work/source"; mkdir "$root"
 git archive "$GITHUB_SHA" | tar -xf - -C "$root"
@@ -109,7 +109,7 @@ done
 [[ "$ready" == true ]]
 python3 - "$out/health.json" <<'PY'
 import json,sys
-x=json.load(open(sys.argv[1])); assert x['status']=='ok' and x['version']=='0.8.2',x
+x=json.load(open(sys.argv[1])); assert x['status']=='ok' and x['version']=='0.8.3',x
 PY
 for asset in index.html service-worker.js manifest.webmanifest; do
   curl -fsS --max-time 10 "http://127.0.0.1:18088/$asset" > "$work/web-$asset"
@@ -121,7 +121,7 @@ grep -iq '^Content-Security-Policy:' "$out/web-headers.txt"
 compose exec -T db sh -ec 'test "$(id -u)" != 0 && test ! -e /usr/local/bin/gosu'
 compose exec -T web sh -ec 'test "$(id -u)" != 0'
 compose exec -T api sh -ec 'test "$(id -u):$(id -g)" = 10001:10001'
-schema=$(compose exec -T db psql -U xtrapec -d xtrapec -tAc 'SELECT version_num FROM alembic_version'); [[ "$schema" == 036_rule_run_reports ]]; printf '%s\n' "$schema" > "$out/schema.txt"
+schema=$(compose exec -T db psql -U xtrapec -d xtrapec -tAc 'SELECT version_num FROM alembic_version'); [[ "$schema" == 037_mobile_push ]]; printf '%s\n' "$schema" > "$out/schema.txt"
 compose run --rm --no-deps --pull never migrate alembic upgrade head
 compose exec -T db psql -U xtrapec -d xtrapec -v ON_ERROR_STOP=1 -c 'CREATE TABLE candidate_marker (v integer); INSERT INTO candidate_marker VALUES (82);'
 compose restart db

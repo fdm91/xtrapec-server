@@ -30,3 +30,8 @@ If a page appears stale after update, check version and reopen portal after savi
 ## Push notification privacy
 
 System notifications show only XtraPEC and a generic notice in Italian or English. They never include sender, subject, mailbox or message identifier; a missing or invalid payload falls back to Italian. Open XtraPEC and sign in to view details according to your permissions.
+
+
+## Android 0.8.3
+
+Backend 0.8.3 introduces contract 2: new APK with official gateway enrollment via App Check and token possession proof, explicit consent, opaque grant and binding. Android 0.9.1 contract 1 is incompatible. No installer Firebase configuration; maintainer holds the private key. Delivery is not operational yet. See [0.8.3 notes](release-notes.md).

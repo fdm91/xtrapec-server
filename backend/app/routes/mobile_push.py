@@ -1,0 +1,116 @@
+"""Native push registration. Legacy token-only clients remain unavailable."""
+from datetime import datetime, timezone
+import json
+from fastapi import APIRouter, Depends, HTTPException, Request
+from sqlalchemy import delete, func, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session as OrmSession
+from app.database import get_db
+from app.dependencies import current_user
+from app.models import MobilePushDevice, Session, User
+from app.security import encrypt_secret, token_hash
+from app.services.auditing import audit
+from app.services.mobile_push import MAX_DEVICES, session_allowed, utc
+from app.services import mobile_push_relay as relay
+
+router = APIRouter(prefix='/mobile', tags=['Mobile'])
+
+
+@router.get('/capabilities')
+def capabilities():
+    # Contract 1 app sends raw FCM tokens; never advertise compatibility.
+    # This route performs no network call and does not change native passkey policy.
+    return {'contract':1,'passkey':False,'push':False,'push_contract':relay.CONTRACT}
+
+
+def require_session(db,request,user):
+    session = getattr(request.state,'session',None)
+    if (not session or session.user_id != user.id
+            or getattr(request.state,'preview',None)
+            or not session_allowed(db,user,session,datetime.now(timezone.utc))):
+        raise HTTPException(403,'Sessione Android non autorizzata')
+    return session
+
+
+@router.get('/push-status')
+def push_status(request:Request,user:User=Depends(current_user),db:OrmSession=Depends(get_db)):
+    require_session(db,request,user)
+    db.rollback()  # Never keep a database transaction open during status I/O.
+    return {'contract':relay.CONTRACT,'push':relay.ready()}
+
+
+async def grant_input(request:Request):
+    # No FastAPI/Pydantic echo of bearer credentials in validation errors.
+    raw = bytearray()
+    try:
+        async for part in request.stream():
+            if len(raw)+len(part)>2048:
+                raise HTTPException(413,'Registrazione Android troppo grande')
+            raw.extend(part)
+        body=json.loads(raw)
+        if (not isinstance(body,dict) or set(body)!={'contract','grant','binding'}
+                or type(body['contract']) is not int or body['contract']!=relay.CONTRACT
+                or not relay.valid_grant(body['grant'],body['binding'])):
+            raise ValueError()
+        return body['grant'],body['binding']
+    except (ValueError,TypeError,UnicodeError):
+        raise HTTPException(422,'Registrazione Android non valida') from None
+    finally:
+        raw[:] = b'\0'*len(raw)
+
+
+@router.put('/devices/current')
+def register(request:Request,user:User=Depends(current_user),db:OrmSession=Depends(get_db),
+             credentials=Depends(grant_input)):
+    session=require_session(db,request,user)
+    uid,sid=user.id,session.id
+    grant,binding=credentials
+    db.rollback()  # No local transaction or row locks during gateway I/O.
+    # Verify the gateway grant before any row locks. Never accept arbitrary FCM tokens.
+    try:
+        expiry=relay.verify_grant(grant,binding)
+    except relay.InvalidGrant:
+        raise HTTPException(422,'Registrazione Android non valida') from None
+    except relay.RelayUnavailable:
+        raise HTTPException(503,'Servizio push Android non disponibile') from None
+    # Serialize per-user limit and refresh auth state after verification.
+    locked_user=db.scalar(select(User).where(User.id==uid).with_for_update().execution_options(populate_existing=True))
+    session=db.scalar(select(Session).where(Session.id==sid).with_for_update().execution_options(populate_existing=True))
+    now=datetime.now(timezone.utc)
+    if not session_allowed(db,locked_user,session,now):
+        raise HTTPException(403,'Sessione Android non autorizzata')
+    expiry=min(expiry,utc(session.expires_at))
+    if expiry<=now:
+        raise HTTPException(422,'Registrazione Android non valida')
+    digest=token_hash(grant)
+    db.execute(delete(MobilePushDevice).where(MobilePushDevice.user_id==uid,MobilePushDevice.expires_at<=now))
+    other=db.scalar(select(MobilePushDevice).where(MobilePushDevice.grant_hash==digest))
+    if other and (other.user_id!=uid or other.session_id!=sid or other.binding!=binding):
+        raise HTTPException(409,'Registrazione Android già associata')
+    old=db.scalar(select(MobilePushDevice).where(MobilePushDevice.session_id==sid))
+    if old and other and old.id==other.id:
+        old.expires_at=expiry
+    else:
+        if old:
+            db.delete(old); db.flush()
+        count=db.scalar(select(func.count()).select_from(MobilePushDevice).where(MobilePushDevice.user_id==uid)) or 0
+        if count>=MAX_DEVICES:
+            raise HTTPException(409,'Limite dispositivi Android raggiunto')
+        db.add(MobilePushDevice(user_id=uid,session_id=sid,grant_hash=digest,
+            grant_encrypted=encrypt_secret(grant),binding=binding,expires_at=expiry))
+    try:
+        audit(db,'mobile.push_registered',locked_user,request=request)
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409,'Registrazione Android già associata') from None
+    return {'binding':binding,'expires_at':expiry.isoformat()}
+
+
+@router.delete('/devices/current')
+def unregister(request:Request,user:User=Depends(current_user),db:OrmSession=Depends(get_db)):
+    session=require_session(db,request,user)
+    db.execute(delete(MobilePushDevice).where(MobilePushDevice.user_id==user.id,MobilePushDevice.session_id==session.id))
+    audit(db,'mobile.push_unregistered',user,request=request)
+    db.commit()
+    return {'ok':True}

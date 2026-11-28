@@ -73,3 +73,7 @@ A still-unmanaged PEC can be rejected even when it has the Reply badge. Rejectio
 IT: API Python 3.13 Alpine, UID/GID 10001 invariati, installer assente nel runtime; Web Nginx non-root, porta interna 8080 (host 8088 invariata); PostgreSQL 17 come postgres, senza gosu. Usare solo profili Compose corrispondenti alle immagini. Verificare volumi, permessi, backup/restore e proxy su clone; nessun chown automatico da root o pubblicazione anticipata. Schema 036 invariato.
 
 EN: Alpine Python 3.13 API, unchanged UID/GID 10001 and no runtime installer; unprivileged Nginx on internal 8080 (host default 8088 unchanged); PostgreSQL 17 runs as postgres without gosu. Use matching Compose and images, test volume permissions, recovery and proxy on an isolated clone. Schema 036 unchanged. No public or production approval.
+
+
+## 0.8.3 Android push / notifiche Android
+IT: nessuna chiave Firebase di invio nel container pubblico o nei build args, grant limitato a singolo device/sessione, cifrato e revocabile; solo gateway del manutentore conserva credenziali FCM. Verifica ACL/MFA al claim e prima dell'I/O, nessun payload PEC, backup senza grant/code, nessuna pubblicazione finché gateway e app non superano i test di attestation/possesso, abuse e revoca. EN: no Firebase sender key in distributed images/build args; revocable encrypted single-device/session grant; maintainer-only gateway credentials. ACL/MFA recheck before I/O, no PEC payload, exclude grants/jobs from backups, no publication until real gateway/app attestation, possession, abuse and revocation tests pass.

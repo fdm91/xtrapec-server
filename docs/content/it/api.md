@@ -42,3 +42,8 @@ Definisci un caso d'uso, la modalità Business e le caselle effettivamente neces
 `GET /api/v1/messages` e `GET /api/v1/messages/{message_id}` restituiscono `can_reject_assignment` per le condizioni dell’identità effettiva e possono includere `assignment_rejection` con `actor` (stringa/null) e `reason` (stringa 1–1000 caratteri). Il secondo campo è omesso se la PEC non è idonea o il richiedente non è curatore autorizzato. Non interpretare l’assenza come prova che non esistano rifiuti storici. La route `POST /api/v1/messages/{message_id}/reject-assignment` esistente usa sessione, CSRF e ACL: non è una capacità del token esterno.
 
 `GET /api/v1/workflow/mailboxes/{box_id}/rule-runs/{run_id}/report.xlsx?lang=it` (oppure `en`) restituisce XLSX al proprietario autorizzato di un job confermato e terminale. 409 se non disponibile, non creare un report fittizio; permessi revocati impediscono l’accesso. Nuovi campi di stato: `total` (intero/null legacy), `confirmed_at` (timestamp/null), `failed_count` (intero), `error_code` (stringa/null), `report_available` (booleano). Vedere [esecuzioni storiche](rule-executions.md) e [rifiuto](assignment-rejection.md).
+
+
+## Android 0.8.3
+
+Nuove route /api/v1/mobile/capabilities, /push-status, PUT/DELETE /devices/current. Discovery locale legacy false e push_contract 2; sessione autentica, CSRF sulle mutazioni, grant e binding opachi verificati dal gateway. Nessun raw FCM token, impersonificazione o API di invio arbitrario. Contratto completo, formati ed errori in [note 0.8.3](release-notes.md).

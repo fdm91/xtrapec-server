@@ -65,6 +65,6 @@ class PackagingTests(unittest.TestCase):
         self.assertIn('public_release=BLOCKED',s)
     def test_source_template_has_no_old_db_tag(self):
         db=yaml.safe_load(read('compose.yaml'))['services']['db']
-        self.assertEqual(db['build'],'./postgres'); self.assertEqual(db['image'],'xtrapec-postgres:0.8.2-development')
+        self.assertEqual(db['build'],'./postgres'); self.assertEqual(db['image'],'xtrapec-postgres:0.8.3-development')
 
 if __name__=='__main__': unittest.main(verbosity=2)

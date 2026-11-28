@@ -31,3 +31,8 @@ Se una pagina sembra obsoleta dopo un aggiornamento, verifica versione e riapri 
 ## Riservatezza delle notifiche push
 
 La notifica di sistema mostra solo XtraPEC e un avviso generico, in italiano o inglese. Non contiene mittente, oggetto, casella o identificatore del messaggio; un payload assente o non valido usa il testo italiano. Apri XtraPEC e accedi per consultare i dettagli secondo i tuoi permessi.
+
+
+## Android 0.8.3
+
+Il backend 0.8.3 prepara contract 2: nuovo APK con associazione al gateway ufficiale mediante App Check e prova possesso del token, consenso esplicito, grant opaco e binding. La 0.9.1 contract 1 non è compatibile. Nessuna configurazione Firebase per chi installa; la chiave privata resta al manutentore. Il servizio non è ancora operativo. Vedi [note 0.8.3](release-notes.md).

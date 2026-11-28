@@ -4,7 +4,7 @@
 
 Gestione della posta elettronica certificata, open source e self-hosted, per privati e organizzazioni. / Open-source, self-hosted certified email management for individuals and organizations.
 
-**0.8.2 — first public release candidate / candidata alla prima release pubblica.** Le immagini pubbliche e la release non sono ancora disponibili. / Public images and release are not available yet. Do not install this candidate in production.
+**0.8.3 — private Android push integration candidate / candidata privata integrazione push Android.** Le immagini pubbliche e la release non sono ancora disponibili. / Public images and release are not available yet. Do not install this candidate in production.
 
 ## Funzionalità / Features
 
@@ -46,3 +46,7 @@ Official project website: [xtrapec.it](https://xtrapec.it/).
 IT: API Python 3.13 Alpine, UID/GID 10001 invariati, installer assente nel runtime; Web Nginx non-root, porta interna 8080 (host 8088 invariata); PostgreSQL 17 come postgres, senza gosu. Usare solo profili Compose corrispondenti alle immagini. Verificare volumi, permessi, backup/restore e proxy su clone; nessun chown automatico da root o pubblicazione anticipata. Schema 036 invariato.
 
 EN: Alpine Python 3.13 API, unchanged UID/GID 10001 and no runtime installer; unprivileged Nginx on internal 8080 (host default 8088 unchanged); PostgreSQL 17 runs as postgres without gosu. Use matching Compose and images, test volume permissions, recovery and proxy on an isolated clone. Schema 036 unchanged. No public or production approval.
+
+
+## Android push 0.8.3
+Backend registration and outbox implemented for a scoped central gateway contract. No shared FCM sender key is distributed; gateway and compatible Android client are not operational yet. / Registrazione e coda backend implementate; gateway centrale e APK compatibile ancora da completare. Nessuna chiave di invio distribuita. See [release notes](RELEASE_NOTES_0.8.3.md).

@@ -6,7 +6,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file='.env', extra='ignore', case_sensitive=False)
-    app_version: str = '0.8.2'
+    app_version: str = '0.8.3'
     database_mode: Literal['integrated', 'external'] = 'integrated'
     postgres_port: int = Field(default=5432, ge=1, le=65535)
     postgres_password_file: str = ''

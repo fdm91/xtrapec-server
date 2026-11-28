@@ -32,3 +32,8 @@ L'admin abilita Web Push con un contatto email; viene generata e cifrata la chia
 ## Separare evento, autorizzazione e canale
 
 Prima prova che l'evento sia generato per un destinatario autorizzato: per una PEC controllata verifica assegnazioni e grant, per errore sync/quota i diritti effettivi. Poi controlla configurazione globale del canale, preferenze utente, singola casella e consenso browser. Se l'avviso appare in-app ma non email, il problema è nel percorso email (provider, coda, impostazioni) e non necessariamente nella sync PEC; se manca push, verifica sottoscrizione e origin. Usa un account test e un solo evento per prova, non disattivare la sicurezza o inviare PEC ripetute. Documenta il risultato e le preferenze salvate. Il pannello operatore e la gestione dei dispositivi sono descritti nel [manuale notifiche](operator-notifications.md).
+
+
+## Android 0.8.3
+
+Il canale nativo 0.8.3 è separato da Web Push/VAPID, senza interruttore globale di istanza; rispetta preferenze utente, ACL e consenso Android. Nuove PEC, assegnazioni, errori sync e quote accodati in PG per dispositivo/sessione; recheck e TTL, nessun dato PEC al gateway. Recapito non operativo finché gateway e APK contract 2 non sono verificati. Vedi [note 0.8.3](release-notes.md).

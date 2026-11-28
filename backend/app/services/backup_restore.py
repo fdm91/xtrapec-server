@@ -167,7 +167,7 @@ def restore_into(engine, archive, mail_root, work_parent, groups=None):
                         if len(raw)!=values[1] or (hash_col and values[2] and hashlib.sha256(raw).hexdigest()!=values[2]):raise ValueError('BackupFileMismatch')
                 # Recovery safety overrides: never reactivate credentials/sessions,
                 # automatic sync, campaign sends, or external delivery after rollback.
-                for name in ('sessions','login_challenges','browser_push_jobs','browser_push_subscriptions','email_outbox','storage_alert_state','message_reply_leases','rule_run_results','rule_run_items','rule_runs'):
+                for name in ('mobile_push_jobs','mobile_push_devices','sessions','login_challenges','browser_push_jobs','browser_push_subscriptions','email_outbox','storage_alert_state','message_reply_leases','rule_run_results','rule_run_items','rule_runs'):
                     c.execute(delete(Base.metadata.tables[name]))
                 def force(name,**kwargs):c.execute(update(Base.metadata.tables[name]).values(**kwargs))
                 force('api_tokens',revoked_at=datetime.now(timezone.utc))
