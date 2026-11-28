@@ -253,6 +253,7 @@ const localizedEnglish: Record<string, string> = {
   "mobile.push_registered": "Android push registered",
   "mobile.push_unregistered": "Android push unregistered",
   "Versione 0.8.2": "Version 0.8.2",
+  "Versione 0.8.3": "Version 0.8.3",
   "{user} ha rifiutato con il seguente motivo:": "{user} rejected the assignment for the following reason:",
   "Versione 0.8.1": "Version 0.8.1",
   "Impossibile salvare le ultime modifiche. Chiudere comunque?": "Could not save your latest changes. Close anyway?",
