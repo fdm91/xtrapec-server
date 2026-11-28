@@ -1,4 +1,4 @@
-# Exact resolver output from successful test install, CI 46164177813 (Python 3.13, Linux amd64).
+# CI-resolved constraints 46164177813 with typing-inspection corrected to 0.4.5 after run 46164390897.
 # Constraints do not install test-only dependencies into the runtime.
 annotated-doc==0.0.7
 annotated-types==0.8.0
@@ -46,6 +46,6 @@ pytest==9.0.2
 requests==2.34.2
 starlette==1.10.0
 typing-extensions==4.16.0
-typing-inspection==0.4.2
+typing-inspection==0.4.5
 urllib3==2.8.0
 uvicorn==0.40.0

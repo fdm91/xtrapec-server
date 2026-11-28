@@ -60,3 +60,5 @@ Registro transitorio, non ripristinare grant, challenge o budget da copie stale.
 ### Compatibilità build candidata
 
 CI 46164177813: 18 test gateway superati; build Alpine bloccata dalla mancanza di wheel musllinux per google-crc32c, dipendenza transitiva del Firebase Admin SDK. Il solo gateway passa a Python 3.13.18/Debian trixie slim, base ufficiale fissata per digest, con vincoli transitivi ricavati dal resolver CI riuscito e installazione solo wheel. Le immagini del backend/worker/web/DB restano invariate. Build e scansione del nuovo commit ancora da verificare. Fonte base: https://hub.docker.com/_/python/tags?name=3.13-slim-trixie .
+
+La CI 46164390897 ha evidenziato il vincolo incompatibile typing-inspection 0.4.2: Pydantic 2.14.4 richiede >=0.4.4. Corretto a 0.4.5, già vincolato dal backend. Nessun downgrade o disattivazione del controllo pip.

@@ -60,3 +60,5 @@ Transient registry: do not restore stale grants, challenges or budgets. Recover 
 ### Candidate build compatibility
 
 CI 46164177813: 18 gateway tests passed; Alpine image failed because Firebase Admin SDK's transitive google-crc32c dependency lacks a compatible musllinux wheel. Only the gateway changes to official digest-pinned Python 3.13.18/Debian trixie slim, with constraints from successful CI resolution and wheel-only installation. Backend/worker/web/DB images remain unchanged. New commit build and scan still require verification. Base: https://hub.docker.com/_/python/tags?name=3.13-slim-trixie .
+
+CI 46164390897 exposed an incompatible typing-inspection 0.4.2 constraint: Pydantic 2.14.4 requires >=0.4.4. Corrected to 0.4.5, already pinned by the backend. No downgrade or disabled pip checks.
