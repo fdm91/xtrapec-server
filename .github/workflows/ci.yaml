@@ -156,7 +156,7 @@ jobs:
           python-version: '3.13'
       - name: Install gateway test dependencies
         run: |
-          python -m pip install --only-binary=:all: -r push-gateway/requirements-dev.txt
+          python -m pip install --only-binary=:all: -c push-gateway/constraints-amd64.txt -r push-gateway/requirements-dev.txt
           python -m pip check
       - name: Test gateway and real installation-adapter contract (synthetic provider)
         env:

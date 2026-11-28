@@ -1,12 +1,14 @@
-ARG PYTHON_BASE=python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e
+ARG PYTHON_BASE=python@sha256:6d68eb6310a906f26c7638eb6ea7557d4261662df3181af2f80f1f9a7e34c549
 FROM ${PYTHON_BASE} AS dependencies
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
 WORKDIR /app
-RUN apk upgrade --no-cache && apk add --no-cache ca-certificates openssl libstdc++ \
-    && addgroup -g 10001 push && adduser -D -u 10001 -G push -s /sbin/nologin push
-COPY requirements.txt /app/requirements.txt
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+    && apt-get install -y --no-install-recommends ca-certificates openssl libstdc++6 \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --gid 10001 push && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin push
+COPY requirements.txt constraints-amd64.txt /app/
 RUN python -m pip install --only-binary=:all: --upgrade pip==26.3 setuptools==84.2.1 \
-    && python -m pip install --only-binary=:all: -r requirements.txt \
+    && python -m pip install --only-binary=:all: -c constraints-amd64.txt -r requirements.txt \
     && python -m pip check && python -m pip freeze --all > /app/dependencies.txt
 FROM dependencies AS runtime
 RUN python -m pip uninstall --yes pip \

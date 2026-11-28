@@ -3,6 +3,7 @@ name: xtrapec-push
 services:
   gateway:
     build: .
+    platform: linux/amd64
     image: xtrapec-push-gateway:0.1.0-candidate
     user: "10001:10001"
     read_only: true

@@ -1,5 +1,6 @@
 **
 !requirements.txt
+!constraints-amd64.txt
 !gateway/
 !gateway/*.py
 **/__pycache__/
