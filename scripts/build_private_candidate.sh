@@ -18,6 +18,7 @@ git archive "$GITHUB_SHA" | tar -xf - -C "$root"
 project="xtrapec-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
 api="xtrapec-candidate-api:$GITHUB_SHA"; web="xtrapec-candidate-web:$GITHUB_SHA"; pg="xtrapec-candidate-postgres:$GITHUB_SHA"
 qa="xtrapec-candidate-qa:$GITHUB_SHA"; deps="xtrapec-candidate-deps:$GITHUB_SHA"
+gateway="xtrapec-candidate-gateway:$GITHUB_SHA"; gatewayqa="xtrapec-candidate-gateway-qa:$GITHUB_SHA"; gatewaydeps="xtrapec-candidate-gateway-deps:$GITHUB_SHA"
 secret_file=$(mktemp "$RUNNER_TEMP/xtrapec-env-XXXXXXXX")
 compose(){ docker compose -p "$project" --env-file "$secret_file" -f "$root/compose.prod.yaml" "$@"; }
 cleanup(){
@@ -33,7 +34,7 @@ cleanup(){
   if (( rc != 0 )); then
     printf 'candidate_exit=%s\npublic_release=BLOCKED\n' "$rc" > "$out/failure.txt"
     # No incomplete or unapproved image archive is publishable.
-    rm -f "$out/images.tar.gz" "$out/status.txt" "$out/SHA256SUMS.txt"
+    rm -f "$out/images.tar.gz" "$out/gateway-image.tar.gz" "$out/status.txt" "$out/SHA256SUMS.txt"
   fi
   exit "$rc"
 }
@@ -45,7 +46,9 @@ py=$(resolve "$(base_arg PYTHON_BASE backend)")
 node=$(resolve "$(base_arg NODE_BASE frontend)")
 nginx=$(resolve "$(base_arg NGINX_BASE frontend)")
 postgres=$(resolve "$(base_arg POSTGRES_BASE postgres)")
+gatewaybase=$(resolve "$(base_arg PYTHON_BASE push-gateway)")
 label="org.opencontainers.image.revision=$GITHUB_SHA"
+printf '{"revision":"%s","version":"%s"}\n' "$GITHUB_SHA" "$version" > "$out/candidate-identity.json"
 backend_build(){ docker build --platform linux/amd64 --pull=false --label "$label" --label "org.opencontainers.image.version=$version" --build-arg "PYTHON_BASE=$py" --target "$1" -t "$2" "$root/backend"; }
 backend_build dependencies "$deps" > "$out/dependencies-build.log" 2>&1 || { tail -n 30 "$out/dependencies-build.log"; exit 2; }
 backend_build qa "$qa" > "$out/qa-build.log" 2>&1 || { tail -n 30 "$out/qa-build.log"; exit 2; }
@@ -55,7 +58,20 @@ docker build --platform linux/amd64 --pull=false --label "$label" --label "org.o
 # Distinguish test image from final runtime, and require common dependency ancestry.
 layers(){ docker image inspect -f '{{join .RootFS.Layers ","}}' "$1"; }
 common=$(layers "$deps"); [[ -n "$common" && $(layers "$api") == "$common,"* && $(layers "$qa") == "$common,"* ]]
-for image in "$api" "$web" "$pg"; do
+gateway_build(){ docker build --platform linux/amd64 --pull=false --label "$label" --label "org.opencontainers.image.version=$version" --build-arg "PYTHON_BASE=$gatewaybase" --target "$1" -t "$2" "$root/push-gateway"; }
+gateway_build dependencies "$gatewaydeps" > "$out/gateway-deps-build.log" 2>&1 || { tail -n 30 "$out/gateway-deps-build.log"; exit 2; }
+gateway_build qa "$gatewayqa" > "$out/gateway-qa-build.log" 2>&1 || { tail -n 30 "$out/gateway-qa-build.log"; exit 2; }
+gateway_build runtime "$gateway" > "$out/gateway-build.log" 2>&1 || { tail -n 30 "$out/gateway-build.log"; exit 2; }
+gateway_common=$(layers "$gatewaydeps")
+[[ -n "$gateway_common" && $(layers "$gateway") == "$gateway_common,"* && $(layers "$gatewayqa") == "$gateway_common,"* ]]
+docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777 \
+  -e PYTHONPATH=/app -v "$PWD/push-gateway/tests:/qa/push-gateway/tests:ro" \
+  -v "$PWD/backend/app/services/mobile_push_relay.py:/qa/backend/app/services/mobile_push_relay.py:ro" \
+  --entrypoint python "$gatewayqa" -m pytest -q -p no:cacheprovider /qa/push-gateway/tests > "$out/gateway-alpine-regression.log" 2>&1 || { tail -n 40 "$out/gateway-alpine-regression.log"; exit 2; }
+grep -Eq '^18 passed(, [0-9]+ warnings?)? in [0-9.]+s' "$out/gateway-alpine-regression.log"
+docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint python "$gateway" -c 'import inspect,os,importlib.util,google_crc32c,ssl,grpc; from gateway.api import app; from firebase_admin import app_check; from cryptography.hazmat.backends.openssl.backend import backend; assert os.getuid()==10001; assert "consume" in inspect.signature(app_check.verify_token).parameters; assert google_crc32c.implementation=="c" and google_crc32c.value(b"123456789")==0xe3069283; assert all(importlib.util.find_spec(x) is None for x in ("pip","ensurepip","pytest","wheel")); assert not os.path.exists("/run/secrets/push_firebase_service_account") and not os.path.exists("/run/secrets/push_registry_key"); print(ssl.OPENSSL_VERSION,backend.openssl_version_text(),grpc.__version__)' > "$out/gateway-runtime.txt"
+printf 'PASS\n' > "$out/gateway-smoke-pass.txt"
+for image in "$api" "$web" "$pg" "$gateway"; do
   [[ $(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image") == linux/amd64 ]]
   docker image inspect --format '{{index .RepoTags 0}} {{.Id}} {{index .Config.Labels "org.opencontainers.image.revision"}}' "$image" >> "$out/image-ids.txt"
 done
@@ -142,9 +158,10 @@ scanner="$work/trivy"; export TRIVY_CACHE_DIR="$work/trivy-cache"
 "$scanner" image --download-db-only --timeout 10m
 "$scanner" --version > "$out/trivy-version.txt"
 "$scanner" fs --scanners vuln,secret,misconfig --ignorefile /dev/null --format json --output "$out/source-scan.json" --exit-code 0 --timeout 10m "$root"
-for component in api web postgres; do
-  case "$component" in api) image=$api;; web) image=$web;; postgres) image=$pg;; esac
+for component in api web postgres gateway; do
+  case "$component" in api) image=$api;; web) image=$web;; postgres) image=$pg;; gateway) image=$gateway;; esac
   docker save -o "$work/image.tar" "$image"
+  python3 scripts/candidate_security.py record-image "$work/image.tar" "$image" "$component" "$out" "$GITHUB_SHA" "$version"
   "$scanner" image --input "$work/image.tar" --scanners vuln,secret --ignorefile /dev/null --format json --output "$out/$component-scan.json" --exit-code 0 --timeout 10m
   "$scanner" image --input "$work/image.tar" --format cyclonedx --output "$out/$component-sbom.cdx.json" --timeout 10m
   rm "$work/image.tar"
@@ -157,5 +174,9 @@ compose down --volumes --remove-orphans >/dev/null
 rm -f "$secret_file"
 printf 'commit=%s\nversion=%s\narchitecture=amd64\nrun=%s\npublic_release=BLOCKED\n' "$GITHUB_SHA" "$version" "$GITHUB_RUN_ID" > "$out/status.txt"
 docker save "$api" "$web" "$pg" | gzip -1 > "$out/images.tar.gz"
+# Central gateway remains a separate private archive, never a customer release asset.
+docker save "$gateway" | gzip -1 > "$out/gateway-image.tar.gz"
+python3 scripts/candidate_security.py verify-archive "$out/images.tar.gz" "$out" "$GITHUB_SHA" "$version" api web postgres
+python3 scripts/candidate_security.py verify-archive "$out/gateway-image.tar.gz" "$out" "$GITHUB_SHA" "$version" gateway
 (cd "$out"; sha256sum -- * > SHA256SUMS.txt)
 echo 'Private candidate build, Alpine regression, smoke and raw security thresholds PASS. Public release remains BLOCKED.'
