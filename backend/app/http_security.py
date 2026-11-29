@@ -8,7 +8,7 @@ class PrivateAPIHeaders:
 
     async def __call__(self, scope, receive, send):
         path = scope.get('path', '')
-        if scope['type'] != 'http' or not (path == '/api' or path.startswith('/api/')):
+        if scope['type'] != 'http' or not (path == '/api' or path.startswith('/api/') or path == '/.well-known/assetlinks.json'):
             await self.app(scope, receive, send)
             return
 

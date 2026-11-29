@@ -97,6 +97,7 @@ app.include_router(mailbox_roles.router, prefix='/api/v1')
 app.include_router(browser_push.router,prefix='/api/v1')
 from app.routes import mobile_push
 app.include_router(mobile_push.router,prefix='/api/v1')
+app.include_router(mobile_push.public)
 app.include_router(operations.router,prefix='/api/v1')
 from app.routes import client_ip, platform_extras, log_policy, backups, release_info,composition,retirement
 app.include_router(composition.router,prefix='/api/v1')

@@ -39,7 +39,7 @@ common=$(layers "$deps")
 [[ -n "$common" && $(layers "$candidate") == "$common,"* && $(layers "$qa") == "$common,"* ]]
 docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint sh "$candidate" -ec 'test "$(id -u):$(id -g)" = 10001:10001; test -z "$(command -v gcc || true)"; test -z "$(command -v pg_config || true)"; apk info -v | grep -Fx libpq-18.7-r0; cat /app/psycopg-wheel.sha256 /app/psycopg-pg-config.txt; openssl version' > "$out/psycopg-runtime.txt"
 docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges -e PYTHONPATH=/app -e DATABASE_URL=sqlite+pysqlite:///:memory: -e COOKIE_SECURE=false -e APP_ENCRYPTION_KEY=YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE= --mount "type=bind,src=$PWD/backend/tests,dst=/app/tests,readonly" --entrypoint python "$qa" -m pytest -q -p no:cacheprovider /app/tests > "$out/psycopg-alpine-regression.log" 2>&1 || { tail -n 60 "$out/psycopg-alpine-regression.log"; exit 1; }
-grep -Eq '411 passed, 4 skipped' "$out/psycopg-alpine-regression.log"
+grep -Eq '419 passed, 4 skipped' "$out/psycopg-alpine-regression.log"
 docker buildx build --platform linux/amd64 --load -t "$prefix:pg" postgres > "$out/psycopg-postgres-build.log" 2>&1 || { tail -n 60 "$out/psycopg-postgres-build.log"; exit 1; }
 docker image inspect --format '{{.Id}} {{.Os}}/{{.Architecture}}' "$prefix:pg" > "$out/psycopg-postgres-image.txt"
   certs pg-tls

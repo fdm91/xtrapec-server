@@ -56,3 +56,7 @@ Per upgrade, prima verificare UID/GID effettivi della nuova immagine in laborato
 ## Android 0.8.3
 
 La candidata 0.8.3 aggiunge due tabelle transitorie con migrazione 037. Il decoder legge archivi 036, ma l'upgrade 036→037 e il ripristino reale devono essere verificati in laboratorio. Conservare esatti digest 0.8.2, backup DB/storage/config e chiave; nessun downgrade automatico, nessun nuovo digest pubblicato. Il kit 0.8.2 non è un kit di release 0.8.3. Non aggiornare un'istanza produttiva prima di tutti i gate.
+
+## Passkey Android
+
+L'associazione nativa è facoltativa e vuota per default. Prima di abilitarla o disabilitarla verificare i fattori alternativi consentiti, il certificato APK effettivo e DAL HTTPS. Non cambiare RP ID, non cancellare passkey e non disabilitare TLS/MFA per risolvere un errore. Vedere [Mobile](mobile.md) per parametri, verifica e rollback.

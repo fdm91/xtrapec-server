@@ -2,6 +2,8 @@
 from datetime import datetime, timezone
 import json
 from fastapi import APIRouter, Depends, HTTPException, Request
+from app.routes.security_factors import rp_config
+from app.services.mobile_identity import association
 from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as OrmSession
@@ -14,13 +16,37 @@ from app.services.mobile_push import MAX_DEVICES, session_allowed, utc
 from app.services import mobile_push_relay as relay
 
 router = APIRouter(prefix='/mobile', tags=['Mobile'])
+public = APIRouter()
+
+
+def native_identity(request: Request):
+    try:
+        mobile = association(*rp_config())
+        # Host is only a discovery constraint, never authentication evidence.
+        return mobile if mobile and request.url.hostname == mobile['rp_id'] else None
+    except (HTTPException, ValueError):
+        return None
 
 
 @router.get('/capabilities')
-def capabilities():
-    # Contract 1 app sends raw FCM tokens; never advertise compatibility.
-    # This route performs no network call and does not change native passkey policy.
-    return {'contract':1,'passkey':False,'push':False,'push_contract':relay.CONTRACT}
+def capabilities(request: Request):
+    # Keep contract 1 push unavailable; contract 2 uses scoped grants.
+    # No provider I/O or credential/session data in public discovery.
+    mobile = native_identity(request)
+    result = {'contract':1,'passkey':bool(mobile),'push':False,'push_contract':relay.CONTRACT}
+    if mobile:
+        result.update(passkey_package=mobile['package'], passkey_fingerprint=mobile['fingerprint'])
+    return result
+
+
+@public.get('/.well-known/assetlinks.json')
+def assetlinks(request: Request):
+    mobile = native_identity(request)
+    if not mobile:
+        raise HTTPException(404, 'Passkey non disponibile')
+    return [{'relation':['delegate_permission/common.get_login_creds'],
+             'target':{'namespace':'android_app','package_name':mobile['package'],
+                       'sha256_cert_fingerprints':[mobile['fingerprint']]}}]
 
 
 def require_session(db,request,user):

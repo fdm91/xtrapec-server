@@ -51,6 +51,8 @@ class Settings(BaseSettings):
     max_message_bytes: int = Field(default=150000000, ge=1048576)
     webauthn_rp_id: str = Field(default='', validation_alias='APP_WEBAUTHN_RP_ID')
     webauthn_origin: str = Field(default='', validation_alias='APP_WEBAUTHN_ORIGIN')
+    android_passkey_package: str = Field(default='', validation_alias='APP_ANDROID_PASSKEY_PACKAGE')
+    android_passkey_cert_sha256: str = Field(default='', validation_alias='APP_ANDROID_PASSKEY_CERT_SHA256')
 
 
 @lru_cache

@@ -61,3 +61,7 @@ Correct narrowest cause and verify on test case. For data/send outcomes prioriti
 Do not directly edit assignments, jobs or audit in PostgreSQL; use authorized actions and see [reports](rule-executions.md) and [rejection](assignment-rejection.md).
 
 With the new Web check alias/internal port 8080 and file modes; a 502 does not justify root startup. If PGDATA is inaccessible, stop the plan and verify UID/GID on a clone, never live chown.
+
+## Android passkeys
+
+Native association is optional and empty by default. Before enabling or disabling, verify permitted alternative factors, actual APK signer and HTTPS DAL. Do not change RP ID, delete passkeys or disable TLS/MFA to resolve an error. See [Mobile](mobile.md) for settings, verification and rollback.

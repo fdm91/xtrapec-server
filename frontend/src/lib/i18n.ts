@@ -1,3 +1,4 @@
+// IT/EN review: native passkey association uses existing error strings; no UI copy change.
 // IT/EN review: private candidate scan/identity gate only; no UI or error string changes.
 // IT/EN review: native dependency packaging only; no new or changed UI/error strings.
 // IT/EN review: container packaging only; no new or changed UI/error strings.

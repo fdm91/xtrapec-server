@@ -49,7 +49,7 @@ class PackagingTests(unittest.TestCase):
         self.assertNotIn('build-base',api.split('FROM dependencies AS runtime',1)[1])
         self.assertIn('scripts/native_crypto_083/check-runtime.sh',read('backend/rclone-build/scan-runtime.sh'))
         check=read('scripts/native_crypto_083/check-runtime.sh')
-        self.assertIn('411 passed, 4 skipped',check)
+        self.assertIn('419 passed, 4 skipped',check)
         self.assertIn('sslmode=verify-full',check)
         self.assertIn('alembic upgrade head; alembic upgrade head',check)
         self.assertIn('test_postgres_locks_030b24.py',check)
@@ -85,6 +85,8 @@ class PackagingTests(unittest.TestCase):
         self.assertIn('EXPOSE 8080',web); self.assertIn('127.0.0.1:8080/',web)
         self.assertIn('listen 8080;',conf); self.assertNotIn('listen 80;',conf)
         self.assertIn('proxy_pass http://api:8000;',conf); self.assertIn('Content-Security-Policy',conf)
+        self.assertIn('location = /.well-known/assetlinks.json {',conf)
+        self.assertIn('/.well-known/assetlinks.json "no-store";',conf)
     def test_compose_profiles(self):
         files=[ROOT/n for n in ('compose.yaml','compose.external.yaml','compose.prod.yaml','compose.external.prod.yaml')]
         files+=list((ROOT/'docs/content/downloads').glob('*.yaml'))+list((ROOT/'release/first-public/templates').glob('*.yaml'))
@@ -95,6 +97,8 @@ class PackagingTests(unittest.TestCase):
             checked+=1
             with self.subTest(path=str(f.relative_to(ROOT))):
                 self.assertTrue(all('ports' not in s for n,s in services.items() if n!='web'))
+                for name in ('APP_ANDROID_PASSKEY_PACKAGE','APP_ANDROID_PASSKEY_CERT_SHA256'):
+                    self.assertEqual(services['api']['environment'][name], '${'+name+':-}')
                 self.assertTrue(all(s.get('cap_drop')==['ALL'] for s in services.values()))
                 self.assertTrue(all('no-new-privileges:true' in s.get('security_opt',[]) for s in services.values()))
                 web=services['web']
@@ -128,7 +132,7 @@ class PackagingTests(unittest.TestCase):
         self.assertIn('candidate_security.py record-image',s)
         self.assertIn('candidate_security.py verify-archive "$out/images.tar.gz"',s)
         self.assertIn('candidate_security.py verify-archive "$out/gateway-image.tar.gz"',s)
-        self.assertIn('^411 passed, 4 skipped',s)
+        self.assertIn('^419 passed, 4 skipped',s)
         ci=read('.github/workflows/ci.yaml')
         self.assertIn('  rclone-integration:',ci)
         self.assertIn('  push-gateway:',ci)

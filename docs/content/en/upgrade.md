@@ -56,3 +56,7 @@ Before upgrading, inspect the new image's actual UID/GID in a lab and compare ex
 ## Android 0.8.3
 
 Candidate 0.8.3 adds two transient tables in migration 037. The decoder reads schema-036 archives, but the 036→037 migration and real restore must be verified in the lab. Retain exact 0.8.2 digests, DB/storage/config backup and key; no automatic downgrade or published new digest. The 0.8.2 kit is not a 0.8.3 release kit. Do not upgrade production until all gates pass.
+
+## Android passkeys
+
+Native association is optional and empty by default. Before enabling or disabling, verify permitted alternative factors, actual APK signer and HTTPS DAL. Do not change RP ID, delete passkeys or disable TLS/MFA to resolve an error. See [Mobile](mobile.md) for settings, verification and rollback.
