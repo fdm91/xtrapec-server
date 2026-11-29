@@ -40,6 +40,8 @@ jobs:
           if-no-files-found: warn
   backend:
     runs-on: ubuntu-latest
+    env:
+      PSYCOPG_IMPL: c
     services:
       postgres:
         image: postgres:17-alpine
@@ -59,7 +61,14 @@ jobs:
         with:
           python-version: '3.13'
       - name: Install backend dependencies
-        run: pip install -r backend/requirements.txt -r backend/requirements-dev.txt
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential libpq-dev
+          sh backend/psycopg-build/build-wheel.sh "$RUNNER_TEMP/psycopg-wheelhouse"
+          (cd "$RUNNER_TEMP/psycopg-wheelhouse" && sha256sum -c SHA256SUMS)
+          python -m pip install "$RUNNER_TEMP"/psycopg-wheelhouse/psycopg_c-3.3.2-*.whl -r backend/requirements.txt -r backend/requirements-dev.txt
+          python -m pip check
+          python -c 'import psycopg,importlib.util as u; assert psycopg.pq.__impl__=="c"; assert psycopg.pq.__build_version__==psycopg.pq.version(); assert u.find_spec("psycopg_binary") is None'
       - name: Compile and run all tests
         env:
           DATABASE_URL: 'sqlite+pysqlite:///:memory:'

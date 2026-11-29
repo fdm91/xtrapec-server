@@ -1,3 +1,4 @@
+// IT/EN review: native dependency packaging only; no new or changed UI/error strings.
 // IT/EN review: container packaging only; no new or changed UI/error strings.
 // RC3 QA REV1: review IT/EN complete; no user-facing string changes.
 /* FIX2 localization review (IT/EN): Contacts pagination reuses existing translated labels; no new UI copy. */

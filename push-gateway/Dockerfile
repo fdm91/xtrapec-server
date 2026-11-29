@@ -18,9 +18,12 @@ COPY --from=crc32c_wheel /wheelhouse/ /tmp/wheelhouse/
 RUN python -m pip install --only-binary=:all: --upgrade pip==26.3 setuptools==84.2.1 \
     && cd /tmp/wheelhouse && sha256sum -c SHA256SUMS \
     && cp SHA256SUMS /app/crc32c-wheel.sha256 \
-    && python -m pip install --only-binary=:all: /tmp/wheelhouse/google_crc32c-1.9.0-*.whl -c /app/constraints-amd64.txt -r /app/requirements.txt \
+    && python -m pip download --only-binary=:all: --no-deps --dest /tmp/wheelhouse grpcio==1.85.4 \
+    && printf '%s  %s\n' f8465854ab700b4f85ab2abe9a18337b3b85bbbeced019567a0d963eaab94aee grpcio-1.85.4-cp313-cp313-musllinux_1_2_x86_64.whl | sha256sum -c - \
+    && python -m pip install --only-binary=:all: /tmp/wheelhouse/google_crc32c-1.9.0-*.whl /tmp/wheelhouse/grpcio-1.85.4-cp313-cp313-musllinux_1_2_x86_64.whl -c /app/constraints-amd64.txt -r /app/requirements.txt \
     && cd /app && rm -rf /tmp/wheelhouse \
     && python -m pip check && python -m pip freeze --all > /app/dependencies.txt \
+    && python -c 'import hashlib; from grpc._cython import cygrpc; assert hashlib.sha256(open(cygrpc.__file__,"rb").read()).hexdigest()=="26b89830f5462c5eee2f138ef027fd7e3f8b9f7f647499974e1ff67774de21cd"' \
     && python -c 'import google_crc32c; assert google_crc32c.implementation == "c"; assert google_crc32c.value(b"123456789") == 0xe3069283'
 COPY --chown=10001:10001 gateway/ /app/gateway/
 USER 10001:10001

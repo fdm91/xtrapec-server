@@ -18,6 +18,7 @@ docker rm "$id"
 cmp "$out/rclone" "$work/runtime-rclone"
 sha256sum "$work/runtime-rclone" | sed 's@  .*@  /usr/local/bin/rclone@' > "$out/runtime-rclone.sha256"
 docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user 10001:10001 --tmpfs /tmp:rw,noexec,nosuid,nodev,size=33554432,mode=1777 --mount "type=bind,src=$PWD/backend/rclone-build/smoke.sh,dst=/smoke.sh,readonly" --entrypoint /bin/sh "$api" /smoke.sh > "$out/runtime-smoke.txt" 2>&1
+bash scripts/native_crypto_083/check-runtime.sh "$api" "$out"
 curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 --retry 2 --max-time 300 https://github.com/aquasecurity/trivy/releases/download/v0.76.2/trivy_0.76.2_Linux-64bit.tar.gz -o "$work/trivy.tgz"
 printf '%s  %s\n' bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf "$work/trivy.tgz" | sha256sum -c -
 tar -xzf "$work/trivy.tgz" -C "$work" trivy

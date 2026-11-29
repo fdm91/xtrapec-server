@@ -35,7 +35,7 @@ opentelemetry-api==1.45.2
 pillow==13.0.0
 pip==26.3
 propcache==0.5.4
-psycopg-binary==3.3.2
+psycopg-c==3.3.2
 psycopg==3.3.2
 py-vapid==1.9.6
 pyasn1==0.6.5

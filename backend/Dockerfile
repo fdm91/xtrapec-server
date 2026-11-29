@@ -6,21 +6,33 @@ COPY rclone-build/ /recipe/
 RUN chmod 0755 /recipe && chmod 0644 /recipe/*
 USER 10002:10002
 RUN sh /recipe/build.sh
-FROM ${PYTHON_BASE} AS dependencies
+FROM ${PYTHON_BASE} AS system_dependencies
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
 WORKDIR /app
-RUN apk upgrade --no-cache && apk add --no-cache openssl tzdata ca-certificates libstdc++
+RUN apk upgrade --no-cache && apk add --no-cache openssl tzdata ca-certificates libstdc++ libpq=18.7-r0 \
+    && apk info -v | grep -Fx 'libpq-18.7-r0'
+FROM system_dependencies AS psycopg_build
+RUN apk add --no-cache build-base libpq=18.7-r0 libpq-dev=18.7-r0 \
+    && apk info -v | grep -Fx 'libpq-dev-18.7-r0'
+COPY psycopg-build/build-wheel.sh /recipe/build-wheel.sh
+RUN sh /recipe/build-wheel.sh /wheelhouse
+FROM system_dependencies AS dependencies
+ENV PSYCOPG_IMPL=c
 COPY --from=rclone_build /out/rclone /usr/local/bin/rclone
 COPY --from=rclone_build /out/LICENSE /usr/local/share/licenses/rclone/LICENSE
 RUN rclone version | grep -Fx 'rclone v1.76.0-xtrapec.lab2'
 COPY requirements.txt constraints-amd64.txt /app/
-RUN python -m pip install --only-binary=:all: --upgrade pip==26.3 setuptools==84.2.1 \
+RUN --mount=type=bind,from=psycopg_build,source=/wheelhouse,target=/tmp/psycopg-wheelhouse,readonly \
+    cd /tmp/psycopg-wheelhouse && sha256sum -c SHA256SUMS \
+    && cp SHA256SUMS /app/psycopg-wheel.sha256 && cp pg-config.txt /app/psycopg-pg-config.txt \
+    && cd /app && python -m pip install --only-binary=:all: --upgrade pip==26.3 setuptools==84.2.1 \
     && python -m pip wheel --no-index --no-deps --no-build-isolation --wheel-dir /tmp/xtrapec-wheelhouse 'https://files.pythonhosted.org/packages/7c/af/249d1576653b69c20b9ac30e284b63bd94af6a175d72d87813235caf2482/http_ece-1.2.1.tar.gz#sha256=8c6ab23116bbf6affda894acfd5f2ca0fb8facbcbb72121c11c75c33e7ce8cff' \
     && python -m pip download --only-binary=:all: --no-deps --dest /tmp/xtrapec-wheelhouse pydantic-settings==2.14.2 \
     && printf '%s  %s\n' a20c97b37910b6550d5ea50fbcc2d4187defe58cd57070b73863d069419c9440 /tmp/xtrapec-wheelhouse/pydantic_settings-2.14.2-py3-none-any.whl | sha256sum -c \
-    && python -m pip install --only-binary=:all: /tmp/xtrapec-wheelhouse/http_ece-1.2.1-*.whl /tmp/xtrapec-wheelhouse/pydantic_settings-2.14.2-py3-none-any.whl -c constraints-amd64.txt -r requirements.txt \
+    && python -m pip install --only-binary=:all: /tmp/psycopg-wheelhouse/psycopg_c-3.3.2-*.whl /tmp/xtrapec-wheelhouse/http_ece-1.2.1-*.whl /tmp/xtrapec-wheelhouse/pydantic_settings-2.14.2-py3-none-any.whl -c constraints-amd64.txt -r requirements.txt \
     && rm -rf /tmp/xtrapec-wheelhouse \
     && python -m pip check \
+    && python -c 'import psycopg,importlib.util as u; assert psycopg.pq.__impl__=="c"; assert psycopg.pq.__build_version__==psycopg.pq.version()==180007; assert u.find_spec("psycopg_binary") is None' \
     && python -m pip freeze --all \
     && addgroup -g 10001 app && adduser -D -u 10001 -G app -s /sbin/nologin app
 USER 10001:10001
@@ -29,7 +41,8 @@ USER 10001:10001
 FROM dependencies AS qa
 USER root
 COPY requirements-dev.txt /app/requirements-dev.txt
-RUN python -m pip install --only-binary=:all: -c constraints-amd64.txt -r requirements-dev.txt && python -m pip check
+RUN python -m pip install --only-binary=:all: -c constraints-amd64.txt -r requirements-dev.txt && python -m pip check \
+    && python -c 'import psycopg,importlib.util as u; assert psycopg.pq.__impl__=="c"; assert u.find_spec("psycopg_binary") is None'
 COPY . /app
 RUN mkdir -p /data/mail /data/backups && chown -R app:app /data /app
 USER 10001:10001
