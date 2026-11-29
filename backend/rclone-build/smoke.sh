@@ -6,7 +6,7 @@ R=/usr/local/bin/rclone
 D=$(mktemp -d)
 trap 'rm -rf "$D"' EXIT HUP INT TERM
 export RCLONE_CONFIG=/dev/null
-"$R" version | grep -Fx 'rclone v1.76.0-xtrapec.lab1'
+"$R" version | grep -Fx 'rclone v1.76.0-xtrapec.lab2'
 "$R" config providers > "$D/providers.json"
 python - "$D/providers.json" <<'PY'
 import json, sys

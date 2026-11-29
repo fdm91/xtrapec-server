@@ -85,3 +85,12 @@ CI 46192003013: la wheel nativa google-crc32c 1.9.0 per CPython 3.13 AMD64 è st
 
 
 CI 46192003013 successfully built the native google-crc32c 1.9.0 CPython 3.13 AMD64 wheel. Subsequent pip check raised FileNotFoundError after deleting its current working directory. Return to /app before removing the wheelhouse; add a static regression, retain all dependency and security gates. New build and scans still pending.
+
+## Remediation rclone 0.8.3 — candidata privata
+
+Il binario di backup conserva rclone 1.76.0, Go 1.27.4, OpenTelemetry 1.47.0 e tutti i provider. La patch e i lock verificati nel laboratorio privato aggiornano x/crypto a 0.59.0, x/sys a 0.50.0, x/term a 0.48.0, x/text a 0.44.0 e x/sync a 0.25.0; il modulo OpenPGP legacy non è ammesso. La build integrata verifica hash, grafo, binario e govulncheck senza risolvere nuove versioni; la CI confronta il binario dell'immagine API e ripete smoke, Trivy raw e SBOM. Nessun campo GUI, API, schema, permesso, configurazione o formato backup cambia; le traduzioni IT/EN restano invariate. Prima di un upgrade usare esclusivamente immagini approvate e manifest digest, verificare backup coerente e restore isolato e collaudare i provider effettivi. In caso di errore non promuovere la candidata; mantenere immagine e configurazione precedenti. Il laboratorio è passato, la nuova CI integrata è ancora da verificare. Le librerie OpenSSL incorporate, QA/DR, documentazione HTTPS e approvazioni rimangono gate obbligatori; nessun rilascio o deploy autorizzato.
+
+
+## rclone remediation 0.8.3 — private candidate
+
+The backup binary retains rclone 1.76.0, Go 1.27.4, OpenTelemetry 1.47.0 and all providers. The private lab's verified patch and locks update x/crypto to 0.59.0, x/sys to 0.50.0, x/term to 0.48.0, x/text to 0.44.0 and x/sync to 0.25.0; legacy OpenPGP is prohibited. The integrated build checks hashes, graph, binary and govulncheck without resolving new versions; CI compares the actual API image binary and repeats smoke, raw Trivy and SBOM. No GUI field, API, schema, permission, configuration or backup format changes; Italian and English UI strings remain unchanged. Before upgrading use only approved images and digest manifests, verify coherent backup and isolated restore, and test actual providers. On failure do not promote the candidate; retain previous image and configuration. The lab passed; the new integrated CI remains unverified. Embedded OpenSSL libraries, QA/DR, HTTPS documentation and approvals remain mandatory gates; no release or deployment is authorized.

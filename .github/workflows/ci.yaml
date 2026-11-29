@@ -11,7 +11,7 @@ jobs:
   rclone-integration:
     if: github.ref == 'refs/heads/release-integration-083' && github.event.repository.private == true
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,11 +28,16 @@ jobs:
           chmod a+rx "$RUNNER_TEMP/rclone-integration/rclone"
           base=$(sed -n 's/^ARG PYTHON_BASE=//p' backend/Dockerfile)
           docker run --rm --platform linux/amd64 --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user 10001:10001 --tmpfs /tmp:rw,noexec,nosuid,nodev,size=33554432,mode=1777 --mount "type=bind,src=$RUNNER_TEMP/rclone-integration/rclone,dst=/usr/local/bin/rclone,readonly" --mount "type=bind,src=$PWD/backend/rclone-build/smoke.sh,dst=/smoke.sh,readonly" --entrypoint /bin/sh "$base" /smoke.sh
-      - uses: actions/upload-artifact@v4
+      - name: Scan exact integrated API runtime
+        run: bash backend/rclone-build/scan-runtime.sh
+      - name: Retain private evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: rclone-integrated-private-evidence
+          name: rclone-integrated-private-evidence-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/rclone-integration/
           retention-days: 7
+          if-no-files-found: warn
   backend:
     runs-on: ubuntu-latest
     services:

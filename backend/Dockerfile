@@ -12,7 +12,7 @@ WORKDIR /app
 RUN apk upgrade --no-cache && apk add --no-cache openssl tzdata ca-certificates libstdc++
 COPY --from=rclone_build /out/rclone /usr/local/bin/rclone
 COPY --from=rclone_build /out/LICENSE /usr/local/share/licenses/rclone/LICENSE
-RUN rclone version | grep -Fx 'rclone v1.76.0-xtrapec.lab1'
+RUN rclone version | grep -Fx 'rclone v1.76.0-xtrapec.lab2'
 COPY requirements.txt constraints-amd64.txt /app/
 RUN python -m pip install --only-binary=:all: --upgrade pip==26.3 setuptools==84.2.1 \
     && python -m pip wheel --no-index --no-deps --no-build-isolation --wheel-dir /tmp/xtrapec-wheelhouse 'https://files.pythonhosted.org/packages/7c/af/249d1576653b69c20b9ac30e284b63bd94af6a175d72d87813235caf2482/http_ece-1.2.1.tar.gz#sha256=8c6ab23116bbf6affda894acfd5f2ca0fb8facbcbb72121c11c75c33e7ce8cff' \

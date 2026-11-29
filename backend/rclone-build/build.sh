@@ -24,16 +24,23 @@ git fetch --no-tags --depth=1 origin refs/tags/v1.76.0:refs/tags/v1.76.0
 git checkout --detach 'refs/tags/v1.76.0^{commit}'
 [ "$(git rev-parse HEAD)" = e982ff36668f5130d94b4f70409babb3d964df42 ]
 [ "$(git rev-parse HEAD:go.mod)" = 1196da936a4d93b98a1533d56e0880ea436c2f37 ]
-printf '%s  %s\n' f567140a01551c7be0860831f14e6032f9c15f196f116bafcbb0e4c2d3acc2d8 "$S/module-update.patch" | sha256sum -c
+printf '%s  %s\n' b620dd2b5acad067225e74284c5e3256e6df0747d3c4758dcf1619ab61c00ef4 "$S/module-update.patch" | sha256sum -c
 git apply --check "$S/module-update.patch"
 git apply "$S/module-update.patch"
 [ "$(git diff --name-only | sort | tr '\n' ' ')" = 'go.mod go.sum ' ]
 git diff --check
 check_lock(){
-  printf '%s  %s\n' 489a3dc8634f461f1214686082c4dcd8d8907bd307beac46c8e177963b8610fc go.mod 81d71e3bcf0343cf79670ee9ebe36f12d88b6fccb607d08686b4ad76ee8bb8ea go.sum | sha256sum -c
+  printf '%s  %s\n' 9d3bc9ead16652e6b220947d6c92f4f05130bdfc8ab9188d865cba67320642a0 go.mod 3159d067c74bf73d65ec461c1a0e2b270a91019a4a7c330b630f33436c012f62 go.sum | sha256sum -c
 }
 check_lock
 export GOFLAGS=-mod=readonly
+# No dependency resolution or lock mutation in the integrated recipe.
+for spec in crypto:v0.59.0 sys:v0.50.0 term:v0.48.0 text:v0.44.0 sync:v0.25.0; do
+  [ "$(go list -m -f '{{.Version}}' "golang.org/x/${spec%:*}")" = "${spec#*:}" ]
+done
+go list -m all > "$E/module-graph.txt"
+if grep -E '^golang\.org/x/crypto/openpgp(/|[[:space:]]|$)' "$E/module-graph.txt"; then exit 3; fi
+check_lock
 for m in go.opentelemetry.io/otel go.opentelemetry.io/otel/metric go.opentelemetry.io/otel/trace go.opentelemetry.io/otel/log; do
   [ "$(go list -m -f '{{.Version}}' "$m")" = v1.47.0 ]
 done
@@ -41,11 +48,12 @@ go mod download
 go mod verify
 go list -deps -f '{{.ImportPath}} {{join .Imports " "}}' . > "$E/full-deps.txt"
 python "$S/verify.py" graph "$E/full-deps.txt" "$E/full-legacy-imports.txt"
-go build -trimpath -buildvcs=true -ldflags '-X github.com/rclone/rclone/fs.Version=v1.76.0-xtrapec.lab1' -o "$E/rclone" .
+go build -trimpath -buildvcs=true -ldflags '-X github.com/rclone/rclone/fs.Version=v1.76.0-xtrapec.lab2' -o "$E/rclone" .
 go mod verify
 check_lock
 go version -m "$E/rclone" > "$E/buildinfo.txt"
 python "$S/verify.py" buildinfo "$E/buildinfo.txt" full > "$E/buildinfo-check.txt"
+python "$S/qualify.py" binary "$E/buildinfo.txt" > "$E/crypto-buildinfo-check.txt"
 go tool nm "$E/rclone" > /work/symbols.txt
 if grep -F 'golang.org/x/crypto/openpgp' /work/symbols.txt; then exit 3; fi
 GOFLAGS='' go install golang.org/x/vuln/cmd/govulncheck@v1.9.0
@@ -56,4 +64,4 @@ cp go.mod go.sum "$E/"
 # Retain the upstream license without guessing its contents.
 if [ -f COPYING ]; then cp COPYING "$E/LICENSE"; elif [ -f LICENSE ]; then cp LICENSE "$E/LICENSE"; else exit 3; fi
 printf 'upstream_commit=e982ff36668f5130d94b4f70409babb3d964df42\nsource=0\nbinary=0\npublic_release=BLOCKED\n' > "$E/provenance.txt"
-(cd "$E"; sha256sum rclone LICENSE go.mod go.sum buildinfo.txt govulncheck-source.txt govulncheck-binary.txt > SHA256SUMS)
+(cd "$E"; sha256sum rclone LICENSE go.mod go.sum buildinfo.txt module-graph.txt crypto-buildinfo-check.txt full-deps.txt full-legacy-imports.txt govulncheck-source.txt govulncheck-binary.txt > SHA256SUMS)
