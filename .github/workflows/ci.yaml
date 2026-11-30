@@ -8,8 +8,71 @@ on:
 permissions:
   contents: read
 jobs:
+  scope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      focused: ${{ steps.scope.outputs.focused }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - id: scope
+        env:
+          BEFORE: ${{ github.event.before }}
+          PRIVATE_REPO: ${{ github.event.repository.private }}
+        run: |
+          if [ -f scripts/native_crypto_083/scope-locked-api.py ]; then
+            python3 scripts/native_crypto_083/scope-locked-api.py
+          else
+            echo focused=false >> "$GITHUB_OUTPUT"
+          fi
+  locked-api-integration:
+    needs: scope
+    if: needs.scope.outputs.focused == 'true' && github.event.repository.private == true && github.event.repository.id == 1473774976 && github.ref == 'refs/heads/release-integration-083'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Validate source and locked input regressions
+        run: |
+          sha256sum -c SOURCE_SHA256SUMS.txt >/dev/null
+          python3 -m unittest discover -s backend/psycopg-build -p 'test_*.py'
+          python3 -m unittest discover -s backend/rclone-build -p 'test_*.py'
+          bash -n backend/rclone-build/scan-runtime.sh
+          bash -n scripts/native_crypto_083/check-runtime.sh
+      - name: Retrieve exact original qualified input archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15360376456/zip" > "$RUNNER_TEMP/native-input-lock.zip"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15314219590/zip" > "$RUNNER_TEMP/rclone-qualified.zip"
+      - name: Compile locked psycopg C and test actual API runtime and QA
+        run: |
+          mkdir -p "$RUNNER_TEMP/locked-native-context"
+          python3 backend/psycopg-build/locked_inputs.py prepare "$RUNNER_TEMP/native-input-lock.zip" "$RUNNER_TEMP/locked-native-context/out"
+          python3 scripts/native_crypto_083/prepare-locked-api.py "$RUNNER_TEMP/rclone-qualified.zip" "$RUNNER_TEMP/locked-rclone-context" "$RUNNER_TEMP/rclone-integration"
+          export XTRAPEC_NATIVE_INPUTS_CONTEXT="$RUNNER_TEMP/locked-native-context"
+          export XTRAPEC_RCLONE_CONTEXT="$RUNNER_TEMP/locked-rclone-context"
+          bash backend/rclone-build/scan-runtime.sh
+          printf 'qualification=PASS_LOCKED_API_INTEGRATION_ONLY\nfull_native_rebuild=NOT_RUN\npublic_release=BLOCKED\n' > "$RUNNER_TEMP/rclone-integration/locked-api-result.txt"
+      - name: Preserve private API qualification evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: locked-api-integration-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/rclone-integration/
+          retention-days: 7
+          if-no-files-found: warn
   rclone-integration:
-    if: github.ref == 'refs/heads/release-integration-083' && github.event.repository.private == true
+    needs: scope
+    if: needs.scope.outputs.focused != 'true' && github.ref == 'refs/heads/release-integration-083' && github.event.repository.private == true
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -39,6 +102,8 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
   backend:
+    needs: scope
+    if: needs.scope.outputs.focused != 'true'
     runs-on: ubuntu-latest
     env:
       PSYCOPG_IMPL: c
@@ -97,6 +162,8 @@ jobs:
           XTRAPEC_TEST_PG_URL: postgresql+psycopg://xtrapec:ci-test-only@localhost:5432/xtrapec
         run: python -m pytest -q backend/tests/test_postgres_locks_030b24.py
   frontend:
+    needs: scope
+    if: needs.scope.outputs.focused != 'true'
     runs-on: ubuntu-latest
     env:
       # Root-level CJS checks and Python-launched Node tests use the locked frontend dependencies.
@@ -165,6 +232,7 @@ jobs:
         run: |
           pip install PyYAML
           python scripts/test_packaging_082.py
+          python3 -m unittest discover -s backend/psycopg-build -p 'test_*.py'
           python scripts/test_candidate_security.py
       - name: Test candidate asset generator
         run: |
@@ -184,6 +252,8 @@ jobs:
           docker compose --env-file .env.example -f release/first-public/templates/compose.external.yaml config --quiet
 
   push-gateway:
+    needs: scope
+    if: needs.scope.outputs.focused != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:

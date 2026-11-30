@@ -9,8 +9,13 @@ out="$RUNNER_TEMP/rclone-integration"
 work=$(mktemp -d "$RUNNER_TEMP/rclone-runtime.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 api="xtrapec-rclone-integrated:api-$GITHUB_RUN_ID"
+build_contexts=()
+if [[ -n ${XTRAPEC_NATIVE_INPUTS_CONTEXT:-} || -n ${XTRAPEC_RCLONE_CONTEXT:-} ]]; then
+  [[ -d "${XTRAPEC_NATIVE_INPUTS_CONTEXT:?missing native context}/out" && -d "${XTRAPEC_RCLONE_CONTEXT:?missing rclone context}/out" ]]
+  build_contexts=(--build-context "native_inputs=$XTRAPEC_NATIVE_INPUTS_CONTEXT" --build-context "rclone_build=$XTRAPEC_RCLONE_CONTEXT")
+fi
 printf 'commit=%s\nrun=%s\nattempt=%s\npublic_release=BLOCKED\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > "$out/identity.txt"
-docker buildx build --platform linux/amd64 --load --target runtime --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$api" backend > "$out/api-build.log" 2>&1 || { tail -n 80 "$out/api-build.log"; exit 1; }
+docker buildx build "${build_contexts[@]}" --platform linux/amd64 --load --target runtime --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$api" backend > "$out/api-build.log" 2>&1 || { tail -n 80 "$out/api-build.log"; exit 1; }
 docker image inspect --format '{{.Id}} {{.Os}}/{{.Architecture}} {{.Config.User}}' "$api" > "$out/image.txt"
 id=$(docker create "$api")
 docker cp "$id:/usr/local/bin/rclone" "$work/runtime-rclone"

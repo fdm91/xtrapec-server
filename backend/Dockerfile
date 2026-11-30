@@ -6,16 +6,18 @@ COPY rclone-build/ /recipe/
 RUN chmod 0755 /recipe && chmod 0644 /recipe/*
 USER 10002:10002
 RUN sh /recipe/build.sh
+# Exact, independently cacheable source acquisition. No version resolution.
+FROM ${PYTHON_BASE} AS native_inputs
+COPY psycopg-build/locked_inputs.py psycopg-build/locked-inputs.json /recipe/
+RUN python /recipe/locked_inputs.py acquire /out
 FROM ${PYTHON_BASE} AS system_dependencies
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
 WORKDIR /app
-RUN apk upgrade --no-cache && apk add --no-cache openssl tzdata ca-certificates libstdc++ libpq=18.7-r0 \
-    && apk info -v | grep -Fx 'libpq-18.7-r0'
-FROM system_dependencies AS psycopg_build
-RUN apk add --no-cache build-base libpq=18.7-r0 libpq-dev=18.7-r0 \
-    && apk info -v | grep -Fx 'libpq-dev-18.7-r0'
-COPY psycopg-build/build-wheel.sh /recipe/build-wheel.sh
-RUN sh /recipe/build-wheel.sh /wheelhouse
+RUN --network=none --mount=type=bind,from=native_inputs,source=/out,target=/native-inputs,readonly --mount=type=bind,source=psycopg-build,target=/recipe,readonly python /recipe/locked_inputs.py replay /native-inputs libpq-runtime \
+    && python -c 'import ctypes,zoneinfo; assert ctypes.CDLL("libpq.so.5").PQlibVersion()==180007; zoneinfo.ZoneInfo("Europe/Rome")'
+FROM ${PYTHON_BASE} AS psycopg_build
+RUN --network=none --mount=type=bind,from=native_inputs,source=/out,target=/native-inputs,readonly --mount=type=bind,source=psycopg-build,target=/recipe,readonly python /recipe/locked_inputs.py replay /native-inputs libpq-builder \
+    && python /recipe/locked_inputs.py wheel /native-inputs /wheelhouse
 FROM system_dependencies AS dependencies
 ENV PSYCOPG_IMPL=c
 COPY --from=rclone_build /out/rclone /usr/local/bin/rclone
