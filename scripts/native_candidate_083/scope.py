@@ -52,19 +52,22 @@ RETRY_EXPECTED = set(["scripts/native_candidate_083/verify-postgres.sh","scripts
 # Exact follow-up for the archive schema guard and local diagnostic correction.
 ARCHIVE_PARENT = "6df6a1a1334833a324798fdcb50d30d4bc9cff26"
 ARCHIVE_EXPECTED = set(["backend/app/services/storage.py","backend/app/cli/encrypt_pec_archive.py","backend/tests/test_acceptance_060.py","scripts/build_private_candidate.sh","scripts/native_candidate_083/verify-postgres.sh","scripts/native_crypto_083/check-runtime.sh","scripts/test_packaging_082.py","scripts/native_candidate_083/scope.py","scripts/native_candidate_083/OPERATIONS.md","docs/content/it/troubleshooting.md","docs/content/en/troubleshooting.md","docs/content/it/security.md","docs/content/en/security.md","docs/content/it/release-notes.md","docs/content/en/release-notes.md","RELEASE_NOTES_0.8.3.md","frontend/src/lib/i18n.ts","SOURCE_SHA256SUMS.txt"])
+# Exact test-harness-only follow-up: full local candidate remains mandatory.
+SMOKE_PARENT = "ccd910c4d406b3bdfeb15e5784920d249c2b162a"
+SMOKE_EXPECTED = set(["scripts/build_private_candidate.sh","scripts/native_candidate_083/test_native_candidate.py","scripts/native_candidate_083/scope.py","scripts/native_candidate_083/OPERATIONS.md","SOURCE_SHA256SUMS.txt"])
 eligible = (
     os.environ.get("GITHUB_EVENT_NAME") == "push"
     and os.environ.get("GITHUB_REF") == "refs/heads/release-integration-083"
     and os.environ.get("GITHUB_REPOSITORY") == "fdm91github/xtrapec"
     and os.environ.get("REPO_ID") == "1473774976"
     and os.environ.get("PRIVATE_REPO") == "true"
-    and os.environ.get("BEFORE") in (PARENT, RETRY_PARENT, ARCHIVE_PARENT)
+    and os.environ.get("BEFORE") in (PARENT, RETRY_PARENT, ARCHIVE_PARENT, SMOKE_PARENT)
 )
 focused = False
 if eligible:
     parent = os.environ["BEFORE"]
     result = subprocess.run(["git", "diff", "--name-only", parent, "HEAD"], capture_output=True, text=True, check=True)
-    focused = set(result.stdout.splitlines()) == {PARENT: EXPECTED, RETRY_PARENT: RETRY_EXPECTED, ARCHIVE_PARENT: ARCHIVE_EXPECTED}[parent]
+    focused = set(result.stdout.splitlines()) == {PARENT: EXPECTED, RETRY_PARENT: RETRY_EXPECTED, ARCHIVE_PARENT: ARCHIVE_EXPECTED, SMOKE_PARENT: SMOKE_EXPECTED}[parent]
 with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
     out.write("local_native=" + str(focused).lower() + "\n")
 print("Local native integration scope:", focused, "; full qualification pending")

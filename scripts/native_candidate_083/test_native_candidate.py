@@ -40,6 +40,44 @@ class NativeCandidateTests(unittest.TestCase):
             self.assertIn("libpq-18.7-r0",target.read_text())
             self.assertIn("libstdc++-15.2.0-r5",target.read_text())
 
+    def test_smoke_network_override_and_negative_controls(self):
+        script=(ROOT/"scripts/build_private_candidate.sh").read_text()
+        line,=[v for v in script.splitlines() if v.startswith("printf ") and "isolated-compose.yaml" in v]
+        with tempfile.TemporaryDirectory() as d:
+            subprocess.run(["bash","-euo","pipefail","-c",line],env=dict(os.environ,work=d),check=True)
+            overlay=json.loads((Path(d)/"isolated-compose.yaml").read_text())
+        self.assertEqual(overlay,{"services":{"web":{"networks":["appnet","smoke_ingress"]}},
+                                  "networks":{"appnet":{"internal":True},"smoke_ingress":{"internal":False}}})
+        # Run the actual validation block, with a synthetic Compose JSON model.
+        begin=script.index("compose config --format json | python3 -c ")
+        end=script.index("\ncompose up -d --pull never --no-build db migrate api",begin)
+        command='compose(){ printf "%s\\n" "$FIXTURE"; }\n'+script[begin:end]
+        good={"networks":overlay["networks"],"services":{
+            name:{"networks":{"appnet":None}} for name in ("db","migrate","api","worker","web")}}
+        good["services"]["web"]["networks"]["smoke_ingress"]=None
+        good["services"]["web"]["ports"]=[{"host_ip":"127.0.0.1","published":"18088","target":8080,"protocol":"tcp"}]
+        def run(config):
+            return subprocess.run(["bash","-euo","pipefail","-c",command],
+                                  env=dict(os.environ,FIXTURE=json.dumps(config)),capture_output=True,text=True)
+        self.assertEqual(run(good).returncode,0)
+        import copy
+        for change in (
+            lambda x:x["services"]["web"]["networks"].pop("smoke_ingress"),
+            lambda x:x["services"]["api"]["networks"].update(smoke_ingress=None),
+            lambda x:x["services"]["worker"]["networks"].update(smoke_ingress=None),
+            lambda x:x["services"]["db"].update(ports=[{"target":5432}]),
+            lambda x:x["networks"]["appnet"].update(internal=False),
+            lambda x:x["networks"]["smoke_ingress"].update(internal=True),
+            lambda x:x["services"]["web"]["ports"][0].update(host_ip="0.0.0.0"),
+            lambda x:x["services"]["web"]["ports"][0].update(published="8088"),
+            lambda x:x["services"]["web"]["ports"].clear(),
+        ):
+            bad=copy.deepcopy(good);change(bad)
+            result=run(bad)
+            self.assertNotEqual(result.returncode,0,result.stdout+result.stderr)
+        self.assertIn("compose port web 8080",script)
+        self.assertIn("http://127.0.0.1:18088/api/health",script)
+
     def test_api_keeps_frozen_libpq_and_rclone(self):
         src=(ROOT/"backend/Dockerfile").read_text()
         result=recipe.transform(src,"api","apk")

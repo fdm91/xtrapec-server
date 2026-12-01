@@ -29,8 +29,10 @@ api="xtrapec-candidate-api:$GITHUB_SHA"; web="xtrapec-candidate-web:$GITHUB_SHA"
 qa="xtrapec-candidate-qa:$GITHUB_SHA"; deps="xtrapec-candidate-deps:$GITHUB_SHA"
 gateway="xtrapec-candidate-gateway:$GITHUB_SHA"; gatewayqa="xtrapec-candidate-gateway-qa:$GITHUB_SHA"; gatewaydeps="xtrapec-candidate-gateway-deps:$GITHUB_SHA"
 secret_file=$(mktemp "$RUNNER_TEMP/xtrapec-env-XXXXXXXX")
-# Keep synthetic stack egress isolated; bind only the original loopback smoke port.
-printf 'networks:\n  appnet:\n    internal: true\n' > "$work/isolated-compose.yaml"
+# Keep credential-bearing services on an internal network. Only static Nginx
+# joins a second bridge so Docker has a gateway network for loopback publishing.
+# This is a private synthetic smoke override, never a production Compose change.
+printf '%s\n' '{"services":{"web":{"networks":["appnet","smoke_ingress"]}},"networks":{"appnet":{"internal":true},"smoke_ingress":{"internal":false}}}' > "$work/isolated-compose.yaml"
 compose(){ docker compose -p "$project" --env-file "$secret_file" -f "$root/compose.prod.yaml" -f "$work/isolated-compose.yaml" "$@"; }
 cleanup(){
   local rc=$?; trap - EXIT
@@ -41,10 +43,14 @@ cleanup(){
       # Local synthetic values must not be echoed into the transcript or report.
       {
         compose logs --no-color --tail 120 api migrate web || true
-        cid=$(compose ps -a -q api 2>/dev/null || true)
-        if [[ "$cid" =~ ^[0-9a-f]{12,64}$ ]]; then
-          docker inspect --format 'status={{.State.Status}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}} restarts={{.RestartCount}} health={{json .State.Health}}' "$cid" || true
-        fi
+        compose port web 8080 || true
+        for service in api web; do
+          cid=$(compose ps -a -q "$service" 2>/dev/null || true)
+          if [[ "$cid" =~ ^[0-9a-f]{12,64}$ ]]; then
+            printf '%s\n' "$service"
+            docker inspect --format 'status={{.State.Status}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}} restarts={{.RestartCount}} health={{json .State.Health}} ports={{json .NetworkSettings.Ports}}' "$cid" || true
+          fi
+        done
       } 2>&1 | python3 -c '
 import sys
 from pathlib import Path
@@ -69,6 +75,7 @@ sys.stdout.write(data)
   exit "$rc"
 }
 trap cleanup EXIT
+trap 'printf "candidate error line=%s exit=%s\n" "$LINENO" "$?" >&2' ERR
 # Pin the exact observed lab bases. A later base refresh requires a new candidate.
 resolve(){ local ref=$1; [[ "$ref" =~ @sha256:[a-f0-9]{64}$ ]]; docker pull --platform linux/amd64 "$ref" >&2; docker image inspect "$ref" >/dev/null; printf '%s\n' "$ref" >> "$out/base-digests.txt"; printf '%s' "$ref"; }
 base_arg(){ sed -n "s/^ARG $1=//p" "$root/$2/Dockerfile"; }
@@ -156,11 +163,33 @@ XTRAPEC_POSTGRES_IMAGE=$pg
 EOF
 unset CI_DB_PASSWORD CI_BOOTSTRAP_PASSWORD CI_FERNET
 compose config --quiet
+# Validate the actual merged model without persisting or displaying its environment.
+compose config --format json | python3 -c '
+import json,sys
+x=json.load(sys.stdin)
+services=x["services"]
+networks=x["networks"]
+if set(services)!={"db","migrate","api","worker","web"} or set(networks)!={"appnet","smoke_ingress"}:
+    raise SystemExit("unexpected smoke services/networks")
+if networks["appnet"].get("internal") is not True or networks["smoke_ingress"].get("internal",False) is not False or any(n.get("external",False) for n in networks.values()):
+    raise SystemExit("unexpected smoke network isolation")
+for name,svc in services.items():
+    expected={"appnet","smoke_ingress"} if name=="web" else {"appnet"}
+    if set(svc.get("networks",{}))!=expected or svc.get("network_mode"):
+        raise SystemExit("unexpected smoke service network: "+name)
+    ports=svc.get("ports",[])
+    if name!="web":
+        if ports: raise SystemExit("unexpected published port: "+name)
+    elif len(ports)!=1 or ports[0].get("host_ip")!="127.0.0.1" or str(ports[0].get("published"))!="18088" or ports[0].get("target")!=8080 or ports[0].get("protocol","tcp")!="tcp":
+        raise SystemExit("unexpected smoke web binding")
+'
 compose up -d --pull never --no-build db migrate api
 mid=$(compose ps -a -q migrate); [[ -n "$mid" && $(docker wait "$mid") == 0 ]]
 compose run --rm --no-deps --pull never --entrypoint nginx web -t
 compose up -d --pull never --no-build web
-[[ $(compose port web 8080) == '127.0.0.1:18088' ]]
+[[ $(docker network inspect -f '{{.Internal}}' "${project}_appnet") == true ]]
+[[ $(docker network inspect -f '{{.Internal}}' "${project}_smoke_ingress") == false ]]
+[[ $(compose port web 8080) == '127.0.0.1:18088' ]] || { echo 'FAIL: expected loopback smoke port was not published' >&2; exit 2; }
 webid=$(compose ps -q web); [[ -n "$webid" ]]
 ready=false
 for i in $(seq 1 90); do
