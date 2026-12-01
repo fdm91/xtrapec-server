@@ -1,6 +1,10 @@
 """Static regression: exact candidate transforms, no alternate image fallback."""
 import importlib.util
 import json
+import os
+import shutil
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -11,6 +15,31 @@ recipe=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(recipe)
 
 class NativeCandidateTests(unittest.TestCase):
+    def test_inventory_normalization_is_locale_independent(self):
+        # Exercise the actual shell pipeline; assert it forces C collation
+        # even if the caller uses a different LC_ALL. Never modify the lock.
+        script = (ROOT/"scripts/native_candidate_083/verify-postgres.sh").read_text()
+        line, = [s for s in script.splitlines()
+                 if s.startswith("sed -E ") and "locked-api-normalized-inventory.txt" in s]
+        self.assertIn("3b3399795bef84bb6d3c72c0f5603d80553815a2c149a04e5fdd11ec5c509c2f",script)
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            source = root/"locked-patched-api-apk-inventory.txt"
+            target = root/"locked-api-normalized-inventory.txt"
+            source.write_text("libssl3-3.5.9-r9000\nlibcrypto3-3.5.9-r9000\nopenssl-3.5.9-r9000\nlibpq-18.7-r0\nlibstdc++-15.2.0-r5\nlibstdc-1.0-r0\n")
+            real_sort = shutil.which("sort")
+            self.assertIsNotNone(real_sort)
+            shim = root/"sort"
+            shim.write_text('#!/bin/sh\n[ "$LC_ALL" = C ] || exit 9\nexec "$REAL_SORT" "$@"\n')
+            shim.chmod(0o700)
+            env = dict(os.environ, out=d, LC_ALL="POSIX",
+                       PATH=d+os.pathsep+os.environ["PATH"], REAL_SORT=real_sort)
+            subprocess.run(["bash","-euo","pipefail","-c",line],env=env,check=True)
+            want = sorted(source.read_text().replace("3.5.9-r9000","3.5.9-r1").splitlines())
+            self.assertEqual(target.read_text(),"\n".join(want)+"\n")
+            self.assertIn("libpq-18.7-r0",target.read_text())
+            self.assertIn("libstdc++-15.2.0-r5",target.read_text())
+
     def test_api_keeps_frozen_libpq_and_rclone(self):
         src=(ROOT/"backend/Dockerfile").read_text()
         result=recipe.transform(src,"api","apk")

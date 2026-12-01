@@ -43,9 +43,10 @@ common=$(layers "$deps")
 docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint sh "$candidate" -ec 'test "$(id -u):$(id -g)" = 10001:10001; test -z "$(command -v gcc || true)"; test -z "$(command -v pg_config || true)"; apk info -v | grep -Fx libpq-18.7-r0; cat /app/psycopg-wheel.sha256 /app/psycopg-pg-config.txt; openssl version' > "$out/psycopg-runtime.txt"
 # Reuse the exact candidate QA and PostgreSQL images, not additional builds.
 grep -Eq '^419 passed, 4 skipped(, [0-9]+ warnings?)? in [0-9.]+s' "$out/alpine-regression.log"
-docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint sh "$candidate" -ec 'apk info -v | sort' > "$out/locked-patched-api-apk-inventory.txt"
+docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint sh "$candidate" -ec 'apk info -v | LC_ALL=C sort' > "$out/locked-patched-api-apk-inventory.txt"
 # Only the three signed OpenSSL packages may differ from the frozen libpq inventory.
-sed -E 's/^(libssl3|libcrypto3|openssl)-3\.5\.9-r9000$/\1-3.5.9-r1/' "$out/locked-patched-api-apk-inventory.txt" | sort > "$out/locked-api-normalized-inventory.txt"
+# The frozen digest uses Python ASCII lexical order; do not inherit host collation.
+sed -E 's/^(libssl3|libcrypto3|openssl)-3\.5\.9-r9000$/\1-3.5.9-r1/' "$out/locked-patched-api-apk-inventory.txt" | LC_ALL=C sort > "$out/locked-api-normalized-inventory.txt"
 printf '%s  %s\n' 3b3399795bef84bb6d3c72c0f5603d80553815a2c149a04e5fdd11ec5c509c2f "$out/locked-api-normalized-inventory.txt" | sha256sum -c -
 docker image inspect --format '{{.Id}} {{.Os}}/{{.Architecture}}' "$pg_image" > "$out/psycopg-postgres-image.txt"
   certs pg-tls

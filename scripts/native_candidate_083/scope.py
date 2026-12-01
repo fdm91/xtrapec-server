@@ -46,18 +46,22 @@ EXPECTED = set([
     "scripts/security_runtime_083/unpack.py",
     "scripts/test_packaging_082.py"
 ])
+# Exact follow-up for the locale-only inventory check, with local full QA required.
+RETRY_PARENT = "51eae8244b17ae7d8b0cf06e2d3e87147d65b53f"
+RETRY_EXPECTED = set(["scripts/native_candidate_083/verify-postgres.sh","scripts/native_candidate_083/test_native_candidate.py","scripts/native_candidate_083/scope.py","scripts/native_candidate_083/OPERATIONS.md","SOURCE_SHA256SUMS.txt"])
 eligible = (
     os.environ.get("GITHUB_EVENT_NAME") == "push"
     and os.environ.get("GITHUB_REF") == "refs/heads/release-integration-083"
     and os.environ.get("GITHUB_REPOSITORY") == "fdm91github/xtrapec"
     and os.environ.get("REPO_ID") == "1473774976"
     and os.environ.get("PRIVATE_REPO") == "true"
-    and os.environ.get("BEFORE") == PARENT
+    and os.environ.get("BEFORE") in (PARENT, RETRY_PARENT)
 )
 focused = False
 if eligible:
-    result = subprocess.run(["git", "diff", "--name-only", PARENT, "HEAD"], capture_output=True, text=True, check=True)
-    focused = set(result.stdout.splitlines()) == EXPECTED
+    parent = os.environ["BEFORE"]
+    result = subprocess.run(["git", "diff", "--name-only", parent, "HEAD"], capture_output=True, text=True, check=True)
+    focused = set(result.stdout.splitlines()) == (EXPECTED if parent == PARENT else RETRY_EXPECTED)
 with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
     out.write("local_native=" + str(focused).lower() + "\n")
 print("Local native integration scope:", focused, "; full qualification pending")
