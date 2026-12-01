@@ -256,3 +256,7 @@ Before upgrading, inspect the new image's actual UID/GID in a lab and compare ex
 ## Android 0.8.3
 
 For 0.8.3 never put Firebase credentials in Compose, .env, images or repository. Native feature is included but not operational until official gateway and new APK. Additive migration 037: coherent backup and restore test before upgrade; schema 036 remains readable by decoder; no automatic downgrade. Historical 0.8.2 image digests/manifests are not valid for 0.8.3. Lab only; see [notes](release-notes.md).
+
+### Private 0.8.3 candidate — native integration
+
+The private rootless path integrates signed OpenSSL 3.5.9-r9000, Cryptography 50.0.2 with OpenSSL 4.0.3 and gRPC 1.85.4 with the BoringSSL backport, preserving locked libpq 18.7-r0 and the qualified rclone binary. Effective recipes are generated from the exact source, not experimental images; all input hashes, native/TLS/CMS/CRL tests, QA, Compose, raw scans and SBOMs are mandatory. The actual build has not yet been attested. Publisher remains blocked; `fdm91/xtrapec:latest`, `fdm91/xtrapec:stable` and `fdm91/xtrapec:X.X.X` are the requested API alias contract to qualify, not monolithic images or already published tags. Approved Compose retains separate API/Web/PostgreSQL images and exact digests. Complete documentation: [docs.xtrapec.it](https://docs.xtrapec.it/).

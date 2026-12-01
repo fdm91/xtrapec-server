@@ -13,6 +13,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       focused: ${{ steps.scope.outputs.focused }}
+      local_native: ${{ steps.scope.outputs.local_native }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -22,11 +23,17 @@ jobs:
         env:
           BEFORE: ${{ github.event.before }}
           PRIVATE_REPO: ${{ github.event.repository.private }}
+          REPO_ID: ${{ github.event.repository.id }}
         run: |
           if [ -f scripts/native_crypto_083/scope-locked-api.py ]; then
             python3 scripts/native_crypto_083/scope-locked-api.py
           else
             echo focused=false >> "$GITHUB_OUTPUT"
+          fi
+          if [ -f scripts/native_candidate_083/scope.py ]; then
+            python3 scripts/native_candidate_083/scope.py
+          else
+            echo local_native=false >> "$GITHUB_OUTPUT"
           fi
   locked-api-integration:
     needs: scope
@@ -72,7 +79,7 @@ jobs:
           if-no-files-found: warn
   rclone-integration:
     needs: scope
-    if: needs.scope.outputs.focused != 'true' && github.ref == 'refs/heads/release-integration-083' && github.event.repository.private == true
+    if: needs.scope.outputs.focused != 'true' && needs.scope.outputs.local_native != 'true' && github.ref == 'refs/heads/release-integration-083' && github.event.repository.private == true
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -103,7 +110,7 @@ jobs:
           if-no-files-found: warn
   backend:
     needs: scope
-    if: needs.scope.outputs.focused != 'true'
+    if: needs.scope.outputs.focused != 'true' && needs.scope.outputs.local_native != 'true'
     runs-on: ubuntu-latest
     env:
       PSYCOPG_IMPL: c
@@ -163,7 +170,7 @@ jobs:
         run: python -m pytest -q backend/tests/test_postgres_locks_030b24.py
   frontend:
     needs: scope
-    if: needs.scope.outputs.focused != 'true'
+    if: needs.scope.outputs.focused != 'true' && needs.scope.outputs.local_native != 'true'
     runs-on: ubuntu-latest
     env:
       # Root-level CJS checks and Python-launched Node tests use the locked frontend dependencies.
@@ -234,6 +241,12 @@ jobs:
           python scripts/test_packaging_082.py
           python3 -m unittest discover -s backend/psycopg-build -p 'test_*.py'
           python scripts/test_candidate_security.py
+          if [ -d scripts/native_candidate_083 ]; then
+            python -m unittest discover -s scripts/native_candidate_083 -p 'test_*.py'
+            for f in scripts/native_candidate_083/*.sh; do bash -n "$f"; done
+            bash -n scripts/build_private_candidate.sh
+            sha256sum -c SOURCE_SHA256SUMS.txt >/dev/null
+          fi
       - name: Test candidate asset generator
         run: |
           pip install PyYAML
@@ -253,7 +266,7 @@ jobs:
 
   push-gateway:
     needs: scope
-    if: needs.scope.outputs.focused != 'true'
+    if: needs.scope.outputs.focused != 'true' && needs.scope.outputs.local_native != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:

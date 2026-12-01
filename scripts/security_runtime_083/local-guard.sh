@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Explicit local-only laboratory authorization; never emulate a hosted runner.
+set -Eeuo pipefail
+root=/srv/media/.xtrapec-build
+test "${XTRAPEC_LOCAL_LAB:-}" = 1
+test "${GITHUB_ACTIONS:-}" != true
+test "${RUNNER_ENVIRONMENT:-}" = local-private
+test "$(id -un)" = xtrapec-build
+test "$(hostname -s)" = media-server
+test "$(uname -m)" = x86_64
+test "$(pwd -P)" = "$root/xtrapec-server"
+test "$(git branch --show-current)" = release-integration-083
+test "$(git remote get-url origin)" = https://github.com/fdm91github/xtrapec.git
+status=$(git status --porcelain --untracked-files=all)
+test -z "$status"
+test "$(gh api user --jq .login)" = fdm91github
+test "$(gh api repos/fdm91github/xtrapec --jq '[.id,.private]|join(":")')" = 1473774976:true
+test "$(gh api repos/fdm91github/xtrapec/git/ref/heads/release-integration-083 --jq .object.sha)" = "$(git rev-parse HEAD)"
+test "$GITHUB_SHA" = "$(git rev-parse HEAD)"
+test "$GITHUB_REF" = refs/heads/release-integration-083
+test "$GITHUB_REPOSITORY" = fdm91github/xtrapec
+[[ "$GITHUB_RUN_ID" =~ ^local-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{12}$ ]]
+test "$GITHUB_RUN_ATTEMPT" = 1
+test -d "$root" && test -O "$root" && test ! -L "$root" || exit 1
+test "$(stat -c %a "$root")" = 700
+test "$(realpath "$root")" = "$root"
+python3 "$(dirname "${BASH_SOURCE[0]}")/local_storage.py"
+test "$(realpath "$RUNNER_TEMP")" = "$root/server-runs/$GITHUB_RUN_ID"
+test -O "$RUNNER_TEMP" && test "$(stat -c %a "$RUNNER_TEMP")" = 700 || exit 1
+# No access to the production daemon or any inherited Docker context.
+test -z "${DOCKER_CONTEXT:-}"
+test "$DOCKER_CONFIG" = "$root/server-docker-config"
+test "$DOCKER_HOST" = "unix:///run/user/$(id -u)/xtrapec-server/docker.sock"
+test -S "${DOCKER_HOST#unix://}" && test -O "${DOCKER_HOST#unix://}" || exit 1
+docker info --format '{{json .SecurityOptions}}' | python3 -c 'import json,sys; assert any(x == "name=rootless" or x.startswith("name=rootless,") for x in json.load(sys.stdin))'
+test "$(docker info --format '{{.DockerRootDir}}')" = "$root/server-docker"
+test "$(docker info --format '{{.CgroupVersion}}')" = 2
+test "$(systemctl --user show xtrapec-server-build-docker.service --property=ActiveState --value)" = active
+test "$(systemctl --user show xtrapec-server-build-docker.service --property=MemoryMax --value)" = 8589934592
+cg=$(systemctl --user show xtrapec-server-build-docker.service --property=ControlGroup --value)
+[[ "$cg" == /user.slice/* ]]
+test "$(cat "/sys/fs/cgroup$cg/memory.max")" = 8589934592
+awk '$1 ~ /^[0-9]+$/ && $2 > 0 && $1 <= 2*$2 {ok=1} END{exit !ok}' "/sys/fs/cgroup$cg/cpu.max"
+# Docker server is dedicated to this local workload. No credentials in build contexts.
+echo 'PASS: private local rootless Docker, exact remote commit and release hold context'

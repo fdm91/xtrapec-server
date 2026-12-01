@@ -2573,3 +2573,5 @@ export function useLocale(): Locale { return useContext(LocaleContext) }
 // RC2 QA REV1: revisione IT/EN completata; nessuna stringa UI modificata. / IT/EN reviewed; no UI string changes.
 
 // 0.8.3 gateway 0.1.0: no customer-facing UI changes. / Nessuna nuova stringa UI cliente; API codes documented IT/EN.
+
+// IT/EN review: private native candidate packaging and README only; no UI or error strings change.

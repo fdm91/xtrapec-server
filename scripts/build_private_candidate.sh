@@ -1,26 +1,37 @@
 #!/usr/bin/env bash
-# GitHub-hosted disposable runner only. No registry pushes or live hosts.
+# Explicit private local native candidate; hosted path remains blocked. No registry pushes or live hosts.
 set -Eeuo pipefail
 umask 077
-[[ ${GITHUB_ACTIONS:-} == true && ${RUNNER_ENVIRONMENT:-} == github-hosted && ${GITHUB_REPOSITORY:-} == fdm91github/xtrapec && ${GITHUB_REF:-} == refs/heads/develop && $(uname -m) == x86_64 ]] || { echo 'BLOCKED: disposable GitHub AMD64 runner required'; exit 3; }
 cd "$(dirname "$0")/.."
+if [[ "${1:-}" == --local-native && "$#" = 1 ]]; then
+  bash scripts/security_runtime_083/local-guard.sh
+  test "$(readlink /proc/$$/fd/9)" = /srv/media/.xtrapec-build/server-build.lock
+  flock -n 9
+  ctx="$RUNNER_TEMP/candidate-contexts"
+  test -d "$ctx/crypto/apk" && test -d "$ctx/native/out" && test -d "$ctx/rclone/out"
+  (cd "$ctx/recipes"; sha256sum -c SHA256SUMS)
+else
+  # The hosted publisher-facing path remains explicitly blocked.
+  [[ ${GITHUB_ACTIONS:-} == true && ${RUNNER_ENVIRONMENT:-} == github-hosted && ${GITHUB_REPOSITORY:-} == fdm91github/xtrapec && ${GITHUB_REF:-} == refs/heads/develop && $(uname -m) == x86_64 ]] || { echo 'BLOCKED: disposable GitHub AMD64 runner required'; exit 3; }
+  echo "BLOCKED: system and embedded OpenSSL remediation not complete" >&2
+  exit 3
+fi
 [[ $GITHUB_SHA =~ ^[0-9a-f]{40}$ && $(git rev-parse HEAD) == "$GITHUB_SHA" && -z $(git status --porcelain) ]]
 sha256sum -c SOURCE_SHA256SUMS.txt >/dev/null
-# Explicit hold: remove only as part of complete, reviewed crypto remediation.
-echo "BLOCKED: system and embedded OpenSSL remediation not complete" >&2
-exit 3
 version=$(python3 -c 'import json; print(json.load(open("frontend/package.json"))["version"])')
 [[ "$version" == 0.8.3 ]]
 out="$RUNNER_TEMP/xtrapec-candidate"; work="$RUNNER_TEMP/xtrapec-candidate-work"; mkdir "$out" "$work"
 root="$work/source"; mkdir "$root"
 git archive "$GITHUB_SHA" | tar -xf - -C "$root"
 (cd "$root"; sha256sum -c SOURCE_SHA256SUMS.txt >/dev/null)
-project="xtrapec-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+project="xtrapec-ci-${GITHUB_RUN_ID,,}-${GITHUB_RUN_ATTEMPT}"
 api="xtrapec-candidate-api:$GITHUB_SHA"; web="xtrapec-candidate-web:$GITHUB_SHA"; pg="xtrapec-candidate-postgres:$GITHUB_SHA"
 qa="xtrapec-candidate-qa:$GITHUB_SHA"; deps="xtrapec-candidate-deps:$GITHUB_SHA"
 gateway="xtrapec-candidate-gateway:$GITHUB_SHA"; gatewayqa="xtrapec-candidate-gateway-qa:$GITHUB_SHA"; gatewaydeps="xtrapec-candidate-gateway-deps:$GITHUB_SHA"
 secret_file=$(mktemp "$RUNNER_TEMP/xtrapec-env-XXXXXXXX")
-compose(){ docker compose -p "$project" --env-file "$secret_file" -f "$root/compose.prod.yaml" "$@"; }
+# Keep synthetic stack egress isolated; bind only the original loopback smoke port.
+printf 'networks:\n  appnet:\n    internal: true\n' > "$work/isolated-compose.yaml"
+compose(){ docker compose -p "$project" --env-file "$secret_file" -f "$root/compose.prod.yaml" -f "$work/isolated-compose.yaml" "$@"; }
 cleanup(){
   local rc=$?; trap - EXIT
   if [[ -s "$secret_file" ]]; then
@@ -49,16 +60,16 @@ postgres=$(resolve "$(base_arg POSTGRES_BASE postgres)")
 gatewaybase=$(resolve "$(base_arg PYTHON_BASE push-gateway)")
 label="org.opencontainers.image.revision=$GITHUB_SHA"
 printf '{"revision":"%s","version":"%s"}\n' "$GITHUB_SHA" "$version" > "$out/candidate-identity.json"
-backend_build(){ docker build --platform linux/amd64 --pull=false --label "$label" --label "org.opencontainers.image.version=$version" --build-arg "PYTHON_BASE=$py" --target "$1" -t "$2" "$root/backend"; }
+backend_build(){ docker buildx build --load --build-context "crypto_bundle=$ctx/crypto" --build-context "native_inputs=$ctx/native" --build-context "rclone_build=$ctx/rclone" -f "$ctx/recipes/api/Dockerfile" --platform linux/amd64 --pull=false --label "$label" --label "org.opencontainers.image.version=$version" --build-arg "PYTHON_BASE=$py" --target "$1" -t "$2" "$root/backend"; }
 backend_build dependencies "$deps" > "$out/dependencies-build.log" 2>&1 || { tail -n 30 "$out/dependencies-build.log"; exit 2; }
 backend_build qa "$qa" > "$out/qa-build.log" 2>&1 || { tail -n 30 "$out/qa-build.log"; exit 2; }
 backend_build runtime "$api" > "$out/api-build.log" 2>&1 || { tail -n 30 "$out/api-build.log"; exit 2; }
-docker build --platform linux/amd64 --pull=false --label "$label" --label "org.opencontainers.image.version=$version" --build-arg "NODE_BASE=$node" --build-arg "NGINX_BASE=$nginx" -t "$web" "$root/frontend" > "$out/web-build.log" 2>&1 || { tail -n 30 "$out/web-build.log"; exit 2; }
-docker build --platform linux/amd64 --pull=false --label "$label" --label "org.opencontainers.image.version=$version" --build-arg "POSTGRES_BASE=$postgres" -t "$pg" "$root/postgres" > "$out/postgres-build.log" 2>&1 || { tail -n 30 "$out/postgres-build.log"; exit 2; }
+docker buildx build --load --build-context "crypto_bundle=$ctx/crypto" -f "$ctx/recipes/web/Dockerfile" --platform linux/amd64 --pull=false --label "$label" --label "org.opencontainers.image.version=$version" --build-arg "NODE_BASE=$node" --build-arg "NGINX_BASE=$nginx" -t "$web" "$root/frontend" > "$out/web-build.log" 2>&1 || { tail -n 30 "$out/web-build.log"; exit 2; }
+docker buildx build --load --build-context "crypto_bundle=$ctx/crypto" -f "$ctx/recipes/postgres/Dockerfile" --platform linux/amd64 --pull=false --label "$label" --label "org.opencontainers.image.version=$version" --build-arg "POSTGRES_BASE=$postgres" -t "$pg" "$root/postgres" > "$out/postgres-build.log" 2>&1 || { tail -n 30 "$out/postgres-build.log"; exit 2; }
 # Distinguish test image from final runtime, and require common dependency ancestry.
 layers(){ docker image inspect -f '{{join .RootFS.Layers ","}}' "$1"; }
 common=$(layers "$deps"); [[ -n "$common" && $(layers "$api") == "$common,"* && $(layers "$qa") == "$common,"* ]]
-gateway_build(){ docker build --platform linux/amd64 --pull=false --label "$label" --label "org.opencontainers.image.version=$version" --build-arg "PYTHON_BASE=$gatewaybase" --target "$1" -t "$2" "$root/push-gateway"; }
+gateway_build(){ docker buildx build --load --build-context "crypto_bundle=$ctx/crypto" -f "$ctx/recipes/gateway/Dockerfile" --platform linux/amd64 --pull=false --label "$label" --label "org.opencontainers.image.version=$version" --build-arg "PYTHON_BASE=$gatewaybase" --target "$1" -t "$2" "$root/push-gateway"; }
 gateway_build dependencies "$gatewaydeps" > "$out/gateway-deps-build.log" 2>&1 || { tail -n 30 "$out/gateway-deps-build.log"; exit 2; }
 gateway_build qa "$gatewayqa" > "$out/gateway-qa-build.log" 2>&1 || { tail -n 30 "$out/gateway-qa-build.log"; exit 2; }
 gateway_build runtime "$gateway" > "$out/gateway-build.log" 2>&1 || { tail -n 30 "$out/gateway-build.log"; exit 2; }
@@ -88,6 +99,20 @@ docker run --rm --network none --entrypoint python "$api" -c 'import importlib.u
 docker run --rm --network none --entrypoint sh "$api" -ec 'test "$(id -u):$(id -g)" = 10001:10001; openssl version; rclone version; apk info -vv' >> "$out/api-runtime.txt"
 docker run --rm --network none --entrypoint sh "$pg" -ec 'test "$(id -u)" != 0; test ! -e /usr/local/bin/gosu; id; stat -c "%u:%g %a" /var/lib/postgresql/data; postgres --version' > "$out/postgres-runtime.txt"
 grep -Eq '^postgres \(PostgreSQL\) 17\.' "$out/postgres-runtime.txt"
+# Native regression on the exact candidate and shared QA layers.
+XTRAPEC_CANDIDATE_DEPS="$deps" bash scripts/native_candidate_083/verify-native.sh "$out" "$ctx/crypto" "$api" "$web" "$pg" "$gateway" "$qa"
+cp -a "$ctx/recipes" "$out/effective-recipes"
+cp "$RUNNER_TEMP/combined-inputs.json" "$out/qualified-native-inputs.json"
+cp scripts/security_runtime_083/local-combined-lock.json "$out/native-input-lock.json"
+cp "$ctx/crypto/apk/evidence/installed.sha256" "$out/expected-apk-payload.sha256"
+cp "$ctx/rclone-evidence/rclone-reuse.txt" "$out/"
+cp backend/psycopg-build/locked-inputs.json "$out/libpq-input-lock.json"
+# Refuse any occupied host smoke port before Compose starts.
+python3 - <<'PY'
+import socket
+with socket.socket() as sock:
+    sock.bind(("127.0.0.1",18088))
+PY
 # Random, disposable synthetic credentials only; never store in artifact.
 CI_DB_PASSWORD=$(python3 -c 'import secrets;print(secrets.token_hex(24))')
 CI_BOOTSTRAP_PASSWORD=$(python3 -c 'import secrets;print("Qa!aA9"+secrets.token_hex(24))')
@@ -166,6 +191,8 @@ for component in api web postgres gateway; do
   "$scanner" image --input "$work/image.tar" --format cyclonedx --output "$out/$component-sbom.cdx.json" --timeout 10m
   rm "$work/image.tar"
 done
+"$scanner" fs --scanners vuln,secret,misconfig --ignorefile /dev/null --format json --output "$out/native-recipes-scan.json" --exit-code 0 --timeout 10m "$ctx/recipes"
+python3 scripts/native_candidate_083/verify-sbom.py "$out"
 python3 scripts/candidate_security.py "$out"
 # Archive only if the gate passed; image IDs are not registry manifest digests.
 while read -r tag id commit; do [[ $(docker image inspect -f '{{.Id}}' "$tag") == "$id" && "$commit" == "$GITHUB_SHA" ]]; done < "$out/image-ids.txt"
@@ -178,5 +205,5 @@ docker save "$api" "$web" "$pg" | gzip -1 > "$out/images.tar.gz"
 docker save "$gateway" | gzip -1 > "$out/gateway-image.tar.gz"
 python3 scripts/candidate_security.py verify-archive "$out/images.tar.gz" "$out" "$GITHUB_SHA" "$version" api web postgres
 python3 scripts/candidate_security.py verify-archive "$out/gateway-image.tar.gz" "$out" "$GITHUB_SHA" "$version" gateway
-(cd "$out"; sha256sum -- * > SHA256SUMS.txt)
+(cd "$out"; find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt)
 echo 'Private candidate build, Alpine regression, smoke and raw security thresholds PASS. Public release remains BLOCKED.'

@@ -7,7 +7,7 @@ import tarfile
 from pathlib import Path
 
 COMPONENTS = ('source', 'api', 'web', 'postgres', 'gateway')
-MANDATORY = {'CVE-2026-121482', 'GO-2026-5932'}
+MANDATORY = {'CVE-2026-121482', 'GO-2026-5932', 'CVE-2026-35189'}
 BLOCKING = {'HIGH', 'CRITICAL', 'UNKNOWN'}
 SEVERITIES = BLOCKING | {'LOW', 'MEDIUM'}
 

@@ -33,7 +33,9 @@ class PackagingTests(unittest.TestCase):
         self.assertIn('govulncheck -mode binary',recipe)
         self.assertNotIn('go get ',recipe)
         self.assertIn('BLOCKED: system and embedded OpenSSL remediation not complete',read('scripts/build_private_candidate.sh'))
-        self.assertLess(read('scripts/build_private_candidate.sh').index('exit 3\nversion='),read('scripts/build_private_candidate.sh').index('docker build'))
+        self.assertLess(read('scripts/build_private_candidate.sh').index('exit 3\nfi'),read('scripts/build_private_candidate.sh').index('docker build'))
+        self.assertIn('--local-native',read('scripts/build_private_candidate.sh'))
+        self.assertIn('local-guard.sh',read('scripts/build_private_candidate.sh'))
     def test_native_crypto_integration(self):
         api=read('backend/Dockerfile')
         wheel=read('backend/psycopg-build/build-wheel.sh')

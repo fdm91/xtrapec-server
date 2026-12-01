@@ -1,0 +1,5 @@
+# Private native candidate / Candidata nativa privata
+
+IT: dal checkout pulito `release-integration-083` usare `bash scripts/native_candidate_083/local.sh preflight`, poi `bash scripts/native_candidate_083/local.sh build` solo dopo PASS. Il Docker rootless dedicato, SSD, identità, risorse, lock, input e ricette sono verificati. Non vengono ricostruiti OpenSSL, gRPC o rclone da sorgente. Nessun push, tag o credenziale reale. Il percorso hosted e publisher resta bloccato; QA frontend completa, DR, provider/FCM/DAL, review indipendente, docs HTTPS e autorizzazione restano obbligatori. Non distribuire questa guida interna.
+
+EN: from the clean integration checkout run the private preflight, then build only after PASS. Dedicated rootless engine, SSD, identity, resources, lock, exact original inputs and recipes are verified. No OpenSSL, gRPC or rclone source rebuild, registry push, tags or real credentials. Hosted and publisher hold remains; complete frontend QA, DR, providers/FCM/DAL, independent review, approved HTTPS docs and authorization remain mandatory. Keep this guide private.
