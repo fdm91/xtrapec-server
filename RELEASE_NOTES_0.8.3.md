@@ -148,3 +148,12 @@ Il percorso privato rootless integra gli input firmati OpenSSL 3.5.9-r9000, Cryp
 ### Private 0.8.3 candidate — native integration
 
 The private rootless path integrates signed OpenSSL 3.5.9-r9000, Cryptography 50.0.2 with OpenSSL 4.0.3 and gRPC 1.85.4 with the BoringSSL backport, preserving locked libpq 18.7-r0 and the qualified rclone binary. Effective recipes are generated from the exact source, not experimental images; all input hashes, native/TLS/CMS/CRL tests, QA, Compose, raw scans and SBOMs are mandatory. The actual build has not yet been attested. Publisher remains blocked; `fdm91/xtrapec:latest`, `fdm91/xtrapec:stable` and `fdm91/xtrapec:X.X.X` are the requested API alias contract to qualify, not monolithic images or already published tags. Approved Compose retains separate API/Web/PostgreSQL images and exact digests. Complete documentation: [docs.xtrapec.it](https://docs.xtrapec.it/).
+
+### Avvio e cifratura archivio PEC — schema 037
+
+La versione 0.8.3 richiede lo schema PostgreSQL `037_mobile_push` per l'avvio. Il controllo dell'archivio riconosce questa revisione, mantenendo la verifica autenticata del marker e il rifiuto di archivi non verificati, schema obsoleto o sconosciuto. La conversione offline `python -m app.cli.encrypt_pec_archive` riconosce anche la revisione 037, oltre alle revisioni cifrate precedenti esplicitamente supportate. Non modificare manualmente `alembic_version`, non creare o cancellare il marker e non aggirare i controlli. Se serve la conversione, prima verificare un backup coerente, fermare tutti i writer, eseguire il dry-run e solo dopo la procedura documentata con conferma del backup. Verificare migrazione, avvio, healthcheck, integrità e rollback su clone prima della produzione.
+
+
+### Startup and PEC archive encryption — schema 037
+
+Version 0.8.3 requires PostgreSQL schema `037_mobile_push` at startup. The archive guard recognises this revision while retaining authenticated marker validation and refusal of unverified archives, obsolete or unknown runtime schemas. The offline `python -m app.cli.encrypt_pec_archive` converter also recognises revision 037 alongside the explicitly supported earlier encrypted schemas. Never edit `alembic_version` manually, create or remove the marker, or bypass these checks. If conversion is required, verify a coherent backup, stop all writers, perform the dry run and only then follow the documented backup-confirmed procedure. Verify migration, startup, health, integrity and rollback on a clone before production.

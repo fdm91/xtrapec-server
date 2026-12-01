@@ -47,7 +47,7 @@ docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-
 docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint sh "$candidate" -ec 'apk info -v | sort' > "$out/locked-api-apk-inventory.txt"
 printf '%s  %s\n' 3b3399795bef84bb6d3c72c0f5603d80553815a2c149a04e5fdd11ec5c509c2f "$out/locked-api-apk-inventory.txt" | sha256sum -c -
 docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges -e PYTHONPATH=/app -e DATABASE_URL=sqlite+pysqlite:///:memory: -e COOKIE_SECURE=false -e APP_ENCRYPTION_KEY=YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE= --mount "type=bind,src=$PWD/backend/tests,dst=/app/tests,readonly" --entrypoint python "$qa" -m pytest -q -rs -p no:cacheprovider /app/tests > "$out/psycopg-alpine-regression.log" 2>&1 || { tail -n 60 "$out/psycopg-alpine-regression.log"; exit 1; }
-grep -Eq '419 passed, 4 skipped' "$out/psycopg-alpine-regression.log"
+grep -Eq '421 passed, 4 skipped' "$out/psycopg-alpine-regression.log"
 docker buildx build --platform linux/amd64 --load -t "$prefix:pg" postgres > "$out/psycopg-postgres-build.log" 2>&1 || { tail -n 60 "$out/psycopg-postgres-build.log"; exit 1; }
 docker image inspect --format '{{.Id}} {{.Os}}/{{.Architecture}}' "$prefix:pg" > "$out/psycopg-postgres-image.txt"
   certs pg-tls

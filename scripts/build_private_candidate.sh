@@ -37,7 +37,26 @@ cleanup(){
   if [[ -s "$secret_file" ]]; then
     if (( rc != 0 )); then
       compose ps -a > "$out/compose-ps.txt" 2>&1 || true
-      compose logs --no-color --tail 80 web > "$out/web-runtime.log" 2>&1 || true
+      # Collect only diagnostic state/logs, never the container environment.
+      # Local synthetic values must not be echoed into the transcript or report.
+      {
+        compose logs --no-color --tail 120 api migrate web || true
+        cid=$(compose ps -a -q api 2>/dev/null || true)
+        if [[ "$cid" =~ ^[0-9a-f]{12,64}$ ]]; then
+          docker inspect --format 'status={{.State.Status}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}} restarts={{.RestartCount}} health={{json .State.Health}}' "$cid" || true
+        fi
+      } 2>&1 | python3 -c '
+import sys
+from pathlib import Path
+from urllib.parse import quote, quote_plus
+keys = {"POSTGRES_PASSWORD", "APP_ENCRYPTION_KEY", "BOOTSTRAP_ADMIN_PASSWORD"}
+values = [line.partition("=")[2] for line in Path(sys.argv[1]).read_text().splitlines() if line.partition("=")[0] in keys]
+data = sys.stdin.read()
+variants = {v for value in values if value for v in (value, quote(value,safe=""), quote_plus(value))}
+for value in sorted(variants,key=len,reverse=True):
+    data = data.replace(value,"[REDACTED]")
+sys.stdout.write(data)
+' "$secret_file" > "$out/compose-failure.log" || true
     fi
     compose down --volumes --remove-orphans >/dev/null 2>&1 || rc=2
   fi
@@ -93,7 +112,7 @@ docker run --rm --pull never --network none --cap-drop ALL --security-opt no-new
   -e APP_ENCRYPTION_KEY=YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE= \
   -v "$PWD/backend/tests:/qa-tests:ro" --entrypoint python "$qa" -m pytest -q -p no:cacheprovider /qa-tests > "$out/alpine-regression.log" 2>&1 || { tail -n 60 "$out/alpine-regression.log"; exit 2; }
 tail -n 8 "$out/alpine-regression.log"
-grep -Eq '^419 passed, 4 skipped(, [0-9]+ warnings?)? in [0-9.]+s' "$out/alpine-regression.log"
+grep -Eq '^421 passed, 4 skipped(, [0-9]+ warnings?)? in [0-9.]+s' "$out/alpine-regression.log"
 # Runtime checks (no pip, no test dependencies, exact version and import behavior).
 docker run --rm --network none --entrypoint python "$api" -c 'import importlib.util as u,importlib.metadata as m; assert all(u.find_spec(x) is None for x in ("pip","ensurepip","pytest")); assert m.version("setuptools")=="84.2.1"; assert m.version("http-ece")=="1.2.1"; import ssl,sqlite3,zoneinfo,psycopg,cryptography,ldap3,PIL,openpyxl,webauthn,argon2,pywebpush,http_ece; from cryptography.hazmat.backends.openssl.backend import backend; print(ssl.OPENSSL_VERSION,backend.openssl_version_text(),sqlite3.sqlite_version,psycopg.pq.version(),zoneinfo.ZoneInfo("Europe/Rome"))' > "$out/api-runtime.txt"
 docker run --rm --network none --entrypoint sh "$api" -ec 'test "$(id -u):$(id -g)" = 10001:10001; openssl version; rclone version; apk info -vv' >> "$out/api-runtime.txt"
@@ -117,7 +136,7 @@ PY
 CI_DB_PASSWORD=$(python3 -c 'import secrets;print(secrets.token_hex(24))')
 CI_BOOTSTRAP_PASSWORD=$(python3 -c 'import secrets;print("Qa!aA9"+secrets.token_hex(24))')
 CI_FERNET=$(python3 -c 'import secrets,base64;print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())')
-for name in CI_DB_PASSWORD CI_BOOTSTRAP_PASSWORD CI_FERNET; do printf '::add-mask::%s\n' "${!name}"; done
+# Do not emit GitHub masking commands on the private local runner.
 cat > "$secret_file" <<EOF
 POSTGRES_DB=xtrapec
 POSTGRES_USER=xtrapec

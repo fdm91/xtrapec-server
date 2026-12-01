@@ -65,3 +65,7 @@ Con il nuovo Web verificare alias e porta interna 8080 e modalità dei file; un 
 ## Passkey Android
 
 L'associazione nativa è facoltativa e vuota per default. Prima di abilitarla o disabilitarla verificare i fattori alternativi consentiti, il certificato APK effettivo e DAL HTTPS. Non cambiare RP ID, non cancellare passkey e non disabilitare TLS/MFA per risolvere un errore. Vedere [Mobile](mobile.md) per parametri, verifica e rollback.
+
+### Avvio e cifratura archivio PEC — schema 037
+
+La versione 0.8.3 richiede lo schema PostgreSQL `037_mobile_push` per l'avvio. Il controllo dell'archivio riconosce questa revisione, mantenendo la verifica autenticata del marker e il rifiuto di archivi non verificati, schema obsoleto o sconosciuto. La conversione offline `python -m app.cli.encrypt_pec_archive` riconosce anche la revisione 037, oltre alle revisioni cifrate precedenti esplicitamente supportate. Non modificare manualmente `alembic_version`, non creare o cancellare il marker e non aggirare i controlli. Se serve la conversione, prima verificare un backup coerente, fermare tutti i writer, eseguire il dry-run e solo dopo la procedura documentata con conferma del backup. Verificare migrazione, avvio, healthcheck, integrità e rollback su clone prima della produzione.
