@@ -53,3 +53,7 @@ Clarified project independence, no affiliation with third-party marks, provision
 ## License collection (documentation, 2026-12-03)
 
 Prepared upstream texts and preliminary notices in `LICENSES/` and `THIRD_PARTY_NOTICES.md` for the planned 0.8.3 release; original MIT license unchanged. Transitive dependency license texts, redistribution and corresponding-source duties remain to be verified. No runtime change or release approval.
+
+### Collection for 0.8.3 (2026-12-03)
+
+Collected root license texts of 238 Go modules, all six npm runtime package notices, and installed Python/Nginx notices. The versioned collection retains 328 distinct texts and component/version inventories. LGPL-3.0 `cloudsoda/sddl` statically linked into rclone requires corresponding source and rebuild/relink instructions. Other corresponding-source and native/system license obligations remain to be completed; collection is not redistribution approval. No runtime change.

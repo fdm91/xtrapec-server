@@ -33,3 +33,7 @@ Se sei un nuovo operatore, inizia dal [tutorial completo](operator.md), poi [acc
 ## Licenze dei componenti di terzi
 
 Il codice originale resta sotto licenza MIT; la raccolta preliminare dei testi e degli avvisi dei componenti terzi è descritta nel [repository ufficiale](https://github.com/fdm91github/xtrapec). Le condizioni di redistribuzione, incluse le eventuali fonti corrispondenti richieste, devono essere verificate per gli artefatti esatti prima del rilascio. Nessuna approvazione è implicita.
+
+### Raccolta per 0.8.3 (03/12/2026)
+
+Acquisiti i testi root dei 238 moduli Go, le licenze dei sei pacchetti npm runtime e gli avvisi installati Python/Nginx. La raccolta versionata conserva 328 testi distinti e inventari con mapping a componenti/versioni. Il modulo LGPL-3.0 `cloudsoda/sddl` incorporato staticamente in rclone richiede sorgenti e istruzioni di ricompilazione/ricombinazione. La verifica di altri sorgenti corrispondenti e delle licenze native/di sistema resta da completare; raccolta non equivalente a conformità di redistribuzione. Nessuna modifica runtime.

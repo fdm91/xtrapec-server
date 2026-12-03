@@ -1,0 +1,22 @@
+# 0.8.3 — collected third-party notices / avvisi raccolti
+
+**PRE-RELEASE / NON APPROVATO PER LA REDISTRIBUZIONE.** The original XtraPEC code remains MIT; upstream texts retain their own terms. This collection covers the private amd64 runtime candidate `aa016220b050e7639abcc9a874ad7caed9989f4a`. It does not certify completeness of native, embedded, asset or inherited-layer licenses.
+
+IT: i file NOTICES contengono i testi effettivi raccolti, deduplicati per SHA-256, con mapping di componente, versione e percorso. I testi UTF-8 sono riprodotti senza modifiche al contenuto; un testo VMware BSD-2 originariamente Windows-1252 è trascritto in UTF-8 e l'originale va conservato. L'inventario distingue toolchain npm e runtime, riporta dichiarazioni e famiglie dei testi, non costituisce un parere legale. I tre pacchetti Python mancanti e i sorgenti/patch nativi e di sistema devono ancora essere completati. Nessun costo di licenza commerciale è emerso dalle licenze principali identificate, ma il gate rimane bloccato.
+
+EN: NOTICES files contain collected texts deduplicated by SHA-256, with component/version/path mapping. UTF-8 text content is preserved; one original Windows-1252 VMware BSD-2 text is rendered as UTF-8 and its original must be retained. The inventory distinguishes npm build tooling from runtime and records license declarations and root-text families, not a legal opinion. Missing three Python packages and native/system corresponding source and patches remain outstanding. No commercial licensing fee has been identified in the principal license texts, but the release gate remains blocked.
+
+## Exact findings / Risultati
+
+- 238/238 statically linked Go module root-license files collected. `github.com/cloudsoda/sddl` LGPL-3.0: retain original source and application source sufficient for relinking/rebuilding rclone with a modified library, and GPL/LGPL notices; rclone runs as a separate program. MPL-2.0 modules: hashicorp/go-cleanhttp, go-retryablehttp, go-uuid, golang-lru/v2. Oracle OCI SDK dual UPL-1.0/Apache-2.0. No automatic relicensing of XtraPEC.
+- 6/6 npm runtime packages have actual notices. 52 platform-specific dev binaries lack separate license files; 8 @types packages use a different tar root. Not treated as shipped runtime; build-only scope needs confirmation from the actual image/build recipe. No runtime rebuild to collect notices.
+- Installed Python: 93 distinct name/version records, 90 with collected notice files; et_xmlfile 2.0.0, openpyxl 3.1.5 (British spelling LICENCE not selected), http_ece 1.2.1 (no notice in selected directories) still need actual texts. Static Rust/C/C++ vendored code remains subject to review.
+- APK: 97 distinct package/version records across four images; exact installed aports commit mapped where present; virtual packages and Nginx vendor packages are separate. GPL/LGPL/MPL and all other attribution/source obligations remain to be fulfilled, including inherited layers and base image build sources.
+
+## Source availability / Disponibilità sorgenti
+
+The complete corresponding source must be made available to recipients where required, not just license documents or a link to a moving branch. Use exact versions, source hashes and build/patch/configuration data. For LGPL static linking provide the complete rclone application source, frozen Go dependencies, exact build recipe and a verified documented procedure to rebuild with a modified LGPL module (no restrictions on licensed modification/reverse engineering). Preserve any notices and exception terms. The final distribution must link to the actually accessible source bundles and include notices alongside the images. These materials are incomplete; no current public source offer is made here.
+
+IT: rendere disponibili i sorgenti corrispondenti completi ove richiesto, non soltanto testi licenza o link a rami mobili. Usare versioni esatte, hash, patch/configurazione e ricette. Per LGPL statica fornire l'intero sorgente rclone, dipendenze Go congelate, ricetta e procedura verificata per ricompilare con il modulo LGPL modificato, senza limitare i diritti di modifica/reverse engineering previsti. Collegare la distribuzione finale agli archivi di sorgenti effettivamente accessibili e includere gli avvisi. Nessuna offerta pubblica di sorgenti è attestata.
+
+References: https://www.gnu.org/licenses/lgpl-3.0.html (section 4), https://www.gnu.org/licenses/gpl-faq.html, https://www.mozilla.org/en-US/MPL/2.0/FAQ/.

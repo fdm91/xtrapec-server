@@ -37,3 +37,6 @@ See [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) for the scope and the re
 | `reference/GCC-exception-3.1.txt` | [spdx/license-list-data @ d46e94e2c78ceede1cfc63cfa0396472d2798d4c](https://github.com/spdx/license-list-data/blob/d46e94e2c78ceede1cfc63cfa0396472d2798d4c/text/GCC-exception-3.1.txt) | `3d8345bec5214bea2a784866150ba725d7566d8b` |
 | `reference/CC-BY-4.0.txt` | [spdx/license-list-data @ d46e94e2c78ceede1cfc63cfa0396472d2798d4c](https://github.com/spdx/license-list-data/blob/d46e94e2c78ceede1cfc63cfa0396472d2798d4c/text/CC-BY-4.0.txt) | `13ca539f377dc705af32b8d2ce89262298ea2f06` |
 
+## Versioned collected notices / Avvisi raccolti per versione
+
+[0.8.3 collection](0.8.3/README.md): 328 distinct collected texts with component/version mapping and inventory, including Go, npm and installed Python/Nginx notices. Incomplete pending corresponding-source and native/system review. / Raccolta incompleta in attesa di sorgenti corrispondenti e revisione nativa/di sistema.

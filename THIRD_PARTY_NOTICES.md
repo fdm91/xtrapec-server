@@ -21,3 +21,15 @@ La distribuzione server prevista comprende programmi e librerie di sistema indip
 Prima della redistribuzione occorre verificare per gli artefatti esatti inventario/versioni, licenze originali, attribuzioni, eccezioni e avvisi NOTICE richiesti, inclusi dipendenze transitive/native, layer container ereditati e bundle frontend. Quando richiesto da GPL/LGPL/MPL o altre condizioni, rendere disponibili i sorgenti corrispondenti completi, le patch e le istruzioni di compilazione/ricombinazione applicabili, garantendo accesso durevole ai destinatari secondo le condizioni previste e senza restrizioni aggiuntive. Preservare i diritti inderogabili previsti dalle licenze, incluso il reverse engineering nei casi applicabili. I soli testi di riferimento non assolvono tali obblighi.
 
 Questa raccolta preliminare non attesta l'autorizzazione alla redistribuzione pubblica. Le istruzioni definitive per i sorgenti devono identificare i componenti effettivamente rilasciati e gli archivi accessibili verificati; questo documento non costituisce una promessa di disponibilità dei sorgenti.
+
+## 0.8.3 collection / Raccolta 0.8.3
+
+See [the versioned collection](LICENSES/0.8.3/README.md) for the actual collected texts and exact inventory. / Consultare la raccolta versionata per i testi effettivi e l'inventario.
+
+### Raccolta per 0.8.3 (03/12/2026)
+
+Acquisiti i testi root dei 238 moduli Go, le licenze dei sei pacchetti npm runtime e gli avvisi installati Python/Nginx. La raccolta versionata conserva 328 testi distinti e inventari con mapping a componenti/versioni. Il modulo LGPL-3.0 `cloudsoda/sddl` incorporato staticamente in rclone richiede sorgenti e istruzioni di ricompilazione/ricombinazione. La verifica di altri sorgenti corrispondenti e delle licenze native/di sistema resta da completare; raccolta non equivalente a conformità di redistribuzione. Nessuna modifica runtime.
+
+### Collection for 0.8.3 (2026-12-03)
+
+Collected root license texts of 238 Go modules, all six npm runtime package notices, and installed Python/Nginx notices. The versioned collection retains 328 distinct texts and component/version inventories. LGPL-3.0 `cloudsoda/sddl` statically linked into rclone requires corresponding source and rebuild/relink instructions. Other corresponding-source and native/system license obligations remain to be completed; collection is not redistribution approval. No runtime change.
