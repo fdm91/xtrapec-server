@@ -29,3 +29,7 @@ New operators should start with the [complete tutorial](operator.md), then [acce
 
 
 [First release preparation](first-release-candidate.md) · [Official portal](https://docs.xtrapec.it/)
+
+## Third-party licenses
+
+Original code remains MIT-licensed; preliminary third-party license and notice materials are documented in the [official repository](https://github.com/fdm91github/xtrapec). Redistribution obligations, including any required corresponding source, must be verified for the exact artifacts before release. No approval is implied.

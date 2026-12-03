@@ -29,3 +29,7 @@ Se sei un nuovo operatore, inizia dal [tutorial completo](operator.md), poi [acc
 
 
 [Preparazione della prima release](first-release-candidate.md) · [Portale ufficiale](https://docs.xtrapec.it/)
+
+## Licenze dei componenti di terzi
+
+Il codice originale resta sotto licenza MIT; la raccolta preliminare dei testi e degli avvisi dei componenti terzi è descritta nel [repository ufficiale](https://github.com/fdm91github/xtrapec). Le condizioni di redistribuzione, incluse le eventuali fonti corrispondenti richieste, devono essere verificate per gli artefatti esatti prima del rilascio. Nessuna approvazione è implicita.

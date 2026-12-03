@@ -35,6 +35,10 @@ La documentazione ufficiale sarà disponibile per versione su [docs.xtrapec.it](
 
 XtraPEC's original code is free software under the [MIT License](LICENSE); third-party components retain their own licenses. / Il codice originale è software libero sotto licenza MIT; i componenti terzi conservano le proprie licenze. Donations are voluntary and never unlock features. A verified official campaign will be linked when available. / Le donazioni sono volontarie e non limitano le funzionalità. Nessuna campagna è ancora attiva.
 
+## Third-party licenses / Licenze di terzi
+
+See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [LICENSES/](LICENSES/README.md). Preliminary 0.8.3 collection; redistribution and source-availability checks remain required. / Raccolta preliminare per la futura 0.8.3; verifiche di redistribuzione e disponibilità dei sorgenti ancora obbligatorie.
+
 ## Disclaimer / Esclusione di responsabilità e non affiliazione
 
 ### Italiano

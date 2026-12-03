@@ -49,3 +49,7 @@ Packaging candidato: Python 3.13 Alpine con dipendenze vincolate; Web non-root 8
 ## Chiarimento legale (documentazione, 03/12/2026)
 
 Precisati l'indipendenza del progetto, l'assenza di affiliazione con marchi terzi, la fornitura senza garanzie nei limiti di legge e la distinzione tra licenza MIT del codice originale e licenze dei componenti terzi. Nessuna modifica funzionale, di schema, di dipendenze o di licenza; verifica delle condizioni di redistribuzione ancora necessaria prima della pubblicazione.
+
+## Raccolta licenze (documentazione, 03/12/2026)
+
+Predisposti testi upstream e avvisi preliminari in `LICENSES/` e `THIRD_PARTY_NOTICES.md` per la futura 0.8.3; licenza MIT originale invariata. Restano da verificare i testi delle dipendenze transitive e gli obblighi di redistribuzione e sorgenti corrispondenti. Nessuna modifica runtime o autorizzazione al rilascio.

@@ -49,3 +49,7 @@ Candidate packaging: Python 3.13 Alpine with constrained dependencies; non-root 
 ## Legal clarification (documentation, 2026-12-03)
 
 Clarified project independence, no affiliation with third-party marks, provision without warranties within applicable legal limits, and the distinction between the MIT license of original code and third-party component licenses. No functional, schema, dependency or license change; redistribution compliance must still be verified before publication.
+
+## License collection (documentation, 2026-12-03)
+
+Prepared upstream texts and preliminary notices in `LICENSES/` and `THIRD_PARTY_NOTICES.md` for the planned 0.8.3 release; original MIT license unchanged. Transitive dependency license texts, redistribution and corresponding-source duties remain to be verified. No runtime change or release approval.
