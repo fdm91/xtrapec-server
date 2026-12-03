@@ -45,3 +45,7 @@ Made the footer regression check independent of browser CSS serialization: deskt
 PWA testing now uses a disposable non-incognito Chromium profile; installability remains a mandatory check and application protections are unchanged.
 
 Candidate packaging: Python 3.13 Alpine with constrained dependencies; non-root Web on 8080; non-root PostgreSQL 17 without gosu. No functional changes, schema 036 unchanged. Tests separated from final runtime; new exact CI and security scans are mandatory.
+
+## Legal clarification (documentation, 2026-12-03)
+
+Clarified project independence, no affiliation with third-party marks, provision without warranties within applicable legal limits, and the distinction between the MIT license of original code and third-party component licenses. No functional, schema, dependency or license change; redistribution compliance must still be verified before publication.

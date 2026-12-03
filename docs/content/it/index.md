@@ -2,6 +2,12 @@
 
 XtraPEC è una piattaforma self-hosted per consultare, organizzare, assegnare e inviare posta elettronica certificata. Il server sincronizza le caselle dei provider e conserva un archivio locale; non sostituisce il provider PEC né un servizio di conservazione digitale a norma.
 
+## Licenze, responsabilità e indipendenza
+
+XtraPEC è un progetto software indipendente per la gestione di caselle PEC. Non è un gestore PEC, un prestatore di servizi fiduciari qualificato o un servizio di conservazione digitale a norma. Non è affiliato, sponsorizzato, approvato, autorizzato o gestito da XPEC, Xtranet o altri titolari di marchi, denominazioni o prodotti omonimi o simili. I marchi e le denominazioni di terzi appartengono ai rispettivi titolari; eventuali riferimenti sono esclusivamente identificativi e non implicano approvazione, associazione o concessione di diritti sui marchi.
+
+Il codice originale del progetto è offerto secondo la licenza MIT. I componenti di terzi restano soggetti alle rispettive licenze e avvisi. **IL SOFTWARE È FORNITO "COSÌ COM'È", SENZA GARANZIE DI ALCUN TIPO**, espresse o implicite, comprese commerciabilità, idoneità a uno scopo particolare e non violazione di diritti altrui. Nei limiti consentiti dalla legge applicabile, gli autori e i titolari dei diritti non rispondono di pretese, danni o altre responsabilità derivanti dal software, dal suo uso o da altre operazioni relative ad esso. Nessuna garanzia di disponibilità, integrità, sicurezza, consegna dei messaggi o conformità normativa è prestata. L'utilizzatore deve verificare l'idoneità dell'installazione, custodire i dati e i backup e rispettare gli obblighi applicabili e le condizioni del proprio gestore PEC. Restano impregiudicati i diritti e le responsabilità inderogabili per legge.
+
 ## Scegli il tuo percorso
 
 - **Sistemista:** parti da [requisiti](requirements.md), [Docker Compose](installation.md) o [Portainer](portainer.md), poi configura [HTTPS](proxy.md), [database](external-db.md) e [backup](backup.md).

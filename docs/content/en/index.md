@@ -2,6 +2,12 @@
 
 XtraPEC is a self-hosted platform to read, organize, assign and send certified email (PEC). It synchronizes provider mailboxes and stores a local archive; it is neither a PEC provider nor a legally qualified preservation service.
 
+## Licenses, liability and independence
+
+XtraPEC is an independent software project for managing PEC mailboxes. It is not a PEC provider, a qualified trust service provider or a legally compliant digital preservation service. It is not affiliated with, sponsored, endorsed, authorized or operated by XPEC, Xtranet or any other owner of an identical or similar mark, name or product. Third-party marks and names belong to their respective owners; references are for identification only and imply no endorsement, association or grant of trademark rights.
+
+The project's original code is offered under the MIT License. Third-party components remain subject to their own licenses and notices. **THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND**, express or implied, including merchantability, fitness for a particular purpose and noninfringement. To the extent permitted by applicable law, the authors and copyright holders are not liable for claims, damages or other liability arising from the software, its use or other dealings in it. No guarantee of availability, integrity, security, message delivery or regulatory compliance is given. Users must assess suitability, safeguard data and backups, and comply with applicable obligations and their PEC provider's terms. Non-waivable statutory rights and liabilities remain unaffected.
+
 ## Choose your path
 
 - **System administrator:** start with [requirements](requirements.md), [Docker Compose](installation.md) or [Portainer](portainer.md), then [HTTPS](proxy.md), [database](external-db.md) and [backup](backup.md).

@@ -45,3 +45,7 @@ Reso indipendente dalla serializzazione CSS del browser il controllo del footer:
 Corretto anche il collaudo PWA in un profilo Chromium temporaneo non in incognito; il controllo di installabilità resta obbligatorio e nessuna protezione applicativa cambia.
 
 Packaging candidato: Python 3.13 Alpine con dipendenze vincolate; Web non-root 8080; PostgreSQL 17 non-root senza gosu. Nessuna modifica funzionale, schema 036 invariato. Test separati dall'immagine finale; nuova CI e scansioni sulle immagini definitive obbligatorie.
+
+## Chiarimento legale (documentazione, 03/12/2026)
+
+Precisati l'indipendenza del progetto, l'assenza di affiliazione con marchi terzi, la fornitura senza garanzie nei limiti di legge e la distinzione tra licenza MIT del codice originale e licenze dei componenti terzi. Nessuna modifica funzionale, di schema, di dipendenze o di licenza; verifica delle condizioni di redistribuzione ancora necessaria prima della pubblicazione.
