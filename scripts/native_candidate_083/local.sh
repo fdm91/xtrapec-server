@@ -16,7 +16,9 @@ test "$(stat -c %a "$DOCKER_CONFIG")" = 700
 export XDG_RUNTIME_DIR="/run/user/$(id -u)" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u)/bus"
 export GH_PROMPT_DISABLED=1 GIT_TERMINAL_PROMPT=0 PYTHONDONTWRITEBYTECODE=1
 export XTRAPEC_LOCAL_LAB=1 RUNNER_ENVIRONMENT=local-private
-export GITHUB_REPOSITORY=fdm91github/xtrapec GITHUB_REF=refs/heads/release-integration-083
+branch=$(git branch --show-current)
+case "$branch" in release-integration-083|security/vendor-runtime) ;; *) exit 2;; esac
+export GITHUB_REPOSITORY=fdm91github/xtrapec GITHUB_REF="refs/heads/$branch"
 export GITHUB_SHA="$(git rev-parse HEAD)" GITHUB_RUN_ATTEMPT=1
 export GITHUB_RUN_ID="local-$(date -u +%Y%m%dT%H%M%SZ)-$(git rev-parse --short=12 HEAD)"
 for d in server-runs server-inputs; do

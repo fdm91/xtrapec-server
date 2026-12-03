@@ -2577,3 +2577,5 @@ export function useLocale(): Locale { return useContext(LocaleContext) }
 // IT/EN review: private native candidate packaging and README only; no UI or error strings change.
 
 // IT/EN review: archive schema 037 startup/offline conversion alignment; existing user-facing messages and translation keys are unchanged. / Allineamento schema 037, messaggi e chiavi IT/EN invariati.
+
+// IT/EN review: official runtime dependency replacement only; no new UI or user-facing error strings. / Dipendenze runtime ufficiali, stringhe IT/EN invariate.

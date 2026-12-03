@@ -41,6 +41,9 @@ class GateTests(unittest.TestCase):
         self.write('api',[{'Vulnerabilities':[{'Severity':'HIGH','VulnerabilityID':'synthetic'}]}]); self.blocked()
     def test_medium_cms(self):
         self.write('api',[{'Vulnerabilities':[{'Severity':'MEDIUM','VulnerabilityID':'CVE-2026-121482'}]}]); self.blocked()
+    def test_vendor_advisories_remain_mandatory_at_any_severity(self):
+        for cve in ('CVE-2026-107494','CVE-2026-140044','CVE-2026-84786','CVE-2026-120666','CVE-2026-84785','CVE-2026-120665','CVE-2026-120667','CVE-2026-123780'):
+            self.write('api',[{'Vulnerabilities':[{'Severity':'LOW','VulnerabilityID':cve}]}]); self.blocked()
     def test_critical(self):
         self.write('postgres',[{'Vulnerabilities':[{'Severity':'CRITICAL','VulnerabilityID':'synthetic'}]}]); self.blocked()
     def test_secret(self):

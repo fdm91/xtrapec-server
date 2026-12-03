@@ -9,11 +9,11 @@ def verify(out):
     for component in ("api","web","postgres","gateway"):
         doc=read_json(out / f"{component}-sbom.cdx.json")
         components=doc["components"]
-        expected={"libssl3":"3.5.9-r9000","libcrypto3":"3.5.9-r9000"}
+        expected={"libssl3":"3.5.10-r0","libcrypto3":"3.5.10-r0","busybox":"1.37.0-r32","busybox-binsh":"1.37.0-r32","ssl_client":"1.37.0-r32"}
         if component in ("api","gateway"):
-            expected.update(openssl="3.5.9-r9000",cryptography="50.0.2")
+            expected.update(openssl="3.5.10-r0",cryptography="51.0.0")
         if component=="api":
-            expected["libpq"]="18.7-r0"
+            expected.update(libpq="18.7-r0",pyOpenSSL="26.5.1")
         if component=="gateway":
             expected["grpcio"]="1.85.4"
         for name,version in expected.items():

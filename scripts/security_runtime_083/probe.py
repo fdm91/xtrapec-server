@@ -19,7 +19,10 @@ mode,component,expected_native,expected_ssl,expected_crypto,*grpc_arg=sys.argv[1
 expected_grpc=grpc_arg[0] if grpc_arg else "26b89830f5462c5eee2f138ef027fd7e3f8b9f7f647499974e1ff67774de21cd"
 assert len(grpc_arg)<=1 and expected_grpc in ("26b89830f5462c5eee2f138ef027fd7e3f8b9f7f647499974e1ff67774de21cd","c931290a2d5ec17cc4e2d485ff1ab8f6a8211d1ffc87104b0594bef28efb39c1","6f1ae5881300d449102c2e0325f34f7f1a39b3412819a107ad10050c27fdf448")
 assert os.getuid()==10001
-assert cryptography.__version__=="50.0.2"
+assert cryptography.__version__ == ("51.0.0" if mode == "vendor" else "50.0.2")
+if mode == "vendor":
+    assert ssl.OPENSSL_VERSION.startswith("OpenSSL 3.5.10 ")
+    assert backend.openssl_version_text().startswith("OpenSSL 4.1.1 ")
 context=ssl.create_default_context()
 assert context.cert_store_stats()["x509_ca"]>0
 f=Fernet(Fernet.generate_key())
@@ -29,6 +32,9 @@ nonce=os.urandom(12)
 assert a.decrypt(nonce,a.encrypt(nonce,b"test",None),None)==b"test"
 if component=="api":
     import psycopg
+    if mode == "vendor":
+        import importlib.metadata
+        assert importlib.metadata.version("pyOpenSSL") == "26.5.1"
     assert psycopg.__version__=="3.3.2" and psycopg.pq.__impl__=="c"
     assert psycopg.pq.__build_version__==psycopg.pq.version()==180007
     assert importlib.util.find_spec("psycopg_binary") is None
@@ -54,7 +60,7 @@ native=sha(_rust.__file__)
 print(json.dumps({"mode":mode,"python_ssl":ssl.OPENSSL_VERSION,"cryptography_ssl":backend.openssl_version_text(),
                   "native_path":_rust.__file__,"native_sha256":native,"maps":paths,"mapped_sha256":{p:sha(p) for p in paths},
                   "trust":ssl.get_default_verify_paths()._asdict()},indent=2))
-if mode=="patched":
+if mode in ("patched", "vendor"):
     prefix=os.environ.get("LAB_OPENSSL_PREFIX","/opt/xtrapec-backport/lib/")
     assert prefix in ("/usr/lib/","/opt/xtrapec-backport/lib/")
     if prefix=="/usr/lib/":

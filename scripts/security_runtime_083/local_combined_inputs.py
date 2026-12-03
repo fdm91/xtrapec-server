@@ -45,7 +45,7 @@ def copy_bundle(spec, runs, dirname, destination):
             [spec["bundle_sha256"], "bundle.tgz"], "local bundle digest mismatch")
 
 
-def prepare(component, temp, grpc_archive):
+def prepare(component, temp, grpc_archive, include_legacy=True):
     require(component in ("api", "gateway", "web", "postgres"),
             "unexpected component")
     require(os.environ.get("XTRAPEC_LOCAL_LAB") == "1" and
@@ -56,10 +56,11 @@ def prepare(component, temp, grpc_archive):
             temp.resolve() == temp, "unexpected local run path")
     lock = load_lock()
     evidence = {}
-    for key, name, target in (
+    bundles = (
         ("apk", "runtime-apk-bundle", "runtime-apk-bundle"),
         ("cryptography", "runtime-crypto-bundle", "runtime-crypto-40"),
-    ):
+    )
+    for key, name, target in bundles if include_legacy else ():
         spec = lock["artifacts"][key]
         copy_bundle(spec, ROOT / "server-runs", name, temp / target)
         evidence[key] = spec
@@ -104,4 +105,5 @@ def prepare(component, temp, grpc_archive):
 
 
 if __name__ == "__main__":
-    prepare(sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3]))
+    require(len(sys.argv) == 4 or (len(sys.argv) == 5 and sys.argv[4] == "vendor"), "invalid input preparation mode")
+    prepare(sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3]), include_legacy=len(sys.argv) == 4)

@@ -19,10 +19,11 @@ for component in api web postgres gateway; do
     test -z "${LD_LIBRARY_PATH:-}"
     test ! -e /opt/xtrapec-backport
     test ! -e /etc/apk/keys/xtrapec-lab.rsa.pub
-    apk info -v | grep -Fx libssl3-3.5.9-r9000
-    apk info -v | grep -Fx libcrypto3-3.5.9-r9000
-    apk info --who-owns /usr/lib/libssl.so.3 | grep -F libssl3-3.5.9-r9000
-    apk info --who-owns /usr/lib/libcrypto.so.3 | grep -F libcrypto3-3.5.9-r9000
+    apk info -v | grep -Fx libssl3-3.5.10-r0
+    apk info -v | grep -Fx libcrypto3-3.5.10-r0
+    for p in busybox busybox-binsh ssl_client; do apk info -v | grep -Fx "$p-1.37.0-r32"; done
+    apk info --who-owns /usr/lib/libssl.so.3 | grep -F libssl3-3.5.10-r0
+    apk info --who-owns /usr/lib/libcrypto.so.3 | grep -F libcrypto3-3.5.10-r0
   ' > "$out/$component-native-inventory.txt"
   docker run "${isolation[@]}" --entrypoint sh "$tag" -ec '
     sha256sum /usr/lib/libssl.so.3 /usr/lib/libcrypto.so.3 /usr/lib/ossl-modules/legacy.so
@@ -50,7 +51,7 @@ PY
       echo 'STOP: legacy negative control unexpectedly passed' >&2; exit 1
     fi
     grep -Fxq 'FAIL: legacy cipher unavailable' "$out/$component-legacy-negative.txt"
-    docker run -i "${isolation[@]}" -e LAB_OPENSSL_PREFIX=/usr/lib/ --entrypoint python "$tag" - patched "$component" "$native" "$libssl" "$libcrypto" "${grpc_args[@]}" < "$S/probe.py" > "$out/$component-crypto-probe.txt" 2>&1
+    docker run -i "${isolation[@]}" -e LAB_OPENSSL_PREFIX=/usr/lib/ --entrypoint python "$tag" - vendor "$component" "$native" "$libssl" "$libcrypto" "${grpc_args[@]}" < "$S/probe.py" > "$out/$component-crypto-probe.txt" 2>&1
     cli=/usr/bin/openssl; cliargs=()
   else
     hostargs=()

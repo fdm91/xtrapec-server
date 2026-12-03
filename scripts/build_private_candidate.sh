@@ -131,6 +131,8 @@ cp -a "$ctx/recipes" "$out/effective-recipes"
 cp "$RUNNER_TEMP/combined-inputs.json" "$out/qualified-native-inputs.json"
 cp scripts/security_runtime_083/local-combined-lock.json "$out/native-input-lock.json"
 cp "$ctx/crypto/apk/evidence/installed.sha256" "$out/expected-apk-payload.sha256"
+cp "$ctx/crypto/vendor-input-lock.json" "$out/vendor-input-lock.json"
+cp "$ctx/crypto/wheel-native.sha256" "$out/vendor-cryptography-native.sha256"
 cp "$ctx/rclone-evidence/rclone-reuse.txt" "$out/"
 cp backend/psycopg-build/locked-inputs.json "$out/libpq-input-lock.json"
 # Refuse any occupied host smoke port before Compose starts.

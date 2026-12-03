@@ -133,3 +133,9 @@ Review release notes and version-specific instructions, compatibility/schema, co
 ## Licenza / License
 
 [MIT License](LICENSE). Donazioni volontarie, nessun paywall. / Voluntary donations, no paywall. [Official website](https://xtrapec.it/).
+
+## Runtime security — 0.8.3
+
+**Aggiornamento sicurezza 3 dicembre 2026 (candidata privata):** input ufficiali Alpine 3.24 firmati, OpenSSL 3.5.10-r0 e BusyBox 1.37.0-r32; Cryptography 51.0.0 con OpenSSL 4.1.1 e pyOpenSSL 26.5.1. Replay offline sui quattro runtime precedenti e probe di compatibilità Python superati. Il nuovo percorso privato congela SHA256, firme APK e payload nativi, riutilizza gRPC/BoringSSL, libpq e rclone qualificati; non riusa le vecchie librerie custom. Build completa, test CMS/CRL/legacy, PostgreSQL, scansione raw e QA della nuova candidata obbligatori; non ancora eseguiti. Nessun cambiamento delle funzionalità, schema 037, configurazione o dati. Nessuna pubblicazione o aggiornamento live. Le versioni custom citate nello storico sono quelle della precedente candidata bloccata dal refresh del 3 dicembre.
+
+**Security update 3 December 2026 (private candidate):** signed official Alpine 3.24 inputs, OpenSSL 3.5.10-r0 and BusyBox 1.37.0-r32; Cryptography 51.0.0 with OpenSSL 4.1.1 and pyOpenSSL 26.5.1. Offline replay on the four previous runtimes and Python compatibility probes passed. The new private path freezes SHA256, APK signatures and native payloads, reuses qualified gRPC/BoringSSL, libpq and rclone; it does not reuse obsolete custom libraries. Full new candidate build, CMS/CRL/legacy, PostgreSQL tests, raw scans and QA remain mandatory and not yet run. No functional, schema 037, configuration or data changes. No publication or live update. Custom versions cited historically belong to the previous candidate blocked by the December 3 refresh.

@@ -9,15 +9,16 @@ test "$(id -un)" = xtrapec-build
 test "$(hostname -s)" = media-server
 test "$(uname -m)" = x86_64
 test "$(pwd -P)" = "$root/xtrapec-server"
-test "$(git branch --show-current)" = release-integration-083
+branch=$(git branch --show-current)
+case "$branch" in release-integration-083|security/vendor-runtime) ;; *) echo "STOP: unauthorized local candidate branch" >&2; exit 1;; esac
 test "$(git remote get-url origin)" = https://github.com/fdm91github/xtrapec.git
 status=$(git status --porcelain --untracked-files=all)
 test -z "$status"
 test "$(gh api user --jq .login)" = fdm91github
 test "$(gh api repos/fdm91github/xtrapec --jq '[.id,.private]|join(":")')" = 1473774976:true
-test "$(gh api repos/fdm91github/xtrapec/git/ref/heads/release-integration-083 --jq .object.sha)" = "$(git rev-parse HEAD)"
+test "$(gh api "repos/fdm91github/xtrapec/git/ref/heads/$branch" --jq .object.sha)" = "$(git rev-parse HEAD)"
 test "$GITHUB_SHA" = "$(git rev-parse HEAD)"
-test "$GITHUB_REF" = refs/heads/release-integration-083
+test "$GITHUB_REF" = "refs/heads/$branch"
 test "$GITHUB_REPOSITORY" = fdm91github/xtrapec
 [[ "$GITHUB_RUN_ID" =~ ^local-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{12}$ ]]
 test "$GITHUB_RUN_ATTEMPT" = 1
