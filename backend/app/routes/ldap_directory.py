@@ -92,7 +92,7 @@ def get_settings(admin:User=Depends(only_admin),db:OrmSession=Depends(get_db)):
 
 @router.put('/settings')
 def save_settings(payload:DirectorySettings,request:Request,admin:User=Depends(only_admin),db:OrmSession=Depends(get_db)):
-    config=db.get(LdapConfiguration,1)
+    config=db.get(LdapConfiguration,1,with_for_update=True,populate_existing=True)
     if not config: config=LdapConfiguration(id=1);db.add(config)
     data=payload.model_dump(exclude={'bind_password'})
     # A beta20 client that omits the newly added field must not erase failover.
@@ -134,15 +134,20 @@ def test_connection(request:Request,admin:User=Depends(only_admin),db:OrmSession
 def sync_directory(request:Request,admin:User=Depends(only_admin),db:OrmSession=Depends(get_db)):
     config=db.get(LdapConfiguration,1)
     if not config or not config.enabled: raise HTTPException(409,'LDAP non configurato o disabilitato')
+    from app.services.ldap_sync import configuration_snapshot,lock_current_configuration,StaleDirectorySnapshot,reconcile_directory
+    snapshot=configuration_snapshot(config)
     try: directory_users,directory_groups=read_directory(config)
     except Exception as exc:
         audit(db,'ldap.sync_failed',admin,request=request,details={'error_type':type(exc).__name__})
         db.commit()
         raise HTTPException(502,'Sincronizzazione LDAP non riuscita') from None
     if not directory_users: raise HTTPException(409,'Ricerca LDAP senza utenti: sincronizzazione annullata')
-    from app.services.ldap_sync import reconcile_directory
     try:
+        config=lock_current_configuration(db,snapshot)
         return reconcile_directory(db, config, directory_users, directory_groups, actor=admin, request=request)
+    except StaleDirectorySnapshot:
+        db.rollback()
+        raise HTTPException(409,'Configurazione LDAP o sincronizzazione cambiata: ripetere la ricerca') from None
     except Exception as exc:
         db.rollback()
         audit(db,'ldap.sync_failed',admin,request=request,details={'error_type':type(exc).__name__})

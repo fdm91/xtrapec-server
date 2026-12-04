@@ -84,3 +84,8 @@ Salva prima configurazione e credenziali. Il pulsante Testa connessione LDAP usa
 ## Completezza della sincronizzazione
 
 La sincronizzazione richiede una ricerca LDAP paginata completa, con esito positivo e controllo di paginazione su ogni pagina. Referral, risultati incompleti, DN duplicati e risposte senza controllo bloccano la riconciliazione senza applicare modifiche. I referral automatici sono disabilitati anche durante il bind: nessuna credenziale viene inoltrata a host non configurati. Se la directory restituisce riferimenti ad altri naming context, restringere BaseDN e filtri a un ambito servito dal primario/secondario. Verificare anche la paginazione dei gruppi numerosi su una directory di prova.
+
+
+## Review pre-stable concorrenza
+
+Ulteriore review pre-stable della concorrenza: registrazioni Web Push serializzate rispetto alla configurazione centrale e alle altre registrazioni; la sostituzione del binding sessione/chiavi scarta i job pendenti/in tentativo precedenti. LDAP riconcilia soltanto uno snapshot di configurazione e sync ancora corrente sotto lock di riga; una sync più recente o modifica della configurazione invalida i risultati remoti obsoleti. Un errore SMTP o database dopo il commit del tentativo restituisce l'identificatore persistito e un esito incerto, senza reinvio automatico; le evidenze confermate sono conservate, lo stato viene persistito quando il database è disponibile.

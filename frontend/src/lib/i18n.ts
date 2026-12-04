@@ -248,6 +248,8 @@ const localizedEnglish: Record<string, string> = {
   "v0.8.2": "v0.8.2",
   "v0.8.3": "v0.8.3",
   "Sessione Android non autorizzata": "Android session not authorized",
+  "Sessione Web Push non autorizzata": "Web Push session not authorized",
+  "Configurazione LDAP o sincronizzazione cambiata: ripetere la ricerca": "LDAP configuration or synchronization changed: repeat the search",
   "Registrazione Android troppo grande": "Android registration too large",
   "Registrazione Android non valida": "Invalid Android registration",
   "Sincronizzazione LDAP non riuscita": "LDAP synchronization failed",

@@ -66,7 +66,6 @@ def send_outbound(db, box, user, request, *, to, cc, bcc, subject, body,
     """Persist attempt and EML before SMTP; never silently retry ambiguous sends."""
     import hashlib
     from datetime import datetime, timezone
-    import smtplib
     from app.models import Message
     from app.serializers import message_out
     from app.services.storage import store_eml
@@ -121,6 +120,8 @@ def send_outbound(db, box, user, request, *, to, cc, bcc, subject, body,
                                       'bulk_campaign_id': campaign_recipient.campaign_id if campaign_recipient else None,
                                       'bulk_recipient_id': campaign_recipient.id if campaign_recipient else None})
     begin_send(lease)
+    attempt_id=msg.id
+    actor_id,mailbox_id=user.id,box.id
     db.commit()
     try:
         if campaign_recipient is not None:
@@ -148,19 +149,30 @@ def send_outbound(db, box, user, request, *, to, cc, bcc, subject, body,
         audit(db, 'message.smtp_submitted', user, request=request, mailbox_id=box.id,
               message_id=msg.id, details={'refused_count': len(refused)})
         db.commit()
-    except (smtplib.SMTPException, OSError, TimeoutError) as exc:
-        # The network may have broken *after* server accepted the message. An
-        # automatic retry could create a duplicate legally relevant PEC.
+    except Exception as exc:
+        # Even a database failure after SMTP may follow provider acceptance.
+        # The durable attempt ID is available without reading an expired ORM object.
+        import logging
+        from app.models import User
         from app.services.receipts import recalc_delivery
         from sqlalchemy import select
-        db.scalar(select(Message.id).where(Message.id==msg.id).with_for_update())
-        db.refresh(msg)
-        msg.delivery_status = 'unknown'
-        recalc_delivery(db,msg)
-        finish_send(db,lease_id,reply_token)
-        audit(db, 'message.smtp_unconfirmed', user, request=request, mailbox_id=box.id,
-              message_id=msg.id, details={'error_type': type(exc).__name__})
-        db.commit()
+        try:
+            db.rollback()
+            current=db.scalar(select(Message).where(Message.id==attempt_id).with_for_update().execution_options(populate_existing=True))
+            if current is not None and current.delivery_status=='sending':
+                current.delivery_status='unknown'
+                recalc_delivery(db,current)
+                finish_send(db,lease_id,reply_token)
+                audit(db,'message.smtp_unconfirmed',db.get(User,actor_id),request=request,mailbox_id=mailbox_id,
+                      message_id=attempt_id,details={'error_type':type(exc).__name__})
+                db.commit()
+            else:
+                # A lost commit acknowledgement must not overwrite confirmed evidence.
+                db.rollback()
+        except Exception as persist_error:
+            try:db.rollback()
+            except Exception:pass
+            logging.getLogger(__name__).warning('SMTP outcome persistence failed: attempt=%s type=%s',attempt_id,type(persist_error).__name__)
         raise HTTPException(502, {'error': 'Esito SMTP incerto: verificare presso il gestore prima di ritentare',
-                                  'message_id': msg.id}) from exc
+                                  'message_id': attempt_id}) from None
     return {**message_out(msg),'reply_message_id':reply_message_id if not refused else None, 'smtp_refused_count':len(refused), 'warning': 'Invio SMTP non equivale a ricevuta PEC valida'}

@@ -190,3 +190,22 @@ def test_ldap_paging_complete_and_no_referral(monkeypatch):
     for bad in incomplete:
         with pytest.raises(ValueError):
             collect(Directory([(page(b'next'),[entry(1)]),bad]))
+
+
+def test_ldap_stale_configuration_result_never_applied(environment,monkeypatch):
+    from unittest.mock import MagicMock
+    from app.models import LdapConfiguration
+    from app.routes import ldap_directory as ldap_router
+    from fastapi import HTTPException
+    db,owner,operator,boxes=environment
+    cfg=LdapConfiguration(id=1,enabled=True,host='ldaps.example.com',bind_dn='cn=reader,dc=example,dc=com',bind_password_encrypted='synthetic',users_base_dn='dc=example,dc=com',groups_base_dn='dc=example,dc=com')
+    db.add(cfg);db.commit()
+    def read(_):
+        cfg.users_base_dn='ou=new,dc=example,dc=com';db.commit()
+        return ([{'dn':'cn=old,dc=example,dc=com','attributes':{'sAMAccountName':'old','mail':'old@example.com','givenName':'Old','sn':'Result'}}],[])
+    monkeypatch.setattr(ldap_router,'read_directory',read)
+    req=MagicMock();req.client.host='127.0.0.1'
+    with pytest.raises(HTTPException) as exc:ldap_router.sync_directory(req,owner,db)
+    assert exc.value.status_code==409
+    assert db.scalar(select(User).where(User.username=='old')) is None
+    assert cfg.users_base_dn=='ou=new,dc=example,dc=com'

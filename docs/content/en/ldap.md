@@ -87,3 +87,8 @@ Save configuration and credentials first. The LDAP connection test uses saved se
 ## Synchronization completeness
 
 Synchronization requires a complete successful LDAP paged search with a paging control on every page. Referrals, incomplete results, duplicate DNs and missing paging controls block reconciliation without applying changes. Automatic referrals are disabled for bind and search: credentials are never forwarded to unconfigured hosts. If the directory returns references to other naming contexts, narrow the BaseDNs and filters to a scope served by the configured primary/secondary. Verify paging and large groups against a test directory.
+
+
+## Pre-stable concurrency review
+
+Further pre-stable concurrency review: Web Push registration is serialized against central configuration and competing registrations; replacement of a session/key binding discards pending/attempting old work. LDAP reconciles only a current configuration and sync snapshot under a row lock; a newer sync or configuration change invalidates older remote results. A post-commit SMTP or database failure returns the durable attempt identifier and uncertainty, never automatic retry; confirmed evidence is preserved, and status persistence is best effort if the database is unavailable.

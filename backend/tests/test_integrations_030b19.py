@@ -131,3 +131,26 @@ def test_browser_push_suppresses_restricted_sessions(env,change):
         assert process_push(db)==0
         send.assert_not_called()
     assert db.get(BrowserPushJob,job.id).status=='suppressed'
+
+
+def test_web_push_rebind_drops_pending_old_binding(env):
+    from app.models import Notification,BrowserPushJob
+    from app.routes.browser_push import subscribe,SubscriptionIn
+    db,admin,_,box=env
+    admin.totp_secret_encrypted='synthetic'
+    s1=Session(user_id=admin.id,token_hash='first',csrf_hash='first',mfa_methods=['totp'],expires_at=datetime.now(timezone.utc)+timedelta(minutes=5))
+    s2=Session(user_id=admin.id,token_hash='second',csrf_hash='second',mfa_methods=['totp'],expires_at=datetime.now(timezone.utc)+timedelta(minutes=5))
+    private,public=generate_keys()
+    db.add_all([s1,s2,IntegrationSettings(id=1,push_enabled=True,vapid_private_encrypted=private,vapid_public=public,push_contact='test@example.org')]);db.commit()
+    data=SubscriptionIn(endpoint='https://fcm.googleapis.com/fcm/send/synthetic',keys={'p256dh':public,'auth':base64.urlsafe_b64encode(b'x'*16).decode().rstrip('=')})
+    req=request();req.state.session=s1
+    assert subscribe(data,req,admin,db)=={'ok':True}
+    sub=db.scalar(select(BrowserPushSubscription))
+    n=Notification(user_id=admin.id,mailbox_id=box.id,kind='sync_error',title='Synthetic');db.add(n);db.flush()
+    db.add(BrowserPushJob(subscription_id=sub.id,notification_id=n.id));db.commit()
+    assert subscribe(data,req,admin,db)=={'ok':True}
+    assert db.scalar(select(BrowserPushJob)) is not None
+    req.state.session=s2
+    assert subscribe(data,req,admin,db)=={'ok':True}
+    assert db.scalar(select(BrowserPushJob)) is None
+    assert db.scalar(select(BrowserPushSubscription)).session_id==s2.id

@@ -42,3 +42,8 @@ Il canale nativo 0.8.3 è separato da Web Push/VAPID, senza interruttore globale
 ## Review pre-stable: invio push
 
 Hardening push pre-stable: Web Push e Android condividono la policy della sessione corrente (inclusi cambio password, policy Ricordami, impersonificazione e ritiro utente). Web Push acquisisce un job limitato alla volta con lock PostgreSQL e ricontrolla autorizzazioni, visibilità e scadenza dopo il commit del claim, rilasciando la transazione prima dell'invio. Un segnale generico già in volo non può essere richiamato. Risposte gateway malformate o interrotte sono trattate come non disponibili/incerte, senza retry. Restano necessari i test con provider reali.
+
+
+## Review pre-stable concorrenza
+
+Ulteriore review pre-stable della concorrenza: registrazioni Web Push serializzate rispetto alla configurazione centrale e alle altre registrazioni; la sostituzione del binding sessione/chiavi scarta i job pendenti/in tentativo precedenti. LDAP riconcilia soltanto uno snapshot di configurazione e sync ancora corrente sotto lock di riga; una sync più recente o modifica della configurazione invalida i risultati remoti obsoleti. Un errore SMTP o database dopo il commit del tentativo restituisce l'identificatore persistito e un esito incerto, senza reinvio automatico; le evidenze confermate sono conservate, lo stato viene persistito quando il database è disponibile.

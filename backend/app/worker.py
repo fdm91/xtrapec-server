@@ -10,7 +10,7 @@ from app.services.worker_guard import worker_guard, mailbox_session
 from app.services.imap_sync import sync_mailbox, PrimaryMailboxUnavailable
 from app.services.notifications import create_notifications
 from app.services.ldap_directory import read_directory
-from app.services.ldap_sync import reconcile_directory
+from app.services.ldap_sync import reconcile_directory,configuration_snapshot,lock_current_configuration,StaleDirectorySnapshot
 from app.services.system_mail import process_outbox
 from app.services.quota_monitor import monitor_quotas
 from app.services.bulk_campaigns import worker_once as process_bulk_campaign
@@ -83,21 +83,25 @@ def _run_cycle():
             if last and last.tzinfo is None:
                 last = last.replace(tzinfo=timezone.utc)
             if last is None or now - last >= timedelta(minutes=config.sync_interval_minutes):
-                config.last_sync_at = now
-                db.commit()
+                snapshot=configuration_snapshot(config)
                 try:
                     directory_users, directory_groups = read_directory(config)
+                    config=lock_current_configuration(db,snapshot)
                     reconcile_directory(db, config, directory_users, directory_groups)
-                    config.last_sync_error = None
-                    db.commit()
+                except StaleDirectorySnapshot:
+                    db.rollback()
+                    log.info('Scheduled LDAP result superseded; no changes applied')
                 except Exception as exc:
                     errors+=1
                     db.rollback()
-                    config = db.get(LdapConfiguration, 1)
-                    config.last_sync_at = now
-                    config.last_sync_error = type(exc).__name__[:100]
-                    db.commit()
-                    log.exception('Scheduled LDAP synchronization failed')
+                    try:
+                        config=lock_current_configuration(db,snapshot)
+                        config.last_sync_at = now
+                        config.last_sync_error = type(exc).__name__[:100]
+                        db.commit()
+                    except StaleDirectorySnapshot:
+                        db.rollback()
+                    log.warning('Scheduled LDAP synchronization failed: %s',type(exc).__name__)
         try:
             monitor_quotas(db, now=now)
         except Exception:

@@ -152,3 +152,8 @@ Synthetic regressions added; CI results pending and actual directory/provider te
 ## Pre-stable review: push delivery
 
 Pre-stable push hardening: Web Push and Android share the current workspace session policy (including password change, remembered-session policy, impersonation and retirement). Web Push claims one bounded job at a time with PostgreSQL row locking and rechecks authorization, visibility and expiry after the committed claim, releasing the transaction before delivery. A generic signal already in flight cannot be recalled. Malformed or interrupted gateway responses are treated as unavailable/unknown, without replay. Real provider tests remain required.
+
+
+## Pre-stable concurrency review
+
+Further pre-stable concurrency review: Web Push registration is serialized against central configuration and competing registrations; replacement of a session/key binding discards pending/attempting old work. LDAP reconciles only a current configuration and sync snapshot under a row lock; a newer sync or configuration change invalidates older remote results. A post-commit SMTP or database failure returns the durable attempt identifier and uncertainty, never automatic retry; confirmed evidence is preserved, and status persistence is best effort if the database is unavailable.
