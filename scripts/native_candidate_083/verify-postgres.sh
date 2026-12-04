@@ -42,7 +42,7 @@ common=$(layers "$deps")
 [[ -n "$common" && $(layers "$candidate") == "$common,"* && $(layers "$qa") == "$common,"* ]]
 docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint sh "$candidate" -ec 'test "$(id -u):$(id -g)" = 10001:10001; test -z "$(command -v gcc || true)"; test -z "$(command -v pg_config || true)"; apk info -v | grep -Fx libpq-18.7-r0; cat /app/psycopg-wheel.sha256 /app/psycopg-pg-config.txt; openssl version' > "$out/psycopg-runtime.txt"
 # Reuse the exact candidate QA and PostgreSQL images, not additional builds.
-grep -Eq '^421 passed, 4 skipped(, [0-9]+ warnings?)? in [0-9.]+s' "$out/alpine-regression.log"
+grep -Eq '^449 passed, 5 skipped(, [0-9]+ warnings?)? in [0-9.]+s' "$out/alpine-regression.log"
 docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint sh "$candidate" -ec 'apk info -v | LC_ALL=C sort' > "$out/locked-patched-api-apk-inventory.txt"
 # Only the six exact official OpenSSL/BusyBox packages may differ from the frozen libpq inventory.
 # The frozen digest uses Python ASCII lexical order; do not inherit host collation.
@@ -74,8 +74,12 @@ docker image inspect --format '{{.Id}} {{.Os}}/{{.Architecture}}' "$pg_image" > 
   docker run --rm --network "$net" --read-only --cap-drop ALL --security-opt no-new-privileges -e "LAB_OPENSSL_PREFIX=$prefixlib" -e "LAB_SSL_SHA256=$sslsha" -e "LAB_CRYPTO_SHA256=$cryptosha" --mount "type=bind,src=$work/client,dst=/tls,readonly" --mount "type=bind,src=$S/probe-native.py,dst=/probe.py,readonly" --entrypoint python "$candidate" /probe.py > "$out/c-tls.json"
   dburl='postgresql+psycopg://xtrapec:ci-test-only@pg-tls/xtrapec?sslmode=verify-full&sslrootcert=/tls/ca.crt'
   docker run --rm --network "$net" --cap-drop ALL --security-opt no-new-privileges --mount "type=bind,src=$work/client,dst=/tls,readonly" -e "DATABASE_URL=$dburl" -e APP_ENCRYPTION_KEY=YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE= --entrypoint sh "$qa" -ec 'alembic upgrade head; alembic upgrade head; python -c "from sqlalchemy import create_engine,text; from app.config import get_settings; e=create_engine(get_settings().database_url); c=e.connect(); assert c.execute(text(\"SELECT version_num FROM alembic_version\")).scalar_one()==\"037_mobile_push\"; assert c.execute(text(\"SELECT ssl FROM pg_stat_ssl WHERE pid=pg_backend_pid()\")).scalar_one(); print(\"PASS: migration 037, repeat, TLS\")"' > "$out/migration.log" 2>&1 || { tail -n 60 "$out/migration.log"; exit 1; }
-  docker run --rm --network "$net" --cap-drop ALL --security-opt no-new-privileges --mount "type=bind,src=$work/client,dst=/tls,readonly" -e DATABASE_URL=sqlite+pysqlite:///:memory: -e "XTRAPEC_TEST_PG_URL=$dburl" -e PYTHONPATH=/app --mount "type=bind,src=$PWD/backend/tests,dst=/app/tests,readonly" --entrypoint python "$qa" -m pytest -q -p no:cacheprovider /app/tests/test_postgres_locks_030b24.py > "$out/pg-locks.log" 2>&1 || { tail -n 60 "$out/pg-locks.log"; exit 1; }
-  grep -Eq '2 passed' "$out/pg-locks.log"
+  docker run --rm --network "$net" --cap-drop ALL --security-opt no-new-privileges --mount "type=bind,src=$work/client,dst=/tls,readonly" -e DATABASE_URL=sqlite+pysqlite:///:memory: -e "XTRAPEC_TEST_PG_URL=$dburl" -e PYTHONPATH=/app --mount "type=bind,src=$PWD/backend/tests,dst=/app/tests,readonly" --entrypoint python "$qa" -m pytest -v -rs -p no:cacheprovider /app/tests/test_postgres_locks_030b24.py > "$out/pg-locks.log" 2>&1 || { tail -n 60 "$out/pg-locks.log"; exit 1; }
+  for name in test_distinct_mailboxes_and_lock_survives_commit test_connection_loss_disallows_reconnect test_concurrent_passkey_removal_preserves_required_factor; do
+    grep -Eq "::${name} PASSED" "$out/pg-locks.log"
+  done
+  grep -Eq '^=+ 3 passed(, [0-9]+ warnings?)? in [0-9.]+s =+$' "$out/pg-locks.log"
+  if grep -Eq '(^|[[:space:]])[0-9]+ skipped' "$out/pg-locks.log"; then exit 1; fi
 
   # Recover the two application-level PostgreSQL concurrency tests skipped by
   # the SQLite suite. Reuse this disposable TLS server, but never its migration

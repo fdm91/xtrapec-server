@@ -44,3 +44,8 @@ Recuperata selettivamente l'associazione DAL e WebAuthn nativa dal laboratorio p
 ### Candidata privata 0.8.3 — integrazione nativa
 
 Il percorso privato rootless integra gli input firmati OpenSSL 3.5.9-r9000, Cryptography 50.0.2 con OpenSSL 4.0.3 e gRPC 1.85.4 con backport BoringSSL, preservando il lock libpq 18.7-r0 e il binario rclone qualificato. Le ricette effettive sono generate dal sorgente esatto, non dalle immagini sperimentali; tutti gli hash, le prove native, TLS/CMS/CRL, QA, Compose, scan e SBOM sono obbligatori. La build effettiva non è ancora attestata. Il publisher resta bloccato; `fdm91/xtrapec:latest`, `fdm91/xtrapec:stable` e `fdm91/xtrapec:X.X.X` sono il contratto richiesto per un alias API da qualificare, non immagini monolitiche o tag già pubblicati. Il Compose approvato conserva API/Web/PostgreSQL distinti e digest esatti. Documentazione completa: [docs.xtrapec.it](https://docs.xtrapec.it/).
+
+
+## Qualificazione privata precedente alla 1.0.0
+
+Qualificazione privata pre-1.0.0: il sorgente di sviluppo conserva la versione interna 0.8.3. La suite corrente richiede 449 test backend superati, esattamente cinque skip riservati a PostgreSQL; il laboratorio nativo deve recuperare tutti e cinque (tre test lock/concorrenza MFA/passkey e due test applicativi), oltre a migrazioni, gateway, verifiche TLS/CMS/CRL, smoke Compose e scansioni/SBOM delle quattro immagini. Nessuna modifica applicativa, delle dipendenze o dello schema. Questo e un collaudo interno, non una release 1.0.0; la candidata versionata e tutti i gate di pubblicazione, backup/restore, performance, browser e provider reali restano obbligatori.

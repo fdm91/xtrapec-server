@@ -10,7 +10,7 @@ test "$(hostname -s)" = media-server
 test "$(uname -m)" = x86_64
 test "$(pwd -P)" = "$root/xtrapec-server"
 branch=$(git branch --show-current)
-case "$branch" in release-integration-083|security/vendor-runtime) ;; *) echo "STOP: unauthorized local candidate branch" >&2; exit 1;; esac
+case "$branch" in develop|release-integration-083|security/vendor-runtime) ;; *) echo "STOP: unauthorized local candidate branch" >&2; exit 1;; esac
 test "$(git remote get-url origin)" = https://github.com/fdm91github/xtrapec.git
 status=$(git status --porcelain --untracked-files=all)
 test -z "$status"

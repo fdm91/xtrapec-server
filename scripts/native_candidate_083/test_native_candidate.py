@@ -108,6 +108,35 @@ class NativeCandidateTests(unittest.TestCase):
         self.assertIn("BLOCKED: system and embedded OpenSSL remediation not complete",s)
         self.assertNotIn("docker push ",s)
         self.assertNotIn("docker login ",s)
+    def test_develop_local_branch_is_explicit_and_fail_closed(self):
+        for relative in ("scripts/native_candidate_083/local.sh",
+                         "scripts/security_runtime_083/local-guard.sh"):
+            script=(ROOT/relative).read_text()
+            guard=next(line for line in script.splitlines() if line.startswith('case "$branch" in'))
+            for branch,ok in (("develop",True),("release-integration-083",True),
+                              ("security/vendor-runtime",True),("stable",False),
+                              ("main",False),("",False),("unknown",False)):
+                result=subprocess.run(["bash","-ec",guard],
+                    env=dict(os.environ,branch=branch),capture_output=True,text=True)
+                self.assertEqual(result.returncode==0,ok,(relative,branch))
+        guard=(ROOT/"scripts/security_runtime_083/local-guard.sh").read_text()
+        for check in ('test -z "$status"', 'refs/heads/$branch', '1473774976:true',
+                      '$(git rev-parse HEAD)', 'name=rootless', 'server-docker'):
+            self.assertIn(check,guard)
+
+    def test_current_native_regression_baseline(self):
+        build=(ROOT/"scripts/build_private_candidate.sh").read_text()
+        pg=(ROOT/"scripts/native_candidate_083/verify-postgres.sh").read_text()
+        for script in (build,pg):
+            self.assertIn("^449 passed, 5 skipped",script)
+        self.assertIn("test_concurrent_passkey_removal_preserves_required_factor",pg)
+        self.assertIn("test_pg_concurrent_reply_lease PASSED",pg)
+        self.assertIn("test_pg_concurrent_email_code_consumption PASSED",pg)
+        self.assertIn("3 passed",pg)
+        self.assertIn("2 passed",pg)
+        self.assertIn("-rs",build)
+        self.assertIn("-v -rs",pg)
+
     def test_readme_channel_contract(self):
         s=(ROOT/"README.md").read_text()
         for marker in ("https://docs.xtrapec.it/","fdm91/xtrapec:latest","fdm91/xtrapec:stable","fdm91/xtrapec:X.X.X","fdm91/xtrapec-api","fdm91/xtrapec-web","fdm91/xtrapec-postgres","037_mobile_push","docker compose"):

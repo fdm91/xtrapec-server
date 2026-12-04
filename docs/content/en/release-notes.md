@@ -157,3 +157,8 @@ Pre-stable push hardening: Web Push and Android share the current workspace sess
 ## Pre-stable concurrency review
 
 Further pre-stable concurrency review: Web Push registration is serialized against central configuration and competing registrations; replacement of a session/key binding discards pending/attempting old work. LDAP reconciles only a current configuration and sync snapshot under a row lock; a newer sync or configuration change invalidates older remote results. A post-commit SMTP or database failure returns the durable attempt identifier and uncertainty, never automatic retry; confirmed evidence is preserved, and status persistence is best effort if the database is unavailable.
+
+
+## Private qualification before 1.0.0
+
+Private pre-1.0.0 qualification: development sources retain internal version 0.8.3. The current backend suite requires 449 passes and exactly five PostgreSQL-only skips; native qualification must run all five (three locking/MFA/passkey concurrency tests and two application concurrency tests), alongside migrations, gateway, TLS/CMS/CRL, Compose smoke and raw scans/SBOM for all four images. No application, dependency or schema changes. This is internal qualification, not a 1.0.0 release; the versioned candidate and all publication, backup/restore, performance, browser and live provider gates remain mandatory.
