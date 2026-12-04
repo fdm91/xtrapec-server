@@ -23,3 +23,13 @@ Il browser accede al web tramite HTTPS/proxy; il web inoltra le richieste applic
 La nuova immagine API usa Python 3.13 su Alpine e mantiene UID/GID `10001:10001`; le dipendenze runtime sono vincolate alle versioni osservate nel laboratorio AMD64. `pip` ed `ensurepip` non sono disponibili nel runtime; il target `qa` è esclusivamente per test, non per installazione. Web usa Nginx non-root sulla porta interna `8080`; la porta host resta `127.0.0.1:${APP_HTTP_PORT:-8088}`. Il proxy Docker/NPM deve raggiungere l'alias Web su `8080`, non `80`. PostgreSQL 17 integrato parte direttamente come utente `postgres` senza `gosu` e senza correzione automatica dei proprietari dei volumi da root. Non sostituire immagini o porta interna separatamente.
 
 Per upgrade, prima verificare UID/GID effettivi della nuova immagine in laboratorio e proprietari/permessi di PGDATA e mount esistenti; i volumi nominati fresh sono gestiti da Docker, i bind mount devono essere predisposti dal gestore. Non eseguire `chmod -R 777` o chown indiscriminati: in caso di differenza arrestare il piano, verificare un clone con backup coerente DB/EML/chiavi e concordare la correzione mirata. Mantenere nome progetto, volumi e chiave. La nuova candidata non è ancora approvata per deploy; verificare CI, immagini/digest, QA, restore e documentazione HTTPS prima del rilascio.
+
+
+## Android 0.8.3
+
+La coda native push 0.8.3 è additiva (schema 037) e processata dal worker coordinatore/combinato, separata da Web Push/email. HTTPS verso gateway fisso del manutentore; credenziali FCM solo nel suo runtime. Nessun servizio aggiuntivo obbligatorio per l'installazione, nessun dato PEC al gateway. Guasto push non blocca posta. Gateway/app e collaudo ancora mancanti: [contratto](release-notes.md).
+
+
+## Gateway push 0.1.0
+
+Servizio centrale candidato implementato nel repository server, separato dalle istanze. Contratto 2 con App Check monouso, challenge FCM, grant vincolato, rate limit e segreto solo al manutentore. Non ancora operativo; vedere [Gateway push](push-gateway.md) per configurazione, sicurezza e test.

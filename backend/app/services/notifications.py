@@ -42,6 +42,8 @@ def create_notifications(db, box, kind, *, message: Message | None = None,
         from app.services.system_mail import is_email_allowed
         from app.services.browser_push import eligible_subscriptions,enqueue_push
         push_subs=eligible_subscriptions(db,user,box,kind,message)
+        from app.services.mobile_push import eligible_devices,enqueue_mobile_push
+        mobile_devices=eligible_devices(db,user,box,kind,message) if in_app_enabled else []
         if not in_app_enabled and not push_subs and not is_email_allowed(db, user, box, kind, message=message):
             continue
         if kind == 'new_mail':
@@ -65,3 +67,4 @@ def create_notifications(db, box, kind, *, message: Message | None = None,
             from app.services.system_mail import enqueue_notification
             enqueue_notification(db, user, box, kind, notification)
             enqueue_push(db,notification,push_subs)
+            enqueue_mobile_push(db,notification,mobile_devices)

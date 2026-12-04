@@ -23,3 +23,13 @@ Browser reaches web via HTTPS/proxy; web routes app requests to API, which valid
 The new API image uses Python 3.13 on Alpine and retains UID/GID `10001:10001`; runtime dependency versions are constrained to those observed in the AMD64 lab. Runtime images do not provide `pip` or `ensurepip`; the `qa` build target is for testing only, not installation. Web runs non-root Nginx on internal port `8080`; the host mapping remains `127.0.0.1:${APP_HTTP_PORT:-8088}`. A Docker/NPM proxy must reach the Web alias on `8080`, not `80`. Integrated PostgreSQL 17 starts directly as user `postgres`, without `gosu` or automatic root volume ownership repair. Do not replace images independently of their corresponding port mappings.
 
 Before upgrading, inspect the new image's actual UID/GID in a lab and compare existing PGDATA and mount ownership/modes; Docker handles fresh named volumes, while operators must provision bind mounts. Never use `chmod -R 777` or indiscriminate chown: stop on a mismatch, validate an isolated clone with a coherent DB/EML/key backup and approve targeted remediation. Preserve project, volumes and encryption key. This candidate is not approved for deployment; exact CI, image/digest, QA, restore and HTTPS documentation gates are required before release.
+
+
+## Android 0.8.3
+
+The additive 0.8.3 native push outbox (schema 037) runs on the coordinator/combined worker, independent of Web Push/email. HTTPS to fixed maintainer gateway; FCM credentials only in its trusted runtime. No extra container required in individual installations, no PEC content at gateway. Push outage does not block mail. Gateway/client implementation and QA still pending: [contract](release-notes.md).
+
+
+## Push gateway 0.1.0
+
+Central candidate service implemented separately from instances. Contract 2 uses one-time App Check, FCM challenge, scoped grants, rate limits and maintainer-only secrets. Not operational yet; see [Push gateway](push-gateway.md) for configuration, security and tests.

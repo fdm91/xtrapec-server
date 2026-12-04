@@ -51,6 +51,8 @@ Values below come from this version's `Settings` model. Compose may override bac
 | `MAX_MESSAGE_BYTES` | `int` | `150000000` | `ge=1048576` | Application message limit in bytes; distinct from HTTP and provider limits. Check memory and full EML. |
 | `APP_WEBAUTHN_RP_ID` | `str` | `''` | — | RP domain without scheme or port, matching origin and certificate. Changing it may break existing passkeys. |
 | `APP_WEBAUTHN_ORIGIN` | `str` | `''` | — | Exact HTTPS origin, no path; include nonstandard port if present. Empty: do not enable passkeys without configuration. |
+| `APP_ANDROID_PASSKEY_PACKAGE` | `str` | `''` | — | Empty disables; `it.xtrapec.android` for official app, `it.xtrapec.android.test` for isolated lab only. Also requires fingerprint, canonical HTTPS and Secure cookies. |
+| `APP_ANDROID_PASSKEY_CERT_SHA256` | `str` | `''` | — | Public SHA-256 fingerprint of the APK signing certificate, 64 hex characters or 32 colon-separated octets. Not the TLS certificate or Play upload key. |
 
 ## Orchestration variables (not backend Settings)
 

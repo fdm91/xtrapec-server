@@ -42,3 +42,12 @@ Define use case, Business mode and actually required mailboxes. Check [endpoint 
 `GET /api/v1/messages` and `GET /api/v1/messages/{message_id}` return `can_reject_assignment` for the effective identity and may include `assignment_rejection` with `actor` (string/null) and `reason` (string, 1–1000 characters). The second field is omitted for ineligible messages or unauthorized readers. Absence does not prove no historical rejection exists. Existing `POST /api/v1/messages/{message_id}/reject-assignment` requires session, CSRF and ACL; it is not an external token capability.
 
 `GET /api/v1/workflow/mailboxes/{box_id}/rule-runs/{run_id}/report.xlsx?lang=en` (or `it`, default) returns XLSX to an authorized owner of a confirmed terminal job. 409 if unavailable; do not fabricate a report; revoked rights deny access. New status fields: `total` (integer/null legacy), `confirmed_at` (timestamp/null), `failed_count` (integer), `error_code` (string/null), `report_available` (boolean). See [historical runs](rule-executions.md) and [rejection](assignment-rejection.md).
+
+
+## Android 0.8.3
+
+New /api/v1/mobile/capabilities, /push-status and PUT/DELETE /devices/current routes. Local legacy discovery false with push_contract 2; authenticated session, CSRF for mutations, gateway-verified opaque grant and binding. No raw FCM token, impersonation or arbitrary send API. Full contract, shapes and errors in [0.8.3 notes](release-notes.md).
+
+## Android passkey discovery (0.8.3 candidate)
+
+Public no-store `GET /api/v1/mobile/capabilities`: contract 1, push=false, push_contract=2 unchanged. Passkey=false without valid association; when enabled, passkey=true and additional passkey_package and passkey_fingerprint fields (colon-separated public SHA-256 fingerprint). `GET /.well-known/assetlinks.json` returns a DAL JSON array with get_login_creds relation and one identity, or 404. Discovery Host must match configured RP; no client header authorizes a signature. Existing register/login options and verify endpoints accept the web origin or the exact Android origin derived from the configured certificate; all other WebAuthn checks and policies remain unchanged. Discovery issues no session or grant. See [Mobile](mobile.md).

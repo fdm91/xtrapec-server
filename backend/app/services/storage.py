@@ -12,6 +12,12 @@ from app.services.pec_crypto import seal_bytes,open_bytes,BINARY_PREFIX,blind
 
 OVERHEAD=32
 MARKER='.xtrapec-encrypted-v1'
+# Runtime requires the exact current revision. The offline converter can also
+# verify older, explicitly supported encrypted schemas; never accept unknown heads.
+ARCHIVE_SCHEMA='037_mobile_push'
+OFFLINE_ARCHIVE_SCHEMAS=('032_pec_encryption','033_signature_audience',
+                         '034_password_change_required','035_rule_runs',
+                         '036_rule_run_reports',ARCHIVE_SCHEMA)
 
 
 def safe_path(root,relative):
@@ -102,7 +108,7 @@ def require_archive_ready(db):
     from sqlalchemy import select,text
     from app.models import Message,DraftAttachment
     if db.bind.dialect.name!='postgresql':return
-    if db.scalar(text('SELECT version_num FROM alembic_version')) != '036_rule_run_reports':raise RuntimeError('PEC encryption migration required')
+    if db.scalar(text('SELECT version_num FROM alembic_version')) != ARCHIVE_SCHEMA:raise RuntimeError('PEC encryption migration required')
     root=Path(get_settings().storage_root);marker=root/MARKER
     if marker.is_file() and not marker.is_symlink() and hmac.compare_digest(marker.read_bytes(),blind('archive-marker','version-1').encode()):return
     if marker.exists() or db.scalar(select(Message.id).where(Message.raw_path.is_not(None)).limit(1)) or db.scalar(select(DraftAttachment.id).limit(1)) or (root.exists() and any(root.iterdir())):

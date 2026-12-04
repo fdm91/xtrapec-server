@@ -31,3 +31,31 @@ Se una pagina sembra obsoleta dopo un aggiornamento, verifica versione e riapri 
 ## Riservatezza delle notifiche push
 
 La notifica di sistema mostra solo XtraPEC e un avviso generico, in italiano o inglese. Non contiene mittente, oggetto, casella o identificatore del messaggio; un payload assente o non valido usa il testo italiano. Apri XtraPEC e accedi per consultare i dettagli secondo i tuoi permessi.
+
+
+## Android 0.8.3
+
+Il backend 0.8.3 prepara contract 2: nuovo APK con associazione al gateway ufficiale mediante App Check e prova possesso del token, consenso esplicito, grant opaco e binding. La 0.9.1 contract 1 non è compatibile. Nessuna configurazione Firebase per chi installa; la chiave privata resta al manutentore. Il servizio non è ancora operativo. Vedi [note 0.8.3](release-notes.md).
+
+
+## Gateway push 0.1.0
+
+Servizio centrale candidato implementato nel repository server, separato dalle istanze. Contratto 2 con App Check monouso, challenge FCM, grant vincolato, rate limit e segreto solo al manutentore. Non ancora operativo; vedere [Gateway push](push-gateway.md) per configurazione, sicurezza e test.
+
+## Passkey native Android (candidata 0.8.3)
+
+Per l'amministratore dell'istanza: associazione facoltativa, disabilitata per default, senza nuovi permessi GUI. In un laboratorio isolato con HTTPS valido, impostare nell'ambiente Compose/Portainer:
+
+```dotenv
+COOKIE_SECURE=true
+APP_WEBAUTHN_RP_ID=pec.example.invalid
+APP_WEBAUTHN_ORIGIN=https://pec.example.invalid
+APP_ANDROID_PASSKEY_PACKAGE=it.xtrapec.android.test
+APP_ANDROID_PASSKEY_CERT_SHA256=
+```
+
+Sostituire il dominio di esempio con il proprio DNS e compilare l'ultima variabile con l'impronta SHA-256 pubblica del certificato che firma effettivamente l'APK (verificare con `apksigner verify --print-certs`). Per l'app ufficiale usare `it.xtrapec.android` e l'impronta della firma di distribuzione, inclusa Play App Signing se applicabile; non quella di upload o TLS. Una sola coppia package/certificato per istanza. Non condividere la chiave di firma con altri prodotti: l'origin Android WebAuthn identifica il certificato, non attesta separatamente il package. Non usare il package di test in produzione.
+
+L'origin deve essere esattamente `https://<RP ID>`, porta standard 443 implicita, dominio DNS, senza path o sottodominio diverso. I valori vuoti o non validi, cookie non Secure o origin incompatibile disabilitano solo Android; la configurazione browser resta invariata. Dopo il normale preflight, backup e approvazione della release, ricreare l'API con le variabili aggiornate; non modificare l'RP ID delle passkey esistenti. Il proxy deve inoltrare `/.well-known/assetlinks.json` senza redirect, login o fallback HTML, con Host originale. Verificare HTTPS, risposta 200 JSON, `Cache-Control: no-store`, relazione `delegate_permission/common.get_login_creds`, package e fingerprint; `GET /api/v1/mobile/capabilities` deve riportare `passkey:true` e la stessa identità. Con associazione disabilitata DAL restituisce 404 e capability false. Nessuna chiamata a Firebase durante la discovery.
+
+Registrare o usare una passkey nell'app compatibile; password, policy MFA, verifica utente, CSRF, challenge monouso e contatore restano obbligatori secondo la procedura esistente. Provare anche browser, certificato errato, revoca e policy entrambi i fattori. In caso di problemi verificare firma effettiva, DNS/TLS e percorso DAL; non disabilitare MFA o TLS. Per disabilitare Android svuotare entrambe le variabili e ricreare l'API con il normale preflight. Le credenziali non vengono cancellate; predisporre prima un fattore alternativo consentito o un browser compatibile. Le sessioni già emesse seguono la normale revoca. Non è un login senza password né uno sblocco biometrico locale. Il protocollo push 2 è separato: il vecchio client token-only rimane incompatibile e push=false in discovery. La candidata non è ancora approvata; servono test Android fisici, proxy HTTPS e review indipendente.

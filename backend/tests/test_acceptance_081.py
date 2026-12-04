@@ -92,7 +92,7 @@ def test_cancel_retains_unprocessed_rows_and_legacy_schema(lab):
     results=list(db.scalars(select(RuleRunResult)));assert len(results)==31
     assert sum(r.outcome=='changed' for r in results)==25 and sum(r.outcome=='not_processed' and r.reason=='cancelled' for r in results)==6
     assert out(db.get(RuleRun,job.id))['report_available']
-    assert SCHEMA=='036_rule_run_reports' and 'rule_run_results' in EXCLUDED
+    assert SCHEMA=='037_mobile_push' and 'rule_run_results' in EXCLUDED
     assert legacy_defaults('assignment_rules','035_rule_runs')=={} and legacy_defaults('users','035_rule_runs')=={}
 
 

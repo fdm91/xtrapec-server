@@ -14,6 +14,7 @@ Il file [env.example.txt](../downloads/env.example.txt) è un modello per nuove 
 | `APP_HTTP_PORT` | Porta locale del web (8088 di default) |
 | `COOKIE_SECURE` | true con HTTPS; false solo per test HTTP locale |
 | `APP_WEBAUTHN_RP_ID`, `APP_WEBAUTHN_ORIGIN` | Dominio e origin HTTPS effettivi per passkey |
+| `APP_ANDROID_PASSKEY_PACKAGE`, `APP_ANDROID_PASSKEY_CERT_SHA256` | Associazione Android opzionale, vuota per default; vedere [Mobile](mobile.md) |
 | `MAX_MESSAGE_BYTES` | 150.000.000 byte predefiniti; aumentare solo dopo verifica risorse e proxy |
 | `XTRAPEC_API_IMAGE`, `XTRAPEC_WEB_IMAGE`, `XTRAPEC_POSTGRES_IMAGE` | Riferimenti esatti dal manifest approvato, non tag d'esempio |
 | `EXTERNAL_POSTGRES_HOST`, `EXTERNAL_POSTGRES_PORT`, `EXTERNAL_POSTGRES_PASSWORD_FILE`, `EXTERNAL_POSTGRES_CA_FILE` | Solo Compose esterno, file privati e CA verificata |
@@ -76,6 +77,8 @@ COOKIE_SECURE=true
 APP_HTTP_PORT=8088
 APP_WEBAUTHN_RP_ID=
 APP_WEBAUTHN_ORIGIN=
+APP_ANDROID_PASSKEY_PACKAGE=
+APP_ANDROID_PASSKEY_CERT_SHA256=
 MAX_MESSAGE_BYTES=150000000
 WORKER_MODE=combined
 WORKER_IMAP_CONCURRENCY=1

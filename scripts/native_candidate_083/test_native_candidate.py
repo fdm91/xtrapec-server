@@ -1,0 +1,118 @@
+"""Static regression: exact candidate transforms, no alternate image fallback."""
+import importlib.util
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT=Path(__file__).resolve().parents[2]
+S=ROOT/"scripts/security_runtime_083"
+spec=importlib.util.spec_from_file_location("recipe", S/"prepare.py")
+recipe=importlib.util.module_from_spec(spec)
+spec.loader.exec_module(recipe)
+
+class NativeCandidateTests(unittest.TestCase):
+    def test_inventory_normalization_is_locale_independent(self):
+        # Exercise the actual shell pipeline; assert it forces C collation
+        # even if the caller uses a different LC_ALL. Never modify the lock.
+        script = (ROOT/"scripts/native_candidate_083/verify-postgres.sh").read_text()
+        line, = [s for s in script.splitlines()
+                 if s.startswith("sed -E ") and "locked-api-normalized-inventory.txt" in s]
+        self.assertIn("3b3399795bef84bb6d3c72c0f5603d80553815a2c149a04e5fdd11ec5c509c2f",script)
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            source = root/"locked-patched-api-apk-inventory.txt"
+            target = root/"locked-api-normalized-inventory.txt"
+            source.write_text("libssl3-3.5.10-r0\nlibcrypto3-3.5.10-r0\nopenssl-3.5.10-r0\nbusybox-1.37.0-r32\nbusybox-binsh-1.37.0-r32\nssl_client-1.37.0-r32\nlibpq-18.7-r0\nlibstdc++-15.2.0-r5\nlibstdc-1.0-r0\n")
+            real_sort = shutil.which("sort")
+            self.assertIsNotNone(real_sort)
+            shim = root/"sort"
+            shim.write_text('#!/bin/sh\n[ "$LC_ALL" = C ] || exit 9\nexec "$REAL_SORT" "$@"\n')
+            shim.chmod(0o700)
+            env = dict(os.environ, out=d, LC_ALL="POSIX",
+                       PATH=d+os.pathsep+os.environ["PATH"], REAL_SORT=real_sort)
+            subprocess.run(["bash","-euo","pipefail","-c",line],env=env,check=True)
+            want = sorted(source.read_text().replace("3.5.10-r0","3.5.9-r1").replace("1.37.0-r32","1.37.0-r31").splitlines())
+            self.assertEqual(target.read_text(),"\n".join(want)+"\n")
+            self.assertIn("libpq-18.7-r0",target.read_text())
+            self.assertIn("libstdc++-15.2.0-r5",target.read_text())
+
+    def test_smoke_network_override_and_negative_controls(self):
+        script=(ROOT/"scripts/build_private_candidate.sh").read_text()
+        line,=[v for v in script.splitlines() if v.startswith("printf ") and "isolated-compose.yaml" in v]
+        with tempfile.TemporaryDirectory() as d:
+            subprocess.run(["bash","-euo","pipefail","-c",line],env=dict(os.environ,work=d),check=True)
+            overlay=json.loads((Path(d)/"isolated-compose.yaml").read_text())
+        self.assertEqual(overlay,{"services":{"web":{"networks":["appnet","smoke_ingress"]}},
+                                  "networks":{"appnet":{"internal":True},"smoke_ingress":{"internal":False}}})
+        # Run the actual validation block, with a synthetic Compose JSON model.
+        begin=script.index("compose config --format json | python3 -c ")
+        end=script.index("\ncompose up -d --pull never --no-build db migrate api",begin)
+        command='compose(){ printf "%s\\n" "$FIXTURE"; }\n'+script[begin:end]
+        good={"networks":overlay["networks"],"services":{
+            name:{"networks":{"appnet":None}} for name in ("db","migrate","api","worker","web")}}
+        good["services"]["web"]["networks"]["smoke_ingress"]=None
+        good["services"]["web"]["ports"]=[{"host_ip":"127.0.0.1","published":"18088","target":8080,"protocol":"tcp"}]
+        def run(config):
+            return subprocess.run(["bash","-euo","pipefail","-c",command],
+                                  env=dict(os.environ,FIXTURE=json.dumps(config)),capture_output=True,text=True)
+        self.assertEqual(run(good).returncode,0)
+        import copy
+        for change in (
+            lambda x:x["services"]["web"]["networks"].pop("smoke_ingress"),
+            lambda x:x["services"]["api"]["networks"].update(smoke_ingress=None),
+            lambda x:x["services"]["worker"]["networks"].update(smoke_ingress=None),
+            lambda x:x["services"]["db"].update(ports=[{"target":5432}]),
+            lambda x:x["networks"]["appnet"].update(internal=False),
+            lambda x:x["networks"]["smoke_ingress"].update(internal=True),
+            lambda x:x["services"]["web"]["ports"][0].update(host_ip="0.0.0.0"),
+            lambda x:x["services"]["web"]["ports"][0].update(published="8088"),
+            lambda x:x["services"]["web"]["ports"].clear(),
+        ):
+            bad=copy.deepcopy(good);change(bad)
+            result=run(bad)
+            self.assertNotEqual(result.returncode,0,result.stdout+result.stderr)
+        self.assertIn("compose port web 8080",script)
+        self.assertIn("http://127.0.0.1:18088/api/health",script)
+
+    def test_api_keeps_frozen_libpq_and_rclone(self):
+        src=(ROOT/"backend/Dockerfile").read_text()
+        result=recipe.transform(src,"api","apk")
+        for marker in ("locked_inputs.py replay /native-inputs libpq-runtime","locked_inputs.py replay /native-inputs libpq-builder","COPY --from=rclone_build /out/rclone","cryptography-50.0.2-*.whl","libssl3-3.5.9-r9000.apk"):
+            self.assertIn(marker,result)
+        self.assertLess(result.index("libssl3-3.5.9-r9000.apk"),result.index("FROM dependencies AS qa"))
+        self.assertNotIn("LD_LIBRARY_PATH=",result)
+    def test_gateway_only_patched_wheel(self):
+        result=recipe.transform((ROOT/"push-gateway/Dockerfile").read_text(),"gateway","apk","combined-local")
+        lock=json.loads((S/"local-combined-lock.json").read_text())["artifacts"]["grpc"]
+        self.assertIn(lock["wheel_sha256"],result)
+        self.assertIn(lock["native_sha256"],result)
+        self.assertNotIn("f8465854ab700b4f85ab2abe9a18337b3b85bbbeced019567a0d963eaab94aee",result)
+        self.assertNotIn("pip download --only-binary=:all: --no-deps --dest /tmp/wheelhouse grpcio",result)
+    def test_web_and_pg_keep_nonroot(self):
+        for component,context,marker in (("web","frontend","USER nginx"),("postgres","postgres","USER postgres")):
+            result=recipe.transform((ROOT/context/"Dockerfile").read_text(),component,"apk")
+            self.assertLess(result.index("libssl3-3.5.9-r9000.apk"),result.index(marker))
+            self.assertNotIn("LD_LIBRARY_PATH=",result)
+    def test_recipe_drift_rejected(self):
+        with self.assertRaises(ValueError):
+            recipe.transform("FROM scratch\n","api","apk")
+    def test_local_guard_and_exact_candidate_gate(self):
+        s=(ROOT/"scripts/build_private_candidate.sh").read_text()
+        for marker in ("--local-native","local-guard.sh","verify-native.sh","verify-sbom.py","native-recipes-scan.json","candidate_security.py verify-archive","public_release=BLOCKED"):
+            self.assertIn(marker,s)
+        self.assertLess(s.index("verify-sbom.py"),s.index('docker save "$api" "$web" "$pg"'))
+        self.assertIn("BLOCKED: system and embedded OpenSSL remediation not complete",s)
+        self.assertNotIn("docker push ",s)
+        self.assertNotIn("docker login ",s)
+    def test_readme_channel_contract(self):
+        s=(ROOT/"README.md").read_text()
+        for marker in ("https://docs.xtrapec.it/","fdm91/xtrapec:latest","fdm91/xtrapec:stable","fdm91/xtrapec:X.X.X","fdm91/xtrapec-api","fdm91/xtrapec-web","fdm91/xtrapec-postgres","037_mobile_push","docker compose"):
+            self.assertIn(marker,s)
+        self.assertNotIn("docker run fdm91/xtrapec",s)
+
+if __name__=="__main__":
+    unittest.main()

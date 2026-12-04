@@ -14,6 +14,7 @@
 | `APP_HTTP_PORT` | Local web port, default 8088 |
 | `COOKIE_SECURE` | true with HTTPS; false only for local HTTP testing |
 | `APP_WEBAUTHN_RP_ID`, `APP_WEBAUTHN_ORIGIN` | Actual HTTPS RP domain and origin |
+| `APP_ANDROID_PASSKEY_PACKAGE`, `APP_ANDROID_PASSKEY_CERT_SHA256` | Optional Android association, empty by default; see [Mobile](mobile.md) |
 | `MAX_MESSAGE_BYTES` | Default 150,000,000 bytes; raise only after resource/proxy review |
 | `XTRAPEC_API_IMAGE`, `XTRAPEC_WEB_IMAGE`, `XTRAPEC_POSTGRES_IMAGE` | Exact approved manifest references, not example tags |
 | `EXTERNAL_POSTGRES_HOST`, `EXTERNAL_POSTGRES_PORT`, `EXTERNAL_POSTGRES_PASSWORD_FILE`, `EXTERNAL_POSTGRES_CA_FILE` | External Compose only; private files and validated CA |
@@ -76,6 +77,8 @@ COOKIE_SECURE=true
 APP_HTTP_PORT=8088
 APP_WEBAUTHN_RP_ID=
 APP_WEBAUTHN_ORIGIN=
+APP_ANDROID_PASSKEY_PACKAGE=
+APP_ANDROID_PASSKEY_CERT_SHA256=
 MAX_MESSAGE_BYTES=150000000
 WORKER_MODE=combined
 WORKER_IMAP_CONCURRENCY=1

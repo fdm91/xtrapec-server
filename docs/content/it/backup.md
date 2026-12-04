@@ -92,3 +92,16 @@ Per ogni piano registra categorie incluse/escluse, destinazione, orario/fuso, re
 I backup applicativi non esportano `rule_runs`, `rule_run_items` e `rule_run_results`; al ripristino i job transitori vengono azzerati. Un backup fisico coerente include queste tabelle. Scaricare i report richiesti prima della scadenza di sette giorni, conservarli in area autorizzata secondo policy e terminare o annullare job prima del freeze. Il ripristino dei dati non ricostruisce i report applicativi scaduti. Il decoder supporta 035 e versioni precedenti compatibili, ma il target attuale deve usare schema 036 e chiave originale.
 
 I mount di backup devono essere leggibili/scrivibili dall'UID/GID 10001 secondo lo scopo; verificare il ripristino di PostgreSQL non-root su clone prima di qualsiasi upgrade. Non cambiare chiavi o proprietari in massa.
+
+
+## Android 0.8.3
+
+Schema 037: i device/grant Android e i job di consegna sono transitori ed esclusi dall'archivio selettivo. Il ripristino isolato li elimina anche nel target; l'app deve associarsi di nuovo. Il decoder conserva compatibilità con archivi 036. Conservare separatamente chiavi e backup coerente; non ripristinare una sessione o un grant.
+
+## Integrazione dipendenze 0.8.3 — candidata privata
+
+Ripristinata la recipe completa rclone verificata sulla 0.8.2 (Go 1.27.4, OpenTelemetry 1.47.0, lock del sorgente e controllo govulncheck) e Pydantic Settings 2.14.2 con hash della wheel. La compatibilità deve essere verificata sul commit esatto 0.8.3. Non cambia la migrazione 037 né il contratto push 2. Il laboratorio OpenSSL non equivale a pacchetti runtime approvati: rimangono il blocco esplicito della build candidata, la qualificazione delle librerie e la review del gateway. Nessun digest GHCR, release o deploy attestato. Usare esclusivamente un manifest verificato e le procedure di backup/restore prima di aggiornare.
+
+## Remediation rclone 0.8.3 — candidata privata
+
+Il binario di backup conserva rclone 1.76.0, Go 1.27.4, OpenTelemetry 1.47.0 e tutti i provider. La patch e i lock verificati nel laboratorio privato aggiornano x/crypto a 0.59.0, x/sys a 0.50.0, x/term a 0.48.0, x/text a 0.44.0 e x/sync a 0.25.0; il modulo OpenPGP legacy non è ammesso. La build integrata verifica hash, grafo, binario e govulncheck senza risolvere nuove versioni; la CI confronta il binario dell'immagine API e ripete smoke, Trivy raw e SBOM. Nessun campo GUI, API, schema, permesso, configurazione o formato backup cambia; le traduzioni IT/EN restano invariate. Prima di un upgrade usare esclusivamente immagini approvate e manifest digest, verificare backup coerente e restore isolato e collaudare i provider effettivi. In caso di errore non promuovere la candidata; mantenere immagine e configurazione precedenti. Il laboratorio è passato, la nuova CI integrata è ancora da verificare. Le librerie OpenSSL incorporate, QA/DR, documentazione HTTPS e approvazioni rimangono gate obbligatori; nessun rilascio o deploy autorizzato.

@@ -1,28 +1,68 @@
 #!/usr/bin/env bash
-# GitHub-hosted disposable runner only. No registry pushes or live hosts.
+# Explicit private local native candidate; hosted path remains blocked. No registry pushes or live hosts.
 set -Eeuo pipefail
 umask 077
-[[ ${GITHUB_ACTIONS:-} == true && ${RUNNER_ENVIRONMENT:-} == github-hosted && ${GITHUB_REPOSITORY:-} == fdm91github/xtrapec && ${GITHUB_REF:-} == refs/heads/develop && $(uname -m) == x86_64 ]] || { echo 'BLOCKED: disposable GitHub AMD64 runner required'; exit 3; }
 cd "$(dirname "$0")/.."
+if [[ "${1:-}" == --local-native && "$#" = 1 ]]; then
+  bash scripts/security_runtime_083/local-guard.sh
+  test "$(readlink /proc/$$/fd/9)" = /srv/media/.xtrapec-build/server-build.lock
+  flock -n 9
+  ctx="$RUNNER_TEMP/candidate-contexts"
+  test -d "$ctx/crypto/apk" && test -d "$ctx/native/out" && test -d "$ctx/rclone/out"
+  (cd "$ctx/recipes"; sha256sum -c SHA256SUMS)
+else
+  # The hosted publisher-facing path remains explicitly blocked.
+  [[ ${GITHUB_ACTIONS:-} == true && ${RUNNER_ENVIRONMENT:-} == github-hosted && ${GITHUB_REPOSITORY:-} == fdm91github/xtrapec && ${GITHUB_REF:-} == refs/heads/develop && $(uname -m) == x86_64 ]] || { echo 'BLOCKED: disposable GitHub AMD64 runner required'; exit 3; }
+  echo "BLOCKED: system and embedded OpenSSL remediation not complete" >&2
+  exit 3
+fi
 [[ $GITHUB_SHA =~ ^[0-9a-f]{40}$ && $(git rev-parse HEAD) == "$GITHUB_SHA" && -z $(git status --porcelain) ]]
 sha256sum -c SOURCE_SHA256SUMS.txt >/dev/null
 version=$(python3 -c 'import json; print(json.load(open("frontend/package.json"))["version"])')
-[[ "$version" == 0.8.2 ]]
+[[ "$version" == 0.8.3 ]]
 out="$RUNNER_TEMP/xtrapec-candidate"; work="$RUNNER_TEMP/xtrapec-candidate-work"; mkdir "$out" "$work"
 root="$work/source"; mkdir "$root"
 git archive "$GITHUB_SHA" | tar -xf - -C "$root"
 (cd "$root"; sha256sum -c SOURCE_SHA256SUMS.txt >/dev/null)
-project="xtrapec-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+project="xtrapec-ci-${GITHUB_RUN_ID,,}-${GITHUB_RUN_ATTEMPT}"
 api="xtrapec-candidate-api:$GITHUB_SHA"; web="xtrapec-candidate-web:$GITHUB_SHA"; pg="xtrapec-candidate-postgres:$GITHUB_SHA"
 qa="xtrapec-candidate-qa:$GITHUB_SHA"; deps="xtrapec-candidate-deps:$GITHUB_SHA"
+gateway="xtrapec-candidate-gateway:$GITHUB_SHA"; gatewayqa="xtrapec-candidate-gateway-qa:$GITHUB_SHA"; gatewaydeps="xtrapec-candidate-gateway-deps:$GITHUB_SHA"
 secret_file=$(mktemp "$RUNNER_TEMP/xtrapec-env-XXXXXXXX")
-compose(){ docker compose -p "$project" --env-file "$secret_file" -f "$root/compose.prod.yaml" "$@"; }
+# Keep credential-bearing services on an internal network. Only static Nginx
+# joins a second bridge so Docker has a gateway network for loopback publishing.
+# This is a private synthetic smoke override, never a production Compose change.
+printf '%s\n' '{"services":{"web":{"networks":["appnet","smoke_ingress"]}},"networks":{"appnet":{"internal":true},"smoke_ingress":{"internal":false}}}' > "$work/isolated-compose.yaml"
+compose(){ docker compose -p "$project" --env-file "$secret_file" -f "$root/compose.prod.yaml" -f "$work/isolated-compose.yaml" "$@"; }
 cleanup(){
   local rc=$?; trap - EXIT
   if [[ -s "$secret_file" ]]; then
     if (( rc != 0 )); then
       compose ps -a > "$out/compose-ps.txt" 2>&1 || true
-      compose logs --no-color --tail 80 web > "$out/web-runtime.log" 2>&1 || true
+      # Collect only diagnostic state/logs, never the container environment.
+      # Local synthetic values must not be echoed into the transcript or report.
+      {
+        compose logs --no-color --tail 120 api migrate web || true
+        compose port web 8080 || true
+        for service in api web; do
+          cid=$(compose ps -a -q "$service" 2>/dev/null || true)
+          if [[ "$cid" =~ ^[0-9a-f]{12,64}$ ]]; then
+            printf '%s\n' "$service"
+            docker inspect --format 'status={{.State.Status}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}} restarts={{.RestartCount}} health={{json .State.Health}} ports={{json .NetworkSettings.Ports}}' "$cid" || true
+          fi
+        done
+      } 2>&1 | python3 -c '
+import sys
+from pathlib import Path
+from urllib.parse import quote, quote_plus
+keys = {"POSTGRES_PASSWORD", "APP_ENCRYPTION_KEY", "BOOTSTRAP_ADMIN_PASSWORD"}
+values = [line.partition("=")[2] for line in Path(sys.argv[1]).read_text().splitlines() if line.partition("=")[0] in keys]
+data = sys.stdin.read()
+variants = {v for value in values if value for v in (value, quote(value,safe=""), quote_plus(value))}
+for value in sorted(variants,key=len,reverse=True):
+    data = data.replace(value,"[REDACTED]")
+sys.stdout.write(data)
+' "$secret_file" > "$out/compose-failure.log" || true
     fi
     compose down --volumes --remove-orphans >/dev/null 2>&1 || rc=2
   fi
@@ -30,30 +70,45 @@ cleanup(){
   if (( rc != 0 )); then
     printf 'candidate_exit=%s\npublic_release=BLOCKED\n' "$rc" > "$out/failure.txt"
     # No incomplete or unapproved image archive is publishable.
-    rm -f "$out/images.tar.gz" "$out/status.txt" "$out/SHA256SUMS.txt"
+    rm -f "$out/images.tar.gz" "$out/gateway-image.tar.gz" "$out/status.txt" "$out/SHA256SUMS.txt"
   fi
   exit "$rc"
 }
 trap cleanup EXIT
+trap 'printf "candidate error line=%s exit=%s\n" "$LINENO" "$?" >&2' ERR
 # Pin the exact observed lab bases. A later base refresh requires a new candidate.
 resolve(){ local ref=$1; [[ "$ref" =~ @sha256:[a-f0-9]{64}$ ]]; docker pull --platform linux/amd64 "$ref" >&2; docker image inspect "$ref" >/dev/null; printf '%s\n' "$ref" >> "$out/base-digests.txt"; printf '%s' "$ref"; }
 base_arg(){ sed -n "s/^ARG $1=//p" "$root/$2/Dockerfile"; }
 py=$(resolve "$(base_arg PYTHON_BASE backend)")
-rclone=$(resolve "$(base_arg RCLONE_BASE backend)")
 node=$(resolve "$(base_arg NODE_BASE frontend)")
 nginx=$(resolve "$(base_arg NGINX_BASE frontend)")
 postgres=$(resolve "$(base_arg POSTGRES_BASE postgres)")
+gatewaybase=$(resolve "$(base_arg PYTHON_BASE push-gateway)")
 label="org.opencontainers.image.revision=$GITHUB_SHA"
-backend_build(){ docker build --platform linux/amd64 --pull=false --label "$label" --label "org.opencontainers.image.version=$version" --build-arg "PYTHON_BASE=$py" --build-arg "RCLONE_BASE=$rclone" --target "$1" -t "$2" "$root/backend"; }
+printf '{"revision":"%s","version":"%s"}\n' "$GITHUB_SHA" "$version" > "$out/candidate-identity.json"
+backend_build(){ docker buildx build --load --build-context "crypto_bundle=$ctx/crypto" --build-context "native_inputs=$ctx/native" --build-context "rclone_build=$ctx/rclone" -f "$ctx/recipes/api/Dockerfile" --platform linux/amd64 --pull=false --label "$label" --label "org.opencontainers.image.version=$version" --build-arg "PYTHON_BASE=$py" --target "$1" -t "$2" "$root/backend"; }
 backend_build dependencies "$deps" > "$out/dependencies-build.log" 2>&1 || { tail -n 30 "$out/dependencies-build.log"; exit 2; }
 backend_build qa "$qa" > "$out/qa-build.log" 2>&1 || { tail -n 30 "$out/qa-build.log"; exit 2; }
 backend_build runtime "$api" > "$out/api-build.log" 2>&1 || { tail -n 30 "$out/api-build.log"; exit 2; }
-docker build --platform linux/amd64 --pull=false --label "$label" --label "org.opencontainers.image.version=$version" --build-arg "NODE_BASE=$node" --build-arg "NGINX_BASE=$nginx" -t "$web" "$root/frontend" > "$out/web-build.log" 2>&1 || { tail -n 30 "$out/web-build.log"; exit 2; }
-docker build --platform linux/amd64 --pull=false --label "$label" --label "org.opencontainers.image.version=$version" --build-arg "POSTGRES_BASE=$postgres" -t "$pg" "$root/postgres" > "$out/postgres-build.log" 2>&1 || { tail -n 30 "$out/postgres-build.log"; exit 2; }
+docker buildx build --load --build-context "crypto_bundle=$ctx/crypto" -f "$ctx/recipes/web/Dockerfile" --platform linux/amd64 --pull=false --label "$label" --label "org.opencontainers.image.version=$version" --build-arg "NODE_BASE=$node" --build-arg "NGINX_BASE=$nginx" -t "$web" "$root/frontend" > "$out/web-build.log" 2>&1 || { tail -n 30 "$out/web-build.log"; exit 2; }
+docker buildx build --load --build-context "crypto_bundle=$ctx/crypto" -f "$ctx/recipes/postgres/Dockerfile" --platform linux/amd64 --pull=false --label "$label" --label "org.opencontainers.image.version=$version" --build-arg "POSTGRES_BASE=$postgres" -t "$pg" "$root/postgres" > "$out/postgres-build.log" 2>&1 || { tail -n 30 "$out/postgres-build.log"; exit 2; }
 # Distinguish test image from final runtime, and require common dependency ancestry.
 layers(){ docker image inspect -f '{{join .RootFS.Layers ","}}' "$1"; }
 common=$(layers "$deps"); [[ -n "$common" && $(layers "$api") == "$common,"* && $(layers "$qa") == "$common,"* ]]
-for image in "$api" "$web" "$pg"; do
+gateway_build(){ docker buildx build --load --build-context "crypto_bundle=$ctx/crypto" -f "$ctx/recipes/gateway/Dockerfile" --platform linux/amd64 --pull=false --label "$label" --label "org.opencontainers.image.version=$version" --build-arg "PYTHON_BASE=$gatewaybase" --target "$1" -t "$2" "$root/push-gateway"; }
+gateway_build dependencies "$gatewaydeps" > "$out/gateway-deps-build.log" 2>&1 || { tail -n 30 "$out/gateway-deps-build.log"; exit 2; }
+gateway_build qa "$gatewayqa" > "$out/gateway-qa-build.log" 2>&1 || { tail -n 30 "$out/gateway-qa-build.log"; exit 2; }
+gateway_build runtime "$gateway" > "$out/gateway-build.log" 2>&1 || { tail -n 30 "$out/gateway-build.log"; exit 2; }
+gateway_common=$(layers "$gatewaydeps")
+[[ -n "$gateway_common" && $(layers "$gateway") == "$gateway_common,"* && $(layers "$gatewayqa") == "$gateway_common,"* ]]
+docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777 \
+  -e PYTHONPATH=/app -v "$PWD/push-gateway/tests:/qa/push-gateway/tests:ro" \
+  -v "$PWD/backend/app/services/mobile_push_relay.py:/qa/backend/app/services/mobile_push_relay.py:ro" \
+  --entrypoint python "$gatewayqa" -m pytest -q -p no:cacheprovider /qa/push-gateway/tests > "$out/gateway-alpine-regression.log" 2>&1 || { tail -n 40 "$out/gateway-alpine-regression.log"; exit 2; }
+grep -Eq '^18 passed(, [0-9]+ warnings?)? in [0-9.]+s' "$out/gateway-alpine-regression.log"
+docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint python "$gateway" -c 'import inspect,os,importlib.util,google_crc32c,ssl,grpc; from gateway.api import app; from firebase_admin import app_check; from cryptography.hazmat.backends.openssl.backend import backend; assert os.getuid()==10001; assert "consume" in inspect.signature(app_check.verify_token).parameters; assert google_crc32c.implementation=="c" and google_crc32c.value(b"123456789")==0xe3069283; assert all(importlib.util.find_spec(x) is None for x in ("pip","ensurepip","pytest","wheel")); assert not os.path.exists("/run/secrets/push_firebase_service_account") and not os.path.exists("/run/secrets/push_registry_key"); print(ssl.OPENSSL_VERSION,backend.openssl_version_text(),grpc.__version__)' > "$out/gateway-runtime.txt"
+printf 'PASS\n' > "$out/gateway-smoke-pass.txt"
+for image in "$api" "$web" "$pg" "$gateway"; do
   [[ $(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image") == linux/amd64 ]]
   docker image inspect --format '{{index .RepoTags 0}} {{.Id}} {{index .Config.Labels "org.opencontainers.image.revision"}}' "$image" >> "$out/image-ids.txt"
 done
@@ -64,17 +119,33 @@ docker run --rm --pull never --network none --cap-drop ALL --security-opt no-new
   -e APP_ENCRYPTION_KEY=YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE= \
   -v "$PWD/backend/tests:/qa-tests:ro" --entrypoint python "$qa" -m pytest -q -p no:cacheprovider /qa-tests > "$out/alpine-regression.log" 2>&1 || { tail -n 60 "$out/alpine-regression.log"; exit 2; }
 tail -n 8 "$out/alpine-regression.log"
-grep -Eq '^395 passed, 4 skipped(, [0-9]+ warnings?)? in [0-9.]+s' "$out/alpine-regression.log"
+grep -Eq '^421 passed, 4 skipped(, [0-9]+ warnings?)? in [0-9.]+s' "$out/alpine-regression.log"
 # Runtime checks (no pip, no test dependencies, exact version and import behavior).
 docker run --rm --network none --entrypoint python "$api" -c 'import importlib.util as u,importlib.metadata as m; assert all(u.find_spec(x) is None for x in ("pip","ensurepip","pytest")); assert m.version("setuptools")=="84.2.1"; assert m.version("http-ece")=="1.2.1"; import ssl,sqlite3,zoneinfo,psycopg,cryptography,ldap3,PIL,openpyxl,webauthn,argon2,pywebpush,http_ece; from cryptography.hazmat.backends.openssl.backend import backend; print(ssl.OPENSSL_VERSION,backend.openssl_version_text(),sqlite3.sqlite_version,psycopg.pq.version(),zoneinfo.ZoneInfo("Europe/Rome"))' > "$out/api-runtime.txt"
 docker run --rm --network none --entrypoint sh "$api" -ec 'test "$(id -u):$(id -g)" = 10001:10001; openssl version; rclone version; apk info -vv' >> "$out/api-runtime.txt"
 docker run --rm --network none --entrypoint sh "$pg" -ec 'test "$(id -u)" != 0; test ! -e /usr/local/bin/gosu; id; stat -c "%u:%g %a" /var/lib/postgresql/data; postgres --version' > "$out/postgres-runtime.txt"
 grep -Eq '^postgres \(PostgreSQL\) 17\.' "$out/postgres-runtime.txt"
+# Native regression on the exact candidate and shared QA layers.
+XTRAPEC_CANDIDATE_DEPS="$deps" bash scripts/native_candidate_083/verify-native.sh "$out" "$ctx/crypto" "$api" "$web" "$pg" "$gateway" "$qa"
+cp -a "$ctx/recipes" "$out/effective-recipes"
+cp "$RUNNER_TEMP/combined-inputs.json" "$out/qualified-native-inputs.json"
+cp scripts/security_runtime_083/local-combined-lock.json "$out/native-input-lock.json"
+cp "$ctx/crypto/apk/evidence/installed.sha256" "$out/expected-apk-payload.sha256"
+cp "$ctx/crypto/vendor-input-lock.json" "$out/vendor-input-lock.json"
+cp "$ctx/crypto/wheel-native.sha256" "$out/vendor-cryptography-native.sha256"
+cp "$ctx/rclone-evidence/rclone-reuse.txt" "$out/"
+cp backend/psycopg-build/locked-inputs.json "$out/libpq-input-lock.json"
+# Refuse any occupied host smoke port before Compose starts.
+python3 - <<'PY'
+import socket
+with socket.socket() as sock:
+    sock.bind(("127.0.0.1",18088))
+PY
 # Random, disposable synthetic credentials only; never store in artifact.
 CI_DB_PASSWORD=$(python3 -c 'import secrets;print(secrets.token_hex(24))')
 CI_BOOTSTRAP_PASSWORD=$(python3 -c 'import secrets;print("Qa!aA9"+secrets.token_hex(24))')
 CI_FERNET=$(python3 -c 'import secrets,base64;print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())')
-for name in CI_DB_PASSWORD CI_BOOTSTRAP_PASSWORD CI_FERNET; do printf '::add-mask::%s\n' "${!name}"; done
+# Do not emit GitHub masking commands on the private local runner.
 cat > "$secret_file" <<EOF
 POSTGRES_DB=xtrapec
 POSTGRES_USER=xtrapec
@@ -94,11 +165,33 @@ XTRAPEC_POSTGRES_IMAGE=$pg
 EOF
 unset CI_DB_PASSWORD CI_BOOTSTRAP_PASSWORD CI_FERNET
 compose config --quiet
+# Validate the actual merged model without persisting or displaying its environment.
+compose config --format json | python3 -c '
+import json,sys
+x=json.load(sys.stdin)
+services=x["services"]
+networks=x["networks"]
+if set(services)!={"db","migrate","api","worker","web"} or set(networks)!={"appnet","smoke_ingress"}:
+    raise SystemExit("unexpected smoke services/networks")
+if networks["appnet"].get("internal") is not True or networks["smoke_ingress"].get("internal",False) is not False or any(n.get("external",False) for n in networks.values()):
+    raise SystemExit("unexpected smoke network isolation")
+for name,svc in services.items():
+    expected={"appnet","smoke_ingress"} if name=="web" else {"appnet"}
+    if set(svc.get("networks",{}))!=expected or svc.get("network_mode"):
+        raise SystemExit("unexpected smoke service network: "+name)
+    ports=svc.get("ports",[])
+    if name!="web":
+        if ports: raise SystemExit("unexpected published port: "+name)
+    elif len(ports)!=1 or ports[0].get("host_ip")!="127.0.0.1" or str(ports[0].get("published"))!="18088" or ports[0].get("target")!=8080 or ports[0].get("protocol","tcp")!="tcp":
+        raise SystemExit("unexpected smoke web binding")
+'
 compose up -d --pull never --no-build db migrate api
 mid=$(compose ps -a -q migrate); [[ -n "$mid" && $(docker wait "$mid") == 0 ]]
 compose run --rm --no-deps --pull never --entrypoint nginx web -t
 compose up -d --pull never --no-build web
-[[ $(compose port web 8080) == '127.0.0.1:18088' ]]
+[[ $(docker network inspect -f '{{.Internal}}' "${project}_appnet") == true ]]
+[[ $(docker network inspect -f '{{.Internal}}' "${project}_smoke_ingress") == false ]]
+[[ $(compose port web 8080) == '127.0.0.1:18088' ]] || { echo 'FAIL: expected loopback smoke port was not published' >&2; exit 2; }
 webid=$(compose ps -q web); [[ -n "$webid" ]]
 ready=false
 for i in $(seq 1 90); do
@@ -109,7 +202,7 @@ done
 [[ "$ready" == true ]]
 python3 - "$out/health.json" <<'PY'
 import json,sys
-x=json.load(open(sys.argv[1])); assert x['status']=='ok' and x['version']=='0.8.2',x
+x=json.load(open(sys.argv[1])); assert x['status']=='ok' and x['version']=='0.8.3',x
 PY
 for asset in index.html service-worker.js manifest.webmanifest; do
   curl -fsS --max-time 10 "http://127.0.0.1:18088/$asset" > "$work/web-$asset"
@@ -121,7 +214,7 @@ grep -iq '^Content-Security-Policy:' "$out/web-headers.txt"
 compose exec -T db sh -ec 'test "$(id -u)" != 0 && test ! -e /usr/local/bin/gosu'
 compose exec -T web sh -ec 'test "$(id -u)" != 0'
 compose exec -T api sh -ec 'test "$(id -u):$(id -g)" = 10001:10001'
-schema=$(compose exec -T db psql -U xtrapec -d xtrapec -tAc 'SELECT version_num FROM alembic_version'); [[ "$schema" == 036_rule_run_reports ]]; printf '%s\n' "$schema" > "$out/schema.txt"
+schema=$(compose exec -T db psql -U xtrapec -d xtrapec -tAc 'SELECT version_num FROM alembic_version'); [[ "$schema" == 037_mobile_push ]]; printf '%s\n' "$schema" > "$out/schema.txt"
 compose run --rm --no-deps --pull never migrate alembic upgrade head
 compose exec -T db psql -U xtrapec -d xtrapec -v ON_ERROR_STOP=1 -c 'CREATE TABLE candidate_marker (v integer); INSERT INTO candidate_marker VALUES (82);'
 compose restart db
@@ -140,13 +233,16 @@ scanner="$work/trivy"; export TRIVY_CACHE_DIR="$work/trivy-cache"
 "$scanner" image --download-db-only --timeout 10m
 "$scanner" --version > "$out/trivy-version.txt"
 "$scanner" fs --scanners vuln,secret,misconfig --ignorefile /dev/null --format json --output "$out/source-scan.json" --exit-code 0 --timeout 10m "$root"
-for component in api web postgres; do
-  case "$component" in api) image=$api;; web) image=$web;; postgres) image=$pg;; esac
+for component in api web postgres gateway; do
+  case "$component" in api) image=$api;; web) image=$web;; postgres) image=$pg;; gateway) image=$gateway;; esac
   docker save -o "$work/image.tar" "$image"
+  python3 scripts/candidate_security.py record-image "$work/image.tar" "$image" "$component" "$out" "$GITHUB_SHA" "$version"
   "$scanner" image --input "$work/image.tar" --scanners vuln,secret --ignorefile /dev/null --format json --output "$out/$component-scan.json" --exit-code 0 --timeout 10m
   "$scanner" image --input "$work/image.tar" --format cyclonedx --output "$out/$component-sbom.cdx.json" --timeout 10m
   rm "$work/image.tar"
 done
+"$scanner" fs --scanners vuln,secret,misconfig --ignorefile /dev/null --format json --output "$out/native-recipes-scan.json" --exit-code 0 --timeout 10m "$ctx/recipes"
+python3 scripts/native_candidate_083/verify-sbom.py "$out"
 python3 scripts/candidate_security.py "$out"
 # Archive only if the gate passed; image IDs are not registry manifest digests.
 while read -r tag id commit; do [[ $(docker image inspect -f '{{.Id}}' "$tag") == "$id" && "$commit" == "$GITHUB_SHA" ]]; done < "$out/image-ids.txt"
@@ -155,5 +251,9 @@ compose down --volumes --remove-orphans >/dev/null
 rm -f "$secret_file"
 printf 'commit=%s\nversion=%s\narchitecture=amd64\nrun=%s\npublic_release=BLOCKED\n' "$GITHUB_SHA" "$version" "$GITHUB_RUN_ID" > "$out/status.txt"
 docker save "$api" "$web" "$pg" | gzip -1 > "$out/images.tar.gz"
-(cd "$out"; sha256sum -- * > SHA256SUMS.txt)
+# Central gateway remains a separate private archive, never a customer release asset.
+docker save "$gateway" | gzip -1 > "$out/gateway-image.tar.gz"
+python3 scripts/candidate_security.py verify-archive "$out/images.tar.gz" "$out" "$GITHUB_SHA" "$version" api web postgres
+python3 scripts/candidate_security.py verify-archive "$out/gateway-image.tar.gz" "$out" "$GITHUB_SHA" "$version" gateway
+(cd "$out"; find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt)
 echo 'Private candidate build, Alpine regression, smoke and raw security thresholds PASS. Public release remains BLOCKED.'

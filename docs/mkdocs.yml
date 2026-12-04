@@ -61,6 +61,7 @@ nav:
   - Centro notifiche e avvisi: it/operator-notifications.md
   - Preferenze utente e notifiche per casella: it/preferences-reference.md
   - Mobile, PWA e preferenze: it/mobile.md
+  - Gateway push centrale: it/push-gateway.md
   - Storico, audit e assistenza operatore: it/operator-support.md
   - Sicurezza e cifratura: it/security.md
   - Backup e ripristino: it/backup.md
@@ -130,6 +131,7 @@ nav:
   - Notification center and alerts: en/operator-notifications.md
   - User and mailbox notification preferences: en/preferences-reference.md
   - Mobile, PWA and preferences: en/mobile.md
+  - Central push gateway: en/push-gateway.md
   - History, audit and operator support: en/operator-support.md
   - Security and encryption: en/security.md
   - Backup and restore: en/backup.md

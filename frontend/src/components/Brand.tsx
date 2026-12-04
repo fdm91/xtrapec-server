@@ -28,7 +28,7 @@ export function AppFooter({authenticated=false,admin=false}:{authenticated?:bool
   },[authenticated,admin])
   return <footer className="app-footer">
     <span>{tr('© 2026 XtraPEC')}</span>
-    {authenticated?<button className="footer-version" type="button" onClick={()=>setVersionOpen(true)}>{tr('Versione 0.8.2')}</button>:<span>{tr('Versione 0.8.2')}</span>}
+    {authenticated?<button className="footer-version" type="button" onClick={()=>setVersionOpen(true)}>{tr('Versione 0.8.3')}</button>:<span>{tr('Versione 0.8.3')}</span>}
     {authenticated&&admin&&updateAvailable&&<button className="footer-version" type="button" onClick={()=>setVersionOpen(true)}>{tr('Aggiornamento disponibile')}</button>}
     <span>{tr('Developed by FDM91')}</span>
     <img className="footer-brand" src="/xtrapec-icon.png" alt="XtraPEC"/>

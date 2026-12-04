@@ -268,3 +268,15 @@ Inventario statico dei decorator FastAPI di questa versione. Non è una matrice 
 ## Interpretazione e limiti dell'inventario
 
 Questa tabella elenca dichiarazioni statiche delle route della versione, non è un elenco di endpoint pubblici o permessi concessi a un token esterno. Verifica prefisso, metodo, dipendenze di autenticazione, schema richiesta e controlli nel servizio; alcuni percorsi appartengono esclusivamente alla GUI e richiedono sessione/CSRF e ACL effettiva. Un ID noto non autorizza la risorsa. Consulta [API](api.md) e [modelli](api-models.md). Prima di automatizzare una route testare su ambiente isolato: accesso previsto, utente estraneo, scope errato, payload malformato e revoca. Per risposte 401/403 non tentare bypass; 409 richiede verifica conflitto/stato, 422 correzione input, 413 riduzione dimensione. Un timeout non dimostra mancata mutazione. Usare riferimenti API realmente supportati e non cookie della GUI per integrazioni esterne.
+
+
+## Android 0.8.3
+
+| Method | Path | Authorization / contract |
+|---|---|---|
+| GET | /api/v1/mobile/capabilities | Discovery legacy, push false; push_contract 2 |
+| GET | /api/v1/mobile/push-status | Sessione valida; disponibilità gateway |
+| PUT | /api/v1/mobile/devices/current | Sessione, CSRF, grant e binding verificati; solo contract 2 |
+| DELETE | /api/v1/mobile/devices/current | Sessione e CSRF; revoca registrazione locale |
+
+Nessun endpoint di invio arbitrario. Vedi [note 0.8.3](release-notes.md).

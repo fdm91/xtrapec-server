@@ -136,6 +136,11 @@ def _run_cycle():
             errors+=1
             log.warning('Browser push failed: %s',type(exc).__name__);db.rollback()
         try:
+            from app.services.mobile_push import process_mobile_push
+            process_mobile_push(db)
+        except Exception as exc:
+            errors+=1;db.rollback();log.warning('Android push failed: %s',type(exc).__name__)
+        try:
             from app.services.rule_runs import worker_once as process_rule_runs
             process_rule_runs(db)
         except Exception as exc:

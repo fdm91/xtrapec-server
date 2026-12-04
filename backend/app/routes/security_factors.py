@@ -20,6 +20,7 @@ from app.routes.auth import create_authenticated_session, utc
 from app.security import decrypt_secret, encrypt_secret, token_hash, random_token, verify_password
 from app.services.auditing import audit
 from app.services.mfa import generate_totp_secret, match_counter, provisioning_uri
+from app.services.mobile_identity import expected_origins
 from app.services.strong_auth import effective_policy, fulfilled, enrolled, remaining
 from app.services.session_security import enqueue_login_notice
 from app.serializers import auth_user_out
@@ -279,7 +280,7 @@ def registration_verify(data: RegistrationFinish, request: Request,
     try:
         proof = verify_registration_response(
             credential=data.credential, expected_challenge=unb64(record.challenge),
-            expected_rp_id=rp_id, expected_origin=origin, require_user_verification=True)
+            expected_rp_id=rp_id, expected_origin=expected_origins(rp_id, origin), require_user_verification=True)
     except Exception:
         invalid(db, record)
     credential_id = b64(proof.credential_id)
@@ -337,7 +338,7 @@ def authentication_verify(data: AuthenticationFinish, request: Request, response
     try:
         proof = verify_authentication_response(credential=data.credential,
             expected_challenge=unb64(record.challenge), expected_rp_id=rp_id,
-            expected_origin=origin, credential_public_key=unb64(key.credential_public_key),
+            expected_origin=expected_origins(rp_id, origin), credential_public_key=unb64(key.credential_public_key),
             credential_current_sign_count=key.sign_count, require_user_verification=True)
     except Exception:
         invalid(db, record)

@@ -1,7 +1,7 @@
 {
   "format": 1,
-  "target": "0.8.2",
-  "schema": "036_rule_run_reports",
+  "target": "0.8.3",
+  "schema": "037_mobile_push",
   "postgres_major": 17,
   "planned_architectures": [
     "amd64"

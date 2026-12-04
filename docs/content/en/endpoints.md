@@ -268,3 +268,15 @@ Static FastAPI decorator inventory for this version. Not an authorization matrix
 ## Inventory interpretation and limits
 
 This table lists static route declarations for the version, not public endpoints or granted external token permissions. Check prefix, method, authentication dependencies, request schema and service guards; some paths are GUI-only and require session/CSRF and effective ACL. Knowing an ID does not authorize resource. See [API](api.md) and [models](api-models.md). Before automation test isolated environment: intended access, outsider, wrong scope, malformed payload and revocation. For 401/403 do not bypass; 409 inspect conflict/state, 422 correct input, 413 reduce size. Timeout does not prove no mutation. Use supported API contracts rather than GUI cookies for external integration.
+
+
+## Android 0.8.3
+
+| Method | Path | Authorization / contract |
+|---|---|---|
+| GET | /api/v1/mobile/capabilities | Legacy discovery, push false; push_contract 2 |
+| GET | /api/v1/mobile/push-status | Valid session; gateway availability |
+| PUT | /api/v1/mobile/devices/current | Session, CSRF, verified grant and binding; contract 2 only |
+| DELETE | /api/v1/mobile/devices/current | Session and CSRF; local registration revocation |
+
+No arbitrary-send endpoint. See [0.8.3 notes](release-notes.md).

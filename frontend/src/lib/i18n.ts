@@ -1,3 +1,6 @@
+// IT/EN review: native passkey association uses existing error strings; no UI copy change.
+// IT/EN review: private candidate scan/identity gate only; no UI or error string changes.
+// IT/EN review: native dependency packaging only; no new or changed UI/error strings.
 // IT/EN review: container packaging only; no new or changed UI/error strings.
 // RC3 QA REV1: review IT/EN complete; no user-facing string changes.
 /* FIX2 localization review (IT/EN): Contacts pagination reuses existing translated labels; no new UI copy. */
@@ -243,7 +246,17 @@ const localizedEnglish: Record<string, string> = {
   "v0.8.1": "v0.8.1",
   "Rifiutata": "Rejected",
   "v0.8.2": "v0.8.2",
+  "v0.8.3": "v0.8.3",
+  "Sessione Android non autorizzata": "Android session not authorized",
+  "Registrazione Android troppo grande": "Android registration too large",
+  "Registrazione Android non valida": "Invalid Android registration",
+  "Servizio push Android non disponibile": "Android push service unavailable",
+  "Registrazione Android già associata": "Android registration already associated",
+  "Limite dispositivi Android raggiunto": "Android device limit reached",
+  "mobile.push_registered": "Android push registered",
+  "mobile.push_unregistered": "Android push unregistered",
   "Versione 0.8.2": "Version 0.8.2",
+  "Versione 0.8.3": "Version 0.8.3",
   "{user} ha rifiutato con il seguente motivo:": "{user} rejected the assignment for the following reason:",
   "Versione 0.8.1": "Version 0.8.1",
   "Impossibile salvare le ultime modifiche. Chiudere comunque?": "Could not save your latest changes. Close anyway?",
@@ -2558,3 +2571,11 @@ export function useI18n() {
 export function useLocale(): Locale { return useContext(LocaleContext) }
 
 // RC2 QA REV1: revisione IT/EN completata; nessuna stringa UI modificata. / IT/EN reviewed; no UI string changes.
+
+// 0.8.3 gateway 0.1.0: no customer-facing UI changes. / Nessuna nuova stringa UI cliente; API codes documented IT/EN.
+
+// IT/EN review: private native candidate packaging and README only; no UI or error strings change.
+
+// IT/EN review: archive schema 037 startup/offline conversion alignment; existing user-facing messages and translation keys are unchanged. / Allineamento schema 037, messaggi e chiavi IT/EN invariati.
+
+// IT/EN review: official runtime dependency replacement only; no new UI or user-facing error strings. / Dipendenze runtime ufficiali, stringhe IT/EN invariate.

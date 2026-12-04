@@ -1,0 +1,65 @@
+{
+  "scope": "PRIVATE_APK_EXPERIMENT_ONLY",
+  "base": "2b26b69f3796271cc8b741b7755510127531a5b8",
+  "vendor_commit": "0f4c7e8d0f5f7cebbdc2156eca4391080b732bf2",
+  "vendor_apkbuild_blob": "ef82a74ce77981fb58cd65c438ea6dc428f7010a",
+  "fips_hook_blob": "463f0efbb085bea4fe893e7826f1a0fbf1da90b3",
+  "source_tree": "8d4faf86a1a6973421784a44317bcabd808c0d0f",
+  "pkgver": "3.5.9",
+  "pkgrel": 9000,
+  "source_run": 46274211413,
+  "patches": [
+    [
+      "auxv.patch",
+      "0b3a36c0f1b3d8e0adcf02c251374ce4d2578b0c9f4b88207bf85c5c1b58c7d8"
+    ],
+    [
+      "CVE-2026-88822.patch",
+      "50f7cc52fb146703379ca043d17e204c4fda99c684efe3db6d6f3ae1d175bd2a"
+    ],
+    [
+      "CVE-2026-88823.patch",
+      "a945077c0a978dbfe5af5e4f7174a2151466547f8fb94562f395baa7b6b7c147"
+    ],
+    [
+      "CVE-2026-95691.patch",
+      "93d8e82fdc995172a6d5cc6952491658106191bd5ac221d34596adbddfcd1afe"
+    ],
+    [
+      "CVE-2026-95692.patch",
+      "0e328604c0038de6629a29322ae5f02d2f5f5128c2625b57ca64262efab99e05"
+    ],
+    [
+      "CVE-2026-107496.patch",
+      "77d3759d279c71af59629c4a0fa82d8272a099762f2fa9e3f66d7ca5ed544157"
+    ],
+    [
+      "CVE-2026-107493.patch",
+      "d33895b66b403ba10787bf03e19686df60f0bcaa78d5a956a503a58ff38e0132"
+    ],
+    [
+      "CVE-2026-35190.patch",
+      "5576d5261268e6eaf65dfc064a10d53d0e419d21d46dc53c6706eccc76f6fad6"
+    ],
+    [
+      "CVE-2026-124709.patch",
+      "e7750c46c9b9740e414b1d52c7b5d0b318c4675531735f492992ccac76aae32a"
+    ],
+    [
+      "CVE-2026-121482.patch",
+      "e10b5e946d553f7b54bee2533c946fcc63e3702fa562eb4c4ffefd0a86809e2f"
+    ],
+    [
+      "CVE-2026-107494.patch",
+      "3d60ea1fb6d00dcc59fc6e97fb1ceb60f528aa84efa0cb1da6e2c94220153b7a"
+    ],
+    [
+      "CVE-2026-84785.patch",
+      "4320cd6ade40b37a768d5b99102e34cebfe51604b58ba86a948dc431d6776736"
+    ],
+    [
+      "CVE-2026-84786.patch",
+      "80415b0babe7eeecd2be44cb2b0d5ab88d673eef7fe9250007e8c0a2afec31f0"
+    ]
+  ]
+}

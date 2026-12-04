@@ -106,6 +106,8 @@ x-backend-env: &backend-env
   MAX_MESSAGE_BYTES: ${MAX_MESSAGE_BYTES:-150000000}
   APP_WEBAUTHN_RP_ID: ${APP_WEBAUTHN_RP_ID:-}
   APP_WEBAUTHN_ORIGIN: ${APP_WEBAUTHN_ORIGIN:-}
+  APP_ANDROID_PASSKEY_PACKAGE: ${APP_ANDROID_PASSKEY_PACKAGE:-}
+  APP_ANDROID_PASSKEY_CERT_SHA256: ${APP_ANDROID_PASSKEY_CERT_SHA256:-}
   PEC_TRUST_BUNDLE: ${PEC_TRUST_BUNDLE:-}
   PEC_HISTORICAL_BUNDLE: ${PEC_HISTORICAL_BUNDLE:-}
   PEC_TSA_BUNDLE: ${PEC_TSA_BUNDLE:-}
@@ -249,3 +251,12 @@ Verify the exact REV2 source archive and its manifest before preparing images. E
 The new API image uses Python 3.13 on Alpine and retains UID/GID `10001:10001`; runtime dependency versions are constrained to those observed in the AMD64 lab. Runtime images do not provide `pip` or `ensurepip`; the `qa` build target is for testing only, not installation. Web runs non-root Nginx on internal port `8080`; the host mapping remains `127.0.0.1:${APP_HTTP_PORT:-8088}`. A Docker/NPM proxy must reach the Web alias on `8080`, not `80`. Integrated PostgreSQL 17 starts directly as user `postgres`, without `gosu` or automatic root volume ownership repair. Do not replace images independently of their corresponding port mappings.
 
 Before upgrading, inspect the new image's actual UID/GID in a lab and compare existing PGDATA and mount ownership/modes; Docker handles fresh named volumes, while operators must provision bind mounts. Never use `chmod -R 777` or indiscriminate chown: stop on a mismatch, validate an isolated clone with a coherent DB/EML/key backup and approve targeted remediation. Preserve project, volumes and encryption key. This candidate is not approved for deployment; exact CI, image/digest, QA, restore and HTTPS documentation gates are required before release.
+
+
+## Android 0.8.3
+
+For 0.8.3 never put Firebase credentials in Compose, .env, images or repository. Native feature is included but not operational until official gateway and new APK. Additive migration 037: coherent backup and restore test before upgrade; schema 036 remains readable by decoder; no automatic downgrade. Historical 0.8.2 image digests/manifests are not valid for 0.8.3. Lab only; see [notes](release-notes.md).
+
+### Private 0.8.3 candidate — native integration
+
+The private rootless path integrates signed OpenSSL 3.5.9-r9000, Cryptography 50.0.2 with OpenSSL 4.0.3 and gRPC 1.85.4 with the BoringSSL backport, preserving locked libpq 18.7-r0 and the qualified rclone binary. Effective recipes are generated from the exact source, not experimental images; all input hashes, native/TLS/CMS/CRL tests, QA, Compose, raw scans and SBOMs are mandatory. The actual build has not yet been attested. Publisher remains blocked; `fdm91/xtrapec:latest`, `fdm91/xtrapec:stable` and `fdm91/xtrapec:X.X.X` are the requested API alias contract to qualify, not monolithic images or already published tags. Approved Compose retains separate API/Web/PostgreSQL images and exact digests. Complete documentation: [docs.xtrapec.it](https://docs.xtrapec.it/).

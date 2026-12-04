@@ -65,3 +65,16 @@ For each plan record included/excluded categories, destination, time/time zone, 
 Application backups do not export `rule_runs`, `rule_run_items` or `rule_run_results`; transient jobs are cleared on restore. A coherent physical backup includes those tables. Download needed reports before the seven-day expiry, retain them in authorized storage according to policy and finish or cancel jobs before freeze. Data recovery does not reconstruct expired application reports. The decoder supports 035 and compatible older versions, but the current target must use schema 036 and the original key.
 
 Backup mounts must be readable/writable by UID/GID 10001 as appropriate; verify non-root PostgreSQL recovery on a clone before any upgrade. Do not mass-change keys or ownership.
+
+
+## Android 0.8.3
+
+Schema 037: Android device grants and delivery jobs are transient and excluded from selective archives. Isolated restore clears them on the target too; the app must enroll again. Decoder retains schema 036 compatibility. Preserve coherent backups and keys separately; never restore a session or grant.
+
+## Dependency integration 0.8.3 — private candidate
+
+Restore the full rclone recipe tested on 0.8.2 (Go 1.27.4, OpenTelemetry 1.47.0, source lock and govulncheck) and Pydantic Settings 2.14.2 with verified wheel hash. Compatibility must be checked on the exact 0.8.3 commit. Migration 037 and push contract 2 are unchanged. The OpenSSL source experiment is not an approved runtime package: the candidate-build hold, library qualification and gateway review remain mandatory. No GHCR digest, release or deployment is attested. Use only a verified manifest and the documented backup/restore procedures before upgrading.
+
+## rclone remediation 0.8.3 — private candidate
+
+The backup binary retains rclone 1.76.0, Go 1.27.4, OpenTelemetry 1.47.0 and all providers. The private lab's verified patch and locks update x/crypto to 0.59.0, x/sys to 0.50.0, x/term to 0.48.0, x/text to 0.44.0 and x/sync to 0.25.0; legacy OpenPGP is prohibited. The integrated build checks hashes, graph, binary and govulncheck without resolving new versions; CI compares the actual API image binary and repeats smoke, raw Trivy and SBOM. No GUI field, API, schema, permission, configuration or backup format changes; Italian and English UI strings remain unchanged. Before upgrading use only approved images and digest manifests, verify coherent backup and isolated restore, and test actual providers. On failure do not promote the candidate; retain previous image and configuration. The lab passed; the new integrated CI remains unverified. Embedded OpenSSL libraries, QA/DR, HTTPS documentation and approvals remain mandatory gates; no release or deployment is authorized.

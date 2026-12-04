@@ -61,3 +61,11 @@ Correct narrowest cause and verify on test case. For data/send outcomes prioriti
 Do not directly edit assignments, jobs or audit in PostgreSQL; use authorized actions and see [reports](rule-executions.md) and [rejection](assignment-rejection.md).
 
 With the new Web check alias/internal port 8080 and file modes; a 502 does not justify root startup. If PGDATA is inaccessible, stop the plan and verify UID/GID on a clone, never live chown.
+
+## Android passkeys
+
+Native association is optional and empty by default. Before enabling or disabling, verify permitted alternative factors, actual APK signer and HTTPS DAL. Do not change RP ID, delete passkeys or disable TLS/MFA to resolve an error. See [Mobile](mobile.md) for settings, verification and rollback.
+
+### Startup and PEC archive encryption — schema 037
+
+Version 0.8.3 requires PostgreSQL schema `037_mobile_push` at startup. The archive guard recognises this revision while retaining authenticated marker validation and refusal of unverified archives, obsolete or unknown runtime schemas. The offline `python -m app.cli.encrypt_pec_archive` converter also recognises revision 037 alongside the explicitly supported earlier encrypted schemas. Never edit `alembic_version` manually, create or remove the marker, or bypass these checks. If conversion is required, verify a coherent backup, stop all writers, perform the dry run and only then follow the documented backup-confirmed procedure. Verify migration, startup, health, integrity and rollback on a clone before production.

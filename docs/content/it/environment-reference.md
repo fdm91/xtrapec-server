@@ -51,6 +51,8 @@ I valori seguenti sono estratti dal modello `Settings` di questa versione. Il de
 | `MAX_MESSAGE_BYTES` | `int` | `150000000` | `ge=1048576` | Limite applicativo messaggio in byte; distinto da limiti HTTP e provider. Verificare RAM e EML completo. |
 | `APP_WEBAUTHN_RP_ID` | `str` | `''` | — | Dominio RP senza schema o porta, coerente con origin e certificato. Cambiarlo può rendere inutilizzabili passkey esistenti. |
 | `APP_WEBAUTHN_ORIGIN` | `str` | `''` | — | Origin HTTPS esatta, senza path; includere porta non standard se presente. Vuoto: non abilitare passkey senza configurazione. |
+| `APP_ANDROID_PASSKEY_PACKAGE` | `str` | `''` | — | Vuoto disabilita; `it.xtrapec.android` per app ufficiale, `it.xtrapec.android.test` solo laboratorio. Richiede anche fingerprint, HTTPS canonico e cookie Secure. |
+| `APP_ANDROID_PASSKEY_CERT_SHA256` | `str` | `''` | — | Impronta pubblica SHA-256 del certificato di firma APK, 64 caratteri hex oppure 32 ottetti separati da `:`. Non usare il certificato TLS o la chiave di upload Play. |
 
 ## Variabili di orchestrazione (non sono Settings backend)
 
