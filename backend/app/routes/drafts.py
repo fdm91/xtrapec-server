@@ -58,6 +58,27 @@ def owned(db, draft_id, user):
     return draft
 
 
+def _draft_revision(draft):
+    timestamp = draft.updated_at
+    if timestamp is not None and timestamp.tzinfo is None:
+        # SQLite development fixtures return naive UTC; PostgreSQL is aware.
+        timestamp = timestamp.replace(tzinfo=timezone.utc)
+    return (draft.status, draft.owner_id, draft.mailbox_id, draft.reply_message_id,
+            draft.forward_message_id, draft.shared_group_id, timestamp)
+
+
+def _lock_draft_for_mutation(db, draft, user):
+    # All writers take the origin/lease lock first (if any), then the draft
+    # row. Refresh under lock to reject concurrent edits, sharing changes,
+    # attachment changes, deletes or a competing send before any side effect.
+    revision = _draft_revision(draft)
+    current = db.scalar(select(Draft).where(Draft.id == draft.id)
+                        .with_for_update().execution_options(populate_existing=True))
+    if current is None or current.status != 'draft' or _draft_revision(current) != revision:
+        raise HTTPException(409, 'Bozza non disponibile')
+    return owned(db, current.id, user)
+
+
 @router.get('/share-groups/{message_id}')
 def draft_share_groups(message_id:str,user:User=Depends(current_user),db:OrmSession=Depends(get_db)):
     from app.models import Message,Mailbox
@@ -178,8 +199,7 @@ def update_draft(draft_id: str, data: DraftIn, request: Request,
     from app.models import Message
     from app.services.draft_sharing import check_share
     check_share(db,user,box,db.get(Message,data.reply_message_id) if data.reply_message_id else None,data.shared_group_id)
-    row=db.scalar(select(Draft).where(Draft.id==draft_id).with_for_update().execution_options(populate_existing=True))
-    if not row or row.status!='draft':raise HTTPException(409,'Bozza gia in invio o inviata')
+    row = _lock_draft_for_mutation(db, row, user)
     if row.owner_id!=user.id and row.shared_group_id!=data.shared_group_id:raise HTTPException(403,'Solo il proprietario può cambiare la condivisione')
     if row.reply_message_id and (row.reply_message_id!=data.reply_message_id or row.mailbox_id!=data.mailbox_id):raise HTTPException(409,'Origine della risposta non modificabile')
     if row.forward_message_id!=data.forward_message_id:raise HTTPException(409,'Origine dell’inoltro non modificabile')
@@ -198,8 +218,7 @@ def add_attachment(draft_id: str, data: AttachmentIn, request: Request,
     row = owned(db, draft_id, user)
     from app.services.draft_sharing import require_attachment_edit
     require_attachment_edit(db,user,request,row)
-    if row.status != 'draft':
-        raise HTTPException(409, 'Bozza bloccata')
+    row = _lock_draft_for_mutation(db, row, user)
     files = list(db.scalars(select(DraftAttachment).where(DraftAttachment.draft_id == draft_id)))
     filename, media_type, content = decode_attachment(data)
     if data.client_digest:
@@ -215,6 +234,7 @@ def add_attachment(draft_id: str, data: AttachmentIn, request: Request,
     item = DraftAttachment(id=attachment_id, draft_id=draft_id, filename=filename,
                            content_type=media_type, size_bytes=len(content), stored_path=path)
     db.add(item)
+    row.updated_at = datetime.now(timezone.utc)
     audit(db, 'draft.attachment_added', user, request=request, mailbox_id=row.mailbox_id,
           details={'draft_id': draft_id, 'filename': filename, 'size_bytes': len(content)})
     db.commit()
@@ -227,13 +247,13 @@ def remove_attachment(draft_id: str, attachment_id: str, request: Request,
     draft = owned(db, draft_id, user)
     from app.services.draft_sharing import require_attachment_edit
     require_attachment_edit(db,user,request,draft)
-    if draft.status != 'draft':
-        raise HTTPException(409, 'Bozza bloccata')
+    draft = _lock_draft_for_mutation(db, draft, user)
     item = db.get(DraftAttachment, attachment_id)
     if not item or item.draft_id != draft_id:
         raise HTTPException(404, 'Allegato non trovato')
     path = item.stored_path
     db.delete(item)
+    draft.updated_at = datetime.now(timezone.utc)
     audit(db, 'draft.attachment_deleted', user, request=request, mailbox_id=draft.mailbox_id,
           details={'draft_id': draft_id, 'attachment_id': attachment_id})
     db.commit()
@@ -254,8 +274,7 @@ def delete_draft(draft_id: str, request: Request, user: User = Depends(current_u
         from app.models import MessageReplyLease
         locked_message(db,draft.reply_message_id)
         if active_lease(db,db.get(MessageReplyLease,draft.reply_message_id,populate_existing=True)):raise HTTPException(409,'PEC già assegnata o bloccata')
-    if draft.status != 'draft':
-        raise HTTPException(409, 'Bozza in invio o inviata')
+    draft = _lock_draft_for_mutation(db, draft, user)
     files = list(db.scalars(select(DraftAttachment).where(DraftAttachment.draft_id == draft_id)))
     # ORM bulk delete because SQLite test databases may have FK pragma off.
     for item in files:
@@ -286,8 +305,7 @@ def send_draft(draft_id: str, request: Request, user: User = Depends(current_use
     reference,_=authorize_send(db,box,user,request,draft.recipients,draft.cc,draft.bcc,draft.in_reply_to,draft.reply_message_id,reply_token)
     if not box.active:
         raise HTTPException(409, 'Casella disattivata')
-    if draft.status != 'draft':
-        raise HTTPException(409, 'Bozza gia inviata o in verifica')
+    draft = _lock_draft_for_mutation(db, draft, user)
     files_db = list(db.scalars(select(DraftAttachment).where(DraftAttachment.draft_id == draft_id)))
     files = [(f.filename, f.content_type, resolve_eml(f.stored_path).read_bytes()) for f in files_db]
     from app.services.signatures import selected_signature,rendered_body
@@ -309,6 +327,9 @@ def send_draft(draft_id: str, request: Request, user: User = Depends(current_use
                                bcc=draft.bcc, subject=draft.subject, body=draft.body_text,
                                in_reply_to=reference, files=files,reply_message_id=draft.reply_message_id,reply_token=reply_token,signature_id=draft.signature_id,body_html=draft.body_html,forward_message_id=draft.forward_message_id)
     except Exception:
+        # The sending claim was already committed. Roll back a failed DB
+        # transaction before persisting the conservative uncertain outcome.
+        db.rollback()
         draft.status = 'uncertain'
         db.commit()
         raise

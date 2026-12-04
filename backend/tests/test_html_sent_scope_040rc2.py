@@ -160,3 +160,47 @@ def test_forwarded_receipt_does_not_inherit_stale_assignment(lab,smtp):
     default_sent_assignments(db,box,sent,alice,forward_message_id=receipt.id)
     assert assigned_principals(db,sent)['group_ids']==[]
     denied(db,bob,sent)
+
+
+
+def test_partial_smtp_submission_reports_refused_count(lab, monkeypatch):
+    db,admin,alice,bob,box,group,original,req,_=lab
+    full_send(db,alice,box)
+    sent_messages=[]
+    class Server:
+        def send_message(self, message, **kwargs):
+            sent_messages.append(message.as_bytes())
+            return {'refused@example.org': (550, b'Rejected')}
+    @contextmanager
+    def connect(_):
+        yield Server()
+    monkeypatch.setattr('app.services.connections.smtp_connect', connect)
+    result=send_outbound(db,box,alice,req[0],to=['receiver@example.org','refused@example.org'],
+                         cc=[],bcc=[],subject='Partial',body='Synthetic')
+    assert result['smtp_refused_count']==1
+    assert result['delivery_status']=='partial'
+    assert len(sent_messages)==1
+
+
+def test_draft_mutation_rejects_stale_revision(lab, smtp):
+    from datetime import datetime, timedelta, timezone
+    from sqlalchemy import update
+    from app.routes.drafts import _lock_draft_for_mutation
+    db,admin,alice,bob,box,group,original,req,_=lab
+    full_send(db,alice,box)
+    data=DraftIn(mailbox_id=box.id,to=['receiver@example.org'],subject='Old',body='Original')
+    saved=create_draft(data,req[0],alice,db)
+    stale=db.get(Draft,saved['id'])
+    assert stale.subject=='Old'
+    # Simulate a committed change not refreshed into this identity map.
+    db.execute(update(Draft).where(Draft.id==stale.id).values(
+        subject='New',updated_at=datetime.now(timezone.utc)+timedelta(seconds=1)
+    ).execution_options(synchronize_session=False))
+    db.commit()
+    with pytest.raises(HTTPException) as exc:
+        _lock_draft_for_mutation(db,stale,alice)
+    assert exc.value.status_code==409
+    assert not smtp
+    db.rollback()
+    assert db.get(Draft,saved['id']).subject=='New'
+    assert db.get(Draft,saved['id']).status=='draft'

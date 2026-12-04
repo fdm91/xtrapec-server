@@ -181,3 +181,11 @@ In Personal, mark received PEC handled/unhandled from the list, multi-selection 
 
 - Incomplete or ambiguous FETCH responses and EML size mismatches against RFC822.SIZE do not advance the IMAP cursor; import resumes at the same UID. A missing UID is skipped only after an exact search confirms its absence. This also applies to additional and archive folders.
 - The send response includes `smtp_refused_count`, the number of recipients refused by the SMTP server; this is not a PEC delivery receipt. The UI distinguishes partial from complete SMTP submissions and advises checking outcomes before retrying, with no automatic resends.
+
+### Concorrenza bozze
+
+Modifica, eliminazione, allegati e invio serializzano le operazioni sulla riga della bozza dopo il controllo del blocco risposta. Una revisione cambiata durante la richiesta restituisce HTTP 409 senza invio SMTP; ricaricare la bozza. Aggiunta e rimozione allegati aggiornano la revisione. Un errore dopo la prenotazione dell'invio mantiene l'esito prudenziale `uncertain`, senza ritentare automaticamente.
+
+### Draft concurrency
+
+Editing, deletion, attachments and sending serialize operations on the draft row after reply-lock checks. A revision changed during the request returns HTTP 409 without SMTP submission; reload the draft. Adding or removing attachments updates its revision. An error after claiming a send retains the conservative `uncertain` outcome, without automatic retries.
