@@ -57,3 +57,7 @@ Prepared upstream texts and preliminary notices in `LICENSES/` and `THIRD_PARTY_
 ### Collection for 0.8.3 (2026-12-03)
 
 Collected root license texts of 238 Go modules, all six npm runtime package notices, and installed Python/Nginx notices. The versioned collection retains 328 distinct texts and component/version inventories. LGPL-3.0 `cloudsoda/sddl` statically linked into rclone requires corresponding source and rebuild/relink instructions. Other corresponding-source and native/system license obligations remain to be completed; collection is not redistribution approval. No runtime change.
+
+### Source and notice collection update (2026-12-04)
+
+The 0.8.3 private server candidate now has four locally staged source archives covering 82 exact Alpine runtime/inherited recipe revisions, 238 linked Go modules, retained additional Go build inputs and selected Python/native sources. The isolated rclone rebuild with a modified LGPL-3.0 library passed. A versioned supplemental collection preserves 504 original notice files (728 references) byte-for-byte; the exact upstream http_ece 1.2.1 MIT text is included separately, and et_xmlfile/openpyxl notices are in the supplement. No runtime change or public release. The source archives and notices must be reconciled against the exact first stable 1.0.0 artifacts and actually made available to recipients where required; native/embedded notice review and release delivery remain open.

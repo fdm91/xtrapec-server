@@ -40,3 +40,5 @@ See [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) for the scope and the re
 ## Versioned collected notices / Avvisi raccolti per versione
 
 [0.8.3 collection](0.8.3/README.md): 328 distinct collected texts with component/version mapping and inventory, including Go, npm and installed Python/Nginx notices. Incomplete pending corresponding-source and native/system review. / Raccolta incompleta in attesa di sorgenti corrispondenti e revisione nativa/di sistema.
+
+[Supplemental upstream notices for 0.8.3](0.8.3/upstream-notices.zip) / [Supplemento avvisi upstream](0.8.3/README.md). Original texts and index; exact release delivery remains pending.
