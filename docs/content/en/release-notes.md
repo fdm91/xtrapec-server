@@ -138,3 +138,12 @@ Editing, deletion, attachments and sending serialize operations on the draft row
 ### Pre-stable review — strong authentication (2026-12-04)
 
 Factor changes are serialized per user. After first enrollment, an older session without a verified strong factor must sign in again before changing MFA or passkeys. Enrollment of a genuinely missing required factor remains possible; TOTP confirmation invalidates other pending TOTP setup requests. Removal invalidates outstanding enrollment requests and rechecks the effective policy. No schema migration. Added HTTP and concurrent PostgreSQL regression tests; results pending CI.
+
+
+### Pre-stable review — LDAP, receipts and push (2026-12-04)
+
+Synchronization requires a complete successful LDAP paged search with a paging control on every page. Referrals, incomplete results, duplicate DNs and missing paging controls block reconciliation without applying changes. Automatic referrals are disabled for bind and search: credentials are never forwarded to unconfigured hosts. If the directory returns references to other naming contexts, narrow the BaseDNs and filters to a scope served by the configured primary/secondary. Verify paging and large groups against a test directory.
+
+The daticert.xml parser rejects DTDs and declared entities at XML parser level regardless of encoding, preserving the 256 kB limit and original EML bytes. Signed receipt matching requires unambiguous references and a recipient: absent values do not establish valid evidence. Android push registration rejects duplicate JSON fields and malformed structures before contacting the gateway. No dependency, schema migration or valid client contract changes.
+
+Synthetic regressions added; CI results pending and actual directory/provider testing remains required.

@@ -94,3 +94,32 @@ def test_historical_receipt_exact_candidate(env,tmp_path):
         assert reconcile_one(db,rec,True)=='linked' and rec.outbound_message_id==out.id
         assert out.delivery_status=='delivered'
         assert reconcile_one(db,rec,True)=='already_linked'
+
+
+@pytest.mark.parametrize('encoding',['utf-8','utf-16','utf-16-le','utf-16-be'])
+def test_daticert_parser_rejects_dtd_in_every_encoding(encoding):
+    from email.message import EmailMessage
+    from app.services.mime import parse_daticert_xml, get_display_message
+    from app.services.receipts import extract_receipt
+    from app.services.receipt_signature import _signed_matches
+    valid = '<?xml version="1.0"?><postacert tipo="accettazione"><msgid>test@example.invalid</msgid><consegna>a@example.invalid</consegna></postacert>'
+    forbidden = '<?xml version="1.0"?><!DOCTYPE postacert [<!ENTITY x "test@example.invalid">]><postacert tipo="accettazione"><msgid>&x;</msgid><consegna>a@example.invalid</consegna></postacert>'
+    for xml, allowed in ((valid,True),(forbidden,False)):
+        data=xml.encode(encoding)
+        message=EmailMessage()
+        message.set_content('Synthetic receipt')
+        message.add_attachment(data,maintype='application',subtype='xml',filename='daticert.xml')
+        assert (parse_daticert_xml(data) is not None)==allowed
+        result=extract_receipt(message.as_bytes())
+        assert (result is not None)==allowed
+        if allowed:
+            assert _signed_matches(result,result)
+            assert not _signed_matches(result,{**result,'recipient':None})
+            assert not _signed_matches({**result,'original_message_id':None},{**result,'original_message_id':None})
+    outer=EmailMessage()
+    outer.set_content('Outer')
+    transport=forbidden.replace('accettazione','posta-certificata')
+    outer.add_attachment(transport.encode(encoding),maintype='application',subtype='xml',filename='daticert.xml')
+    inner=EmailMessage();inner.set_content('Inner')
+    outer.add_attachment(inner,filename='postacert.eml')
+    assert not get_display_message(outer.as_bytes())['is_pec_transport']

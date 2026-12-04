@@ -250,6 +250,7 @@ const localizedEnglish: Record<string, string> = {
   "Sessione Android non autorizzata": "Android session not authorized",
   "Registrazione Android troppo grande": "Android registration too large",
   "Registrazione Android non valida": "Invalid Android registration",
+  "Sincronizzazione LDAP non riuscita": "LDAP synchronization failed",
   "Servizio push Android non disponibile": "Android push service unavailable",
   "Registrazione Android già associata": "Android registration already associated",
   "Limite dispositivi Android raggiunto": "Android device limit reached",

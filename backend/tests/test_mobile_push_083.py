@@ -192,3 +192,16 @@ def test_grant_expiry_and_legacy_backup_schema(monkeypatch):
     assert relay.verify_grant(GRANT,BINDING).timestamp()==expiry
     monkeypatch.setattr(relay,'_request',lambda *a:(200,{'contract':2,'valid':True,'expires_at':expiry+10*86400}))
     with pytest.raises(relay.InvalidGrant):relay.verify_grant(GRANT,BINDING)
+
+
+def test_registration_rejects_duplicate_fields_and_deep_json(env):
+    db,u,other,box,msg,s,acl,c,verify,delivery=env
+    headers={'X-CSRF-Token':CSRF,'Content-Type':'application/json'}
+    duplicate='{"contract":2,"grant":"'+GRANT+'","grant":"'+GRANT+'","binding":"'+BINDING+'"}'
+    for raw in (duplicate,'['*1010+']'*1010):
+        response=c.put('/api/v1/mobile/devices/current',headers=headers,
+                       cookies={'mp_session':COOKIE},content=raw)
+        assert response.status_code==422 and GRANT not in response.text
+    verify.assert_not_called()
+    delivery.assert_not_called()
+    assert db.scalar(select(MobilePushDevice)) is None

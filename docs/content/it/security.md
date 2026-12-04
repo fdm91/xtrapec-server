@@ -87,3 +87,8 @@ La versione 0.8.3 richiede lo schema PostgreSQL `037_mobile_push` per l'avvio. I
 ## Aggiornamento input runtime
 
 **Aggiornamento sicurezza 3 dicembre 2026 (candidata privata):** input ufficiali Alpine 3.24 firmati, OpenSSL 3.5.10-r0 e BusyBox 1.37.0-r32; Cryptography 51.0.0 con OpenSSL 4.1.1 e pyOpenSSL 26.5.1. Replay offline sui quattro runtime precedenti e probe di compatibilità Python superati. Il nuovo percorso privato congela SHA256, firme APK e payload nativi, riutilizza gRPC/BoringSSL, libpq e rclone qualificati; non riusa le vecchie librerie custom. Build completa, test CMS/CRL/legacy, PostgreSQL, scansione raw e QA della nuova candidata obbligatori; non ancora eseguiti. Nessun cambiamento delle funzionalità, schema 037, configurazione o dati. Nessuna pubblicazione o aggiornamento live. Le versioni custom citate nello storico sono quelle della precedente candidata bloccata dal refresh del 3 dicembre.
+
+
+## Revisione pre-stable: input non fidati
+
+Il parser di daticert.xml rifiuta DTD ed entità dichiarate a livello XML indipendentemente dalla codifica, mantenendo il limite di 256 kB; non modifica gli EML originali. La corrispondenza tra ricevuta firmata ed evidenza attesa richiede riferimenti e destinatario non ambigui: valori assenti non sono attestazioni valide. La registrazione push Android rifiuta campi JSON duplicati e strutture malformate prima di contattare il gateway. Nessuna modifica alle dipendenze, alla migrazione o al contratto dei client validi.

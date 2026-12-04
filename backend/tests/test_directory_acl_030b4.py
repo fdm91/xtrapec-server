@@ -138,3 +138,55 @@ def test_ldap_login_rejects_unbound_and_uses_directory(environment,monkeypatch):
     response=client.post('/api/v1/auth/login',json={'username':'ldapalice','password':'secret-password'})
     assert response.status_code==200
     assert response.json()['user']['username']=='ldapalice'
+
+
+def test_ldap_paging_complete_and_no_referral(monkeypatch):
+    from types import SimpleNamespace
+    from app.services import ldap_directory as service
+    from unittest.mock import Mock
+    cfg = SimpleNamespace(transport='ldaps', port=636, host='dc.example.invalid',
+                          bind_dn='cn=reader,dc=example,dc=invalid')
+    server, connect = Mock(), Mock()
+    monkeypatch.setattr(service, 'Server', server)
+    monkeypatch.setattr(service, 'Connection', connect)
+    service.connection(cfg, password='synthetic-only')
+    assert server.call_args.kwargs['allowed_referral_hosts'] == []
+    assert server.call_args.kwargs['use_ssl'] is True
+    assert connect.call_args.kwargs['auto_referrals'] is False
+    assert connect.call_args.kwargs['read_only'] is True
+
+    def entry(n):
+        return {'type':'searchResEntry', 'dn':f'cn=user{n},dc=example,dc=invalid', 'attributes':{}}
+
+    def page(cookie):
+        return {'result':0, 'referrals':None,
+                'controls':{service.PAGED_CONTROL:{'value':{'cookie':cookie}}}}
+
+    class Directory:
+        def __init__(self, pages):
+            self.pages=iter(pages)
+            self.calls=[]
+        def search(self, **kw):
+            self.calls.append(kw)
+            self.result,self.response=next(self.pages)
+            return bool(self.response)
+
+    def collect(conn):
+        return service.collect_directory(conn,'dc=example,dc=invalid','(objectClass=person)',['cn'],'subtree')
+
+    complete=Directory([(page(b'next'),[entry(1)]),(page(b''),[entry(2)])])
+    assert collect(complete)==[entry(1),entry(2)]
+    assert [c['paged_cookie'] for c in complete.calls]==[None,b'next']
+    assert all(c['paged_criticality'] for c in complete.calls)
+    assert collect(Directory([(page(b''),[])]))==[]
+    incomplete=[
+        ({'result':4},[entry(2)]),
+        ({'result':0},[entry(2)]),
+        ({**page(b''),'referrals':['ldap://other.invalid']},[entry(2)]),
+        (page(b''),[{'type':'searchResRef','uri':['ldap://other.invalid']}]),
+        (page(b'next'),[]),
+        (page(b''),[entry(1)]),
+    ]
+    for bad in incomplete:
+        with pytest.raises(ValueError):
+            collect(Directory([(page(b'next'),[entry(1)]),bad]))

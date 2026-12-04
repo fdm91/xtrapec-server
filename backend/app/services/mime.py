@@ -115,18 +115,28 @@ def _inline_images(message: Message) -> dict:
     return found
 
 
+class _NoDtdTreeBuilder(ET.TreeBuilder):
+    def doctype(self, name, pubid, system):
+        raise ET.ParseError('DTD prohibited')
+
+
+def parse_daticert_xml(content: bytes):
+    """Reject DTDs/entities at parser level, regardless of XML encoding."""
+    if not content or len(content) > XML_LIMIT:
+        return None
+    try:
+        return ET.fromstring(content, parser=ET.XMLParser(target=_NoDtdTreeBuilder()))
+    except (ET.ParseError, UnicodeError, LookupError, ValueError):
+        return None
+
+
 def _is_transport(message: Message) -> bool:
     for part in message.walk():
         if part.is_multipart() or (part.get_filename() or '').casefold() != 'daticert.xml':
             continue
         content = part.get_payload(decode=True) or b''
-        if len(content) > XML_LIMIT or b'<!DOCTYPE' in content.upper() or b'<!ENTITY' in content.upper():
-            continue
-        try:
-            root = ET.fromstring(content)
-        except ET.ParseError:
-            continue
-        if root.tag.rsplit('}', 1)[-1].lower() == 'postacert' and (root.get('tipo') or '').lower() == 'posta-certificata':
+        root = parse_daticert_xml(content)
+        if root is not None and root.tag.rsplit('}', 1)[-1].lower() == 'postacert' and (root.get('tipo') or '').lower() == 'posta-certificata':
             return True
     return False
 

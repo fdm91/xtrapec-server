@@ -79,3 +79,8 @@ Mappa `sAMAccountName`, `givenName`, `sn`, `mail`, gruppi `cn` e membership `mem
 ## Testa connessione LDAP nella 0.8.0
 
 Salva prima configurazione e credenziali. Il pulsante Testa connessione LDAP usa la configurazione salvata, effettua bind con TLS verificato e restituisce esito generico. Non sincronizza, non prova i BaseDN/filtri o le password degli utenti, non espone il segreto bind. Verifica poi separatamente sincronizzazione e login con identità di test. Se il test fallisce, non cambiare filtro alla cieca: prima controlla DNS, porta, TLS, CA e bind.
+
+
+## Completezza della sincronizzazione
+
+La sincronizzazione richiede una ricerca LDAP paginata completa, con esito positivo e controllo di paginazione su ogni pagina. Referral, risultati incompleti, DN duplicati e risposte senza controllo bloccano la riconciliazione senza applicare modifiche. I referral automatici sono disabilitati anche durante il bind: nessuna credenziale viene inoltrata a host non configurati. Se la directory restituisce riferimenti ad altri naming context, restringere BaseDN e filtri a un ambito servito dal primario/secondario. Verificare anche la paginazione dei gruppi numerosi su una directory di prova.

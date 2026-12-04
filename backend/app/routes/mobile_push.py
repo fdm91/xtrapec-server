@@ -65,6 +65,15 @@ def push_status(request:Request,user:User=Depends(current_user),db:OrmSession=De
     return {'contract':relay.CONTRACT,'push':relay.ready()}
 
 
+def unique_registration_fields(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError('duplicate field')
+        result[key] = value
+    return result
+
+
 async def grant_input(request:Request):
     # No FastAPI/Pydantic echo of bearer credentials in validation errors.
     raw = bytearray()
@@ -73,13 +82,13 @@ async def grant_input(request:Request):
             if len(raw)+len(part)>2048:
                 raise HTTPException(413,'Registrazione Android troppo grande')
             raw.extend(part)
-        body=json.loads(raw)
+        body=json.loads(raw, object_pairs_hook=unique_registration_fields)
         if (not isinstance(body,dict) or set(body)!={'contract','grant','binding'}
                 or type(body['contract']) is not int or body['contract']!=relay.CONTRACT
                 or not relay.valid_grant(body['grant'],body['binding'])):
             raise ValueError()
         return body['grant'],body['binding']
-    except (ValueError,TypeError,UnicodeError):
+    except (ValueError,TypeError,UnicodeError,RecursionError):
         raise HTTPException(422,'Registrazione Android non valida') from None
     finally:
         raw[:] = b'\0'*len(raw)

@@ -7,7 +7,7 @@ Unsigned or forged notification data must not be presented as legal proof.
 """
 from email import policy
 from email.parser import BytesParser
-import xml.etree.ElementTree as ET
+from app.services.mime import parse_daticert_xml
 from sqlalchemy import select, func, or_
 from app.models import Message, PecReceipt
 from app.services.auditing import audit
@@ -37,13 +37,8 @@ def extract_receipt(raw: bytes) -> dict | None:
         if part.is_multipart() or (part.get_filename() or '').lower() != 'daticert.xml':
             continue
         xml = part.get_payload(decode=True) or b''
-        if len(xml) > 256000 or b'<!DOCTYPE' in xml.upper() or b'<!ENTITY' in xml.upper():
-            return None
-        try:
-            root = ET.fromstring(xml)
-        except ET.ParseError:
-            return None
-        if xml_local(root.tag) != 'postacert':
+        root = parse_daticert_xml(xml)
+        if root is None or xml_local(root.tag) != 'postacert':
             return None
         event = (root.get('tipo') or '').strip().lower()
         if event not in RECEIPT_TYPES:

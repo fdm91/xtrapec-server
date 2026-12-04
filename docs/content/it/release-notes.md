@@ -138,3 +138,12 @@ Modifica, eliminazione, allegati e invio serializzano le operazioni sulla riga d
 ### Revisione pre-stable — autenticazione forte (04/12/2026)
 
 Le modifiche ai fattori sono serializzate per utente. Dopo la prima registrazione, una sessione precedente priva di un fattore forte verificato deve effettuare nuovamente l'accesso prima di modificare MFA o passkey. È possibile completare l'iscrizione di un fattore obbligatorio realmente mancante; la conferma TOTP invalida le altre richieste TOTP di configurazione. La rimozione invalida le richieste di iscrizione ancora aperte e verifica nuovamente la policy effettiva. Nessuna migrazione dello schema. Test di regressione HTTP e PostgreSQL concorrente aggiunti; esito da confermare in CI.
+
+
+### Revisione pre-stable — LDAP, ricevute e push (04/12/2026)
+
+La sincronizzazione richiede una ricerca LDAP paginata completa, con esito positivo e controllo di paginazione su ogni pagina. Referral, risultati incompleti, DN duplicati e risposte senza controllo bloccano la riconciliazione senza applicare modifiche. I referral automatici sono disabilitati anche durante il bind: nessuna credenziale viene inoltrata a host non configurati. Se la directory restituisce riferimenti ad altri naming context, restringere BaseDN e filtri a un ambito servito dal primario/secondario. Verificare anche la paginazione dei gruppi numerosi su una directory di prova.
+
+Il parser di daticert.xml rifiuta DTD ed entità dichiarate a livello XML indipendentemente dalla codifica, mantenendo il limite di 256 kB; non modifica gli EML originali. La corrispondenza tra ricevuta firmata ed evidenza attesa richiede riferimenti e destinatario non ambigui: valori assenti non sono attestazioni valide. La registrazione push Android rifiuta campi JSON duplicati e strutture malformate prima di contattare il gateway. Nessuna modifica alle dipendenze, alla migrazione o al contratto dei client validi.
+
+Test sintetici aggiunti, risultati CI da verificare; collaudo con directory e provider reali ancora necessario.

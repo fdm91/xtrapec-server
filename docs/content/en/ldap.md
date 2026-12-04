@@ -82,3 +82,8 @@ Map `sAMAccountName`, `givenName`, `sn`, `mail`, group `cn` and membership `memb
 ## LDAP connection test in 0.8.0
 
 Save configuration and credentials first. The LDAP connection test uses saved settings, performs verified-TLS bind and returns a generic result. It does not synchronize, test BaseDN/filters or user passwords, or expose bind secret. Then separately verify synchronization and test-identity login. If test fails do not blindly change filters: first check DNS, port, TLS, CA and bind.
+
+
+## Synchronization completeness
+
+Synchronization requires a complete successful LDAP paged search with a paging control on every page. Referrals, incomplete results, duplicate DNs and missing paging controls block reconciliation without applying changes. Automatic referrals are disabled for bind and search: credentials are never forwarded to unconfigured hosts. If the directory returns references to other naming contexts, narrow the BaseDNs and filters to a scope served by the configured primary/secondary. Verify paging and large groups against a test directory.
