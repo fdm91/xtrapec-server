@@ -2173,6 +2173,7 @@ const localizedEnglish: Record<string, string> = {
   "YOUR WORKSPACE": "YOUR WORKSPACE",
   "allegati già salvati nella bozza verranno inclusi nell'invio.": "attachments already saved in the draft will be included when sending.",
   "azienda@pec.it": "azienda@pec.it",
+  "nome@pec.it": "name@pec.it",
   "caselle a gestione controllata": "controlled-access mailboxes",
   "destinatario@pec.it": "destinatario@pec.it",
   "di": "of",

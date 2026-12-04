@@ -56,3 +56,7 @@ For one mailbox define one positive and two negative cases: e.g. subject contain
 ## Run a rule on history
 
 Follow the [full procedure](rule-executions.md), separate from normal inbound processing. Explicit inclusion of processed items can change assignments and state. Cancellation does not undo committed changes.
+
+## Personal mode — simplification in development for 1.0.0
+
+In Personal, mark received PEC handled/unhandled from the list, multi-selection or reader without operator confirmation or mandatory note. SMTP reply does not change the handled state automatically or show a handling prompt; messages can still be marked manually. Drafts are personal, without group sharing; assignment, claim and the corresponding filter do not apply. Audit, ACLs, receipt protection, workflow permissions and reply locks preventing concurrent sends are retained. Enterprise still requires confirmation and an operator note for ordinary managed actions; its existing post-reply workflow is unchanged. No schema change.

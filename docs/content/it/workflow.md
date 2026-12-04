@@ -56,3 +56,7 @@ Definisci per una sola casella un caso positivo e due negativi: per esempio ogge
 ## Eseguire una regola sullo storico
 
 Seguire la [procedura completa](rule-executions.md), distinta dalla normale catena inbound. L’inclusione esplicita di elementi già lavorati può modificare stato e assegnazioni. Annullare non ripristina le modifiche confermate.
+
+## Modalità Personal — semplificazione in sviluppo per 1.0.0
+
+In Personal si può segnare una PEC ricevuta come gestita/non gestita dalla lista, dalla selezione multipla o dal dettaglio senza conferma operatore e senza nota obbligatoria. La risposta SMTP non cambia automaticamente lo stato e non apre una richiesta di gestione: la PEC può essere marcata manualmente. Le bozze sono personali, senza condivisione a gruppi; assegnazione, presa in carico e relativo filtro non si applicano. Rimangono audit, ACL, protezione delle ricevute, permessi di modifica e blocchi di risposta contro invii concorrenti. In Enterprise conferme e note operatore restano obbligatorie per le normali azioni di gestione; il flusso post-risposta esistente non cambia. Nessuna modifica di schema.
