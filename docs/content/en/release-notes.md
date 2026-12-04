@@ -124,3 +124,8 @@ The 0.8.3 private server candidate now has four locally staged source archives c
 ## Personal mode — simplification in development for 1.0.0
 
 In Personal, mark received PEC handled/unhandled from the list, multi-selection or reader without operator confirmation or mandatory note. SMTP reply does not change the handled state automatically or show a handling prompt; messages can still be marked manually. Drafts are personal, without group sharing; assignment, claim and the corresponding filter do not apply. Audit, ACLs, receipt protection, workflow permissions and reply locks preventing concurrent sends are retained. Enterprise still requires confirmation and an operator note for ordinary managed actions; its existing post-reply workflow is unchanged. No schema change.
+
+### IMAP and SMTP reliability
+
+- Incomplete or ambiguous FETCH responses and EML size mismatches against RFC822.SIZE do not advance the IMAP cursor; import resumes at the same UID. A missing UID is skipped only after an exact search confirms its absence. This also applies to additional and archive folders.
+- The send response includes `smtp_refused_count`, the number of recipients refused by the SMTP server; this is not a PEC delivery receipt. The UI distinguishes partial from complete SMTP submissions and advises checking outcomes before retrying, with no automatic resends.

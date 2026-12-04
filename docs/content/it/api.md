@@ -55,3 +55,8 @@ Nuove route /api/v1/mobile/capabilities, /push-status, PUT/DELETE /devices/curre
 ## Gestione PEC in modalità Personal (sviluppo 1.0.0)
 
 `PATCH /api/v1/messages/{id}/state` con `{"state":"managed"}` e `POST /api/v1/messages/batch/actions` con `{"message_ids":["id"],"action":"managed"}` sono validi in modalità `private` senza `note` e `confirmed`. In Enterprise e nelle modalità non determinate il server continua a richiedere `confirmed:true` e `note` non vuota per `managed` (422). La verifica della modalità persistita avviene lato server; non è un'opzione inviata dal client. Tutte le ACL, CSRF, atomicità batch, esclusione ricevute e posta inviata restano in vigore. In Personal `state=unassigned` e rifiuto assegnazione sono negati; la lista dei gruppi disponibili per una bozza è vuota e la condivisione a gruppi è vietata. `manage-after-reply` resta compatibile ma non è invocato automaticamente dal frontend Personal.
+
+### Affidabilità IMAP e invio SMTP
+
+- Un FETCH incompleto, ambiguo o con dimensione EML diversa da RFC822.SIZE non avanza il cursore IMAP; l'importazione riprende dallo stesso UID. Un UID mancante viene saltato solo dopo una ricerca esatta che ne conferma l'assenza. Vale anche per cartelle aggiuntive e archivio.
+- La risposta di invio include `smtp_refused_count`, numero di destinatari rifiutati dal server SMTP; non rappresenta una ricevuta PEC. L'interfaccia distingue l'invio parziale dal completo e invita a verificare gli esiti prima di ritentare, senza reinvii automatici.

@@ -124,3 +124,8 @@ Per la candidata privata server 0.8.3 sono stati predisposti quattro archivi loc
 ## Modalità Personal — semplificazione in sviluppo per 1.0.0
 
 In Personal si può segnare una PEC ricevuta come gestita/non gestita dalla lista, dalla selezione multipla o dal dettaglio senza conferma operatore e senza nota obbligatoria. La risposta SMTP non cambia automaticamente lo stato e non apre una richiesta di gestione: la PEC può essere marcata manualmente. Le bozze sono personali, senza condivisione a gruppi; assegnazione, presa in carico e relativo filtro non si applicano. Rimangono audit, ACL, protezione delle ricevute, permessi di modifica e blocchi di risposta contro invii concorrenti. In Enterprise conferme e note operatore restano obbligatorie per le normali azioni di gestione; il flusso post-risposta esistente non cambia. Nessuna modifica di schema.
+
+### Affidabilità IMAP e invio SMTP
+
+- Un FETCH incompleto, ambiguo o con dimensione EML diversa da RFC822.SIZE non avanza il cursore IMAP; l'importazione riprende dallo stesso UID. Un UID mancante viene saltato solo dopo una ricerca esatta che ne conferma l'assenza. Vale anche per cartelle aggiuntive e archivio.
+- La risposta di invio include `smtp_refused_count`, numero di destinatari rifiutati dal server SMTP; non rappresenta una ricevuta PEC. L'interfaccia distingue l'invio parziale dal completo e invita a verificare gli esiti prima di ritentare, senza reinvii automatici.

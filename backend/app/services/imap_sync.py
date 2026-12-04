@@ -33,17 +33,37 @@ def _imap_response_integer(connection, key: str) -> int:
     return int(raw)
 
 
+def _search_response(connection, criterion: str) -> list[int]:
+    status, data = connection.uid('search', None, 'UID', criterion)
+    if status != 'OK':
+        raise RuntimeError('IMAP UID SEARCH failed')
+    # An explicit empty SEARCH response is b''; a missing untagged response
+    # (None) is not evidence that a message disappeared.
+    if not data or len(data) != 1 or not isinstance(data[0], bytes):
+        raise RuntimeError('Missing IMAP UID SEARCH response')
+    tokens = data[0].split()
+    if any(not re.fullmatch(rb'[0-9]+', token) for token in tokens):
+        raise RuntimeError('Invalid IMAP UID SEARCH response')
+    uids = [int(token) for token in tokens]
+    if any(uid < 1 or uid > 4294967295 for uid in uids):
+        raise RuntimeError('Invalid IMAP UID SEARCH response')
+    return uids
+
+
 def _search_uids(connection, lower: int, upper: int | None) -> list[int]:
     if upper is not None and lower > upper:
         return []
     criterion = f'{lower}:{upper if upper is not None else "*"}'
-    status, data = connection.uid('search', None, 'UID', criterion)
-    if status != 'OK':
-        raise RuntimeError('IMAP UID SEARCH failed')
-    # IMAP may interpret a lower:* range backwards when the mailbox is empty;
-    # always enforce the lower AND upper bounds on the returned UIDs.
-    return sorted(uid for uid in (int(v) for v in (data[0] or b'').split())
-                  if uid >= lower and (upper is None or uid <= upper))
+    # IMAP may interpret a lower:* range backwards; enforce both bounds.
+    return sorted(set(uid for uid in _search_response(connection, criterion)
+                      if uid >= lower and (upper is None or uid <= upper)))
+
+
+def _confirm_uid_absent(connection, uid: int):
+    # A successful FETCH without requested data is ambiguous. Advance only
+    # after a second, exact UID SEARCH confirms that the message was expunged.
+    if _search_response(connection, f'{uid}:{uid}'):
+        raise RuntimeError(f'Incomplete IMAP FETCH for UID {uid}; cursor retained')
 
 
 def _fetch_metadata(connection, uid: int):
@@ -54,7 +74,8 @@ def _fetch_metadata(connection, uid: int):
     data = b' '.join(part[0] if isinstance(part, tuple) else part
                      for part in (parts or []) if isinstance(part, (bytes, tuple)))
     if not data.strip():
-        return None  # Expunged between SEARCH and FETCH.
+        _confirm_uid_absent(connection, uid)
+        return None  # Confirmed expunged between SEARCH and FETCH.
     size = re.search(rb'\bRFC822\.SIZE\s+(\d+)', data, re.IGNORECASE)
     internal = re.search(rb'\bINTERNALDATE\s+"([^"\r\n]+)"', data, re.IGNORECASE)
     if not size or not internal:
@@ -66,14 +87,20 @@ def _fetch_metadata(connection, uid: int):
     return int(size.group(1)), received
 
 
-def _fetch_eml(connection, uid: int):
+def _fetch_eml(connection, uid: int, expected_size: int | None = None):
     status, parts = connection.uid('fetch', str(uid), '(BODY.PEEK[])')
     if status != 'OK':
         raise RuntimeError(f'IMAP BODY.PEEK FETCH failed for UID {uid}')
-    for part in (parts or []):
-        if isinstance(part, tuple) and isinstance(part[1], bytes):
-            return part[1]
-    return None  # Expunged since metadata FETCH.
+    bodies = [part[1] for part in (parts or [])
+              if isinstance(part, tuple) and len(part) == 2 and isinstance(part[1], bytes)]
+    if not bodies:
+        _confirm_uid_absent(connection, uid)
+        return None  # Confirmed expunged since metadata FETCH.
+    if len(bodies) != 1 or not bodies[0] or (
+        expected_size is not None and len(bodies[0]) != expected_size
+    ):
+        raise RuntimeError(f'Invalid IMAP EML size or literal for UID {uid}; cursor retained')
+    return bodies[0]
 
 
 def _ingest_batch(db: Session, connection, box: Mailbox, validity: str, uids: list[int]) -> int:
@@ -96,7 +123,7 @@ def _ingest_batch(db: Session, connection, box: Mailbox, validity: str, uids: li
             # Fail closed: never silently discard a historical PEC or advance
             # the UID cursor beyond it. Admin must raise MAX_MESSAGE_BYTES.
             raise RuntimeError(f'Message UID {uid} exceeds configured MAX_MESSAGE_BYTES')
-        raw = _fetch_eml(connection, uid)
+        raw = _fetch_eml(connection, uid, expected_size=size)
         if raw is None:
             box.next_uid = uid + 1
             db.commit()

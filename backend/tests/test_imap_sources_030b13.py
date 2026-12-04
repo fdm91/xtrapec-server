@@ -238,3 +238,28 @@ def test_provider_resent_copy_correlates_app_sent_without_inventing_operator(env
     assert db.scalar(select(MessageImapLocation).where(MessageImapLocation.message_id==original.id))
     assert original.created_by_id==admin.id
     assert len(db.scalars(select(Message).where(Message.mailbox_id==box.id)).all())==1
+
+
+
+def test_additional_folder_truncated_eml_retains_cursor(env, monkeypatch):
+    db, admin, box = env
+    import app.services.imap_extra as extra
+    monkeypatch.setattr(extra, 'store_eml', lambda *args: '/tmp/pec13-retry.eml')
+    folder = configure_folders(db, box.id, [
+        FolderMappingIn(remote_name='Clienti/PEC', kind='inbound')], policy='none')[0]
+    db.commit()
+
+    class Truncated(Imap):
+        def uid(self, cmd, *args):
+            status, data = super().uid(cmd, *args)
+            if cmd == 'fetch' and 'BODY.PEEK[]' in args[-1]:
+                return 'OK', [(b'1 BODY[]', self.raw[:-1]), b')']
+            return status, data
+
+    with pytest.raises(RuntimeError, match='Invalid IMAP EML'):
+        sync_folder(db, Truncated(), box, folder)
+    assert folder.next_uid == 1
+    assert folder.initial_sync_completed_at is None
+    assert db.scalar(select(MessageImapLocation.id)) is None
+    assert sync_folder(db, Imap(), box, folder)[0] == 1
+    assert folder.next_uid == 2

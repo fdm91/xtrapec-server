@@ -163,4 +163,4 @@ def send_outbound(db, box, user, request, *, to, cc, bcc, subject, body,
         db.commit()
         raise HTTPException(502, {'error': 'Esito SMTP incerto: verificare presso il gestore prima di ritentare',
                                   'message_id': msg.id}) from exc
-    return {**message_out(msg),'reply_message_id':reply_message_id if not refused else None, 'warning': 'Invio SMTP non equivale a ricevuta PEC valida'}
+    return {**message_out(msg),'reply_message_id':reply_message_id if not refused else None, 'smtp_refused_count':len(refused), 'warning': 'Invio SMTP non equivale a ricevuta PEC valida'}

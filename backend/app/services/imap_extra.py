@@ -44,7 +44,7 @@ def _import_folder_batch(db, connection, box, folder, validity, uids, *, archive
         size, received_at = metadata
         if size > get_settings().max_message_bytes:
             raise RuntimeError('IMAP folder message exceeds MAX_MESSAGE_BYTES')
-        raw = _fetch_eml(connection, uid)
+        raw = _fetch_eml(connection, uid, expected_size=size)
         if raw is None:
             folder.next_uid = uid + 1
             db.commit()

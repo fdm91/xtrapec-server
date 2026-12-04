@@ -787,7 +787,7 @@ function Compose({ boxes, initialBox, onClose, notify, onSent, seed, privateMode
       const id=await queueSave(payload)
       await attach(id)
       let replyId:string|null=null
-      if(send){const result=await post<{reply_message_id?:string|null}>(`/drafts/${id}/send`,{reply_token:seed?.reply_token||null});replyId=result.reply_message_id||null;notify('PEC inviata al server SMTP. Attendere le ricevute di accettazione e consegna.')}
+      if(send){const result=await post<{reply_message_id?:string|null; smtp_refused_count?:number; delivery_status?:string}>(`/drafts/${id}/send`,{reply_token:seed?.reply_token||null});replyId=result.reply_message_id||null;notify((result.smtp_refused_count??0)>0||result.delivery_status==='partial'?'Invio SMTP parziale: uno o più destinatari rifiutati. Verificare gli esiti prima di ritentare.':'PEC inviata al server SMTP. Attendere le ricevute di accettazione e consegna.')}
       else notify('Bozza salvata, allegati compresi')
       onClose();onSent(replyId)
     }catch(e){notify(e instanceof Error?e.message:'Salvataggio fallito');if(closing&&window.confirm(tr('Impossibile salvare le ultime modifiche. Chiudere comunque?')))onClose()}

@@ -2047,6 +2047,7 @@ const localizedEnglish: Record<string, string> = {
   "Ovunque": "Anywhere",
   "PEC": "PEC",
   "PEC Aziendale": "Company PEC",
+  "Invio SMTP parziale: uno o più destinatari rifiutati. Verificare gli esiti prima di ritentare.": "Partial SMTP submission: one or more recipients were refused. Check the outcomes before retrying.",
   "PEC inviata al server SMTP. Attendere le ricevute di accettazione e consegna.": "PEC submitted to the SMTP server. Wait for acceptance and delivery receipts.",
   "PERSONALIZATION": "PERSONALIZATION",
   "Pagina precedente": "Previous page",

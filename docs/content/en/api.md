@@ -55,3 +55,8 @@ Public no-store `GET /api/v1/mobile/capabilities`: contract 1, push=false, push_
 ## Personal PEC handling (1.0.0 development)
 
 `PATCH /api/v1/messages/{id}/state` with `{"state":"managed"}` and `POST /api/v1/messages/batch/actions` with `{"message_ids":["id"],"action":"managed"}` are valid in `private` mode without `note` or `confirmed`. In Enterprise and unknown modes the server still requires `confirmed:true` and a nonblank `note` for `managed` (422). Persisted installation mode is enforced server-side, not supplied by the client. All ACLs, CSRF, batch atomicity, receipt and outbound exclusions remain. In Personal, `state=unassigned` and assignment rejection are denied; available draft-sharing groups are empty and group sharing is forbidden. `manage-after-reply` remains compatible but is not called automatically by the Personal frontend.
+
+### IMAP and SMTP reliability
+
+- Incomplete or ambiguous FETCH responses and EML size mismatches against RFC822.SIZE do not advance the IMAP cursor; import resumes at the same UID. A missing UID is skipped only after an exact search confirms its absence. This also applies to additional and archive folders.
+- The send response includes `smtp_refused_count`, the number of recipients refused by the SMTP server; this is not a PEC delivery receipt. The UI distinguishes partial from complete SMTP submissions and advises checking outcomes before retrying, with no automatic resends.
