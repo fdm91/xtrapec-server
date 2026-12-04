@@ -17,12 +17,14 @@ router = APIRouter(prefix='/drafts', tags=['Drafts'])
 def out(db, draft,user=None):
     from app.models import AccessGroup,Mailbox
     from app.services.draft_sharing import can_edit
-    group=db.get(AccessGroup,draft.shared_group_id) if draft.shared_group_id else None
+    from app.services.installation import mode
+    shared_group_id = None if mode(db) == 'private' else draft.shared_group_id
+    group=db.get(AccessGroup,shared_group_id) if shared_group_id else None
     files = list(db.scalars(select(DraftAttachment).where(DraftAttachment.draft_id == draft.id)))
     return {'id': draft.id, 'owner_id': draft.owner_id, 'mailbox_id': draft.mailbox_id,
             'to': draft.recipients, 'cc': draft.cc, 'bcc': draft.bcc,
             'subject': draft.subject, 'body': draft.body_text, 'body_html':draft.body_html,'forward_message_id':draft.forward_message_id,'in_reply_to': draft.in_reply_to,
-            'status': draft.status, 'updated_at': draft.updated_at,'reply_message_id':draft.reply_message_id,'signature_id':draft.signature_id,'shared_group_id':draft.shared_group_id,'shared_group_name':group.name if group else None,
+            'status': draft.status, 'updated_at': draft.updated_at,'reply_message_id':draft.reply_message_id,'signature_id':draft.signature_id,'shared_group_id':shared_group_id,'shared_group_name':group.name if group else None,
             'can_edit':bool(user and can_edit(db,user,db.get(Mailbox,draft.mailbox_id),draft)), 'can_delete':bool(user and draft.owner_id==user.id),
             'attachments': [{'id': x.id, 'filename': x.filename, 'content_type': x.content_type,
                              'size_bytes': x.size_bytes} for x in files]}
@@ -34,6 +36,9 @@ def owned(db, draft_id, user):
     from app.services.draft_sharing import check_share
     draft = db.get(Draft, draft_id)
     if not draft:raise HTTPException(404,'Bozza non trovata')
+    from app.services.installation import mode
+    if mode(db) == 'private' and draft.owner_id != user.id:
+        raise HTTPException(404,'Bozza non trovata')
     msg=db.get(Message,draft.reply_message_id) if draft.reply_message_id else None
     try:
         if draft.owner_id!=user.id and (not draft.shared_group_id or not msg):
@@ -82,6 +87,9 @@ def list_drafts(paginated: bool = False, offset: int = Query(default=0, ge=0),
     query=select(Draft).where(Draft.status=='draft',or_(
         and_(Draft.owner_id==user.id,Draft.reply_message_id.is_(None),Draft.mailbox_id.in_(full_ids),or_(Draft.forward_message_id.is_(None),Draft.forward_message_id.in_(visible))),
         and_(Draft.reply_message_id.in_(visible),Draft.mailbox_id.in_(read_ids),or_(Draft.owner_id==user.id,Draft.shared_group_id.in_(group_scope)))))
+    from app.services.installation import mode
+    if mode(db) == 'private':
+        query = query.where(Draft.owner_id == user.id)
     if mailbox_id:
         query = query.where(Draft.mailbox_id == mailbox_id)
     if attachments == 'with':

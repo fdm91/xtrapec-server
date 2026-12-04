@@ -68,7 +68,7 @@ def check_request(db,user,path,method):
              rel[:2] in (['auth','impersonation'],) or rel[:3]==['auth','policies','groups'] or
              (first=='users' and 'revoke-ldap-cache' in rel) or
              (first=='mailboxes' and any(s in ('grants','group-grants','assignable-principals','operators') for s in rel[1:])) or
-             (first=='messages' and any(s in ('assign','assignments','claim') for s in rel[1:])) or
+             (first=='messages' and any(s in ('assign','assignments','claim','reject-assignment') for s in rel[1:])) or
              (first=='retirement' and rel[1:2]!=['user']) or
              (first=='composition' and len(rel)>2 and rel[1] in ('bcc','signatures') and rel[2]=='group') or
              (first=='contacts' and rel[1:2] in (['shared'],['shared-settings']) and method!='GET'))

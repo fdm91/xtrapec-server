@@ -119,3 +119,74 @@ def test_private_archive_mode_and_binding(lab,tmp_path,monkeypatch):
                 assert dest.scalar(select(func.count()).select_from(MailboxGrant).where(MailboxGrant.private_binding))==2
                 assert dest.get(MailboxRole,'builtin-readonly') is not None
         target.dispose()
+
+
+# 1.0.0 Personal workflow: direct route regressions using persisted installation mode.
+@pytest.mark.parametrize('actor',['owner','bound'])
+def test_personal_managed_without_operator_note(lab, actor):
+    from app.routes.messages import set_state,batch_actions,manage_after_reply
+    from app.schemas import StateIn,BatchActionIn
+    from app.models import AuditEvent
+    db,admin,(alice,bob),(a,b),messages=lab
+    user=admin if actor=='owner' else alice
+    req=MagicMock();req.client.host='127.0.0.1'
+    first,last=messages[0],messages[3]
+    assert set_state(last.id,StateIn(state='managed'),req,user,db)['workflow_state']=='managed'
+    event=db.scalars(select(AuditEvent).where(AuditEvent.message_id==last.id,AuditEvent.action=='message.state_changed')).all()[-1]
+    assert event.details['note']==''
+    assert batch_actions(BatchActionIn(message_ids=[first.id,last.id],action='unmanaged'),req,user,db)['updated']==2
+    assert batch_actions(BatchActionIn(message_ids=[first.id,last.id],action='managed'),req,user,db)['updated']==2
+    assert first.workflow_state==last.workflow_state=='managed'
+    set_state(last.id,StateIn(state='unmanaged'),req,user,db)
+    last.replied_at=datetime.now(timezone.utc);db.commit()
+    assert manage_after_reply(last.id,req,user,db)=={'ok':True}
+    assert last.workflow_state=='managed'
+    assert all(e.details.get('note','')=='' for e in db.scalars(select(AuditEvent).where(AuditEvent.message_id==last.id,AuditEvent.action=='message.state_changed')))
+
+
+def test_personal_atomic_and_permissions(lab):
+    from app.routes.messages import set_state,batch_actions
+    from app.schemas import StateIn,BatchActionIn
+    from app.models import PecReceipt
+    from app.dependencies import extra_permission
+    db,admin,(alice,bob),(a,b),messages=lab
+    req=MagicMock();req.client.host='127.0.0.1'
+    first,outbound,foreign,last=messages
+    for other,code in [(foreign,403),(outbound,409)]:
+        with pytest.raises(HTTPException) as err:
+            batch_actions(BatchActionIn(message_ids=[last.id,other.id],action='managed'),req,alice,db)
+        assert err.value.status_code==code
+        assert last.workflow_state=='unmanaged'
+    db.add(PecReceipt(receipt_message_id=first.id,receipt_type='accettazione'));db.commit()
+    with pytest.raises(HTTPException) as err:
+        batch_actions(BatchActionIn(message_ids=[last.id,first.id],action='managed'),req,alice,db)
+    assert err.value.status_code==409 and last.workflow_state=='unmanaged'
+    with pytest.raises(HTTPException) as err:
+        set_state(foreign.id,StateIn(state='managed'),req,alice,db)
+    assert err.value.status_code==403
+    alice.role='readonly';db.flush()
+    assert not extra_permission(db,alice,a,'workflow')
+    assert not mailbox_permissions(db,alice,a)[1]
+    with pytest.raises(HTTPException) as err:
+        set_state(last.id,StateIn(state='managed'),req,alice,db)
+    assert err.value.status_code==403
+
+
+def test_personal_business_actions_denied(lab):
+    from app.routes.messages import reject_assignment,AssignmentRejectionIn
+    from app.services.draft_sharing import eligible_groups,check_share
+    db,admin,(alice,bob),(a,b),messages=lab
+    req=MagicMock();req.client.host='127.0.0.1'
+    with pytest.raises(HTTPException) as err:
+        check_request(db,alice,f'/api/v1/messages/{messages[0].id}/reject-assignment','POST')
+    assert err.value.status_code==403
+    with pytest.raises(HTTPException) as err:
+        reject_assignment(messages[0].id,AssignmentRejectionIn(reason='synthetic'),req,alice,db)
+    assert err.value.status_code==403
+    with pytest.raises(HTTPException) as err:
+        list_messages(state='unassigned',user=admin,db=db)
+    assert err.value.status_code==403
+    assert eligible_groups(db,alice,a,messages[0])==[]
+    with pytest.raises(HTTPException) as err:
+        check_share(db,alice,a,messages[0],'synthetic-group')
+    assert err.value.status_code==403

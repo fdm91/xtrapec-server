@@ -125,6 +125,8 @@ def list_messages(mailbox_id: str | None = None, direction: str | None = None,
     if direction in {'inbound', 'outbound'}:
         query = query.where(Message.direction == direction)
     if state == 'unassigned':
+        from app.services.installation import require_enterprise
+        require_enterprise(db)
         from app.services.assignments import unassigned_predicate, managed_controlled_scope
         query = query.where(Message.direction == 'inbound', Message.workflow_state == 'unmanaged',
                             Message.mailbox_id.in_(managed_controlled_scope(db,user)), unassigned_predicate(),
@@ -458,6 +460,8 @@ class AssignmentRejectionIn(BaseModel):
 
 @router.post('/{message_id}/reject-assignment')
 def reject_assignment(message_id:str,payload:AssignmentRejectionIn,request:Request,user:User=Depends(current_user),db:OrmSession=Depends(get_db)):
+    from app.services.installation import require_enterprise
+    require_enterprise(db)
     from app.services.assignments import rejection_metadata,assignment_metadata,replace_assignments
     from app.services.reply_leases import locked_message,active_lease
     from app.models import MessageReplyLease
@@ -503,6 +507,13 @@ def require_message_write(db: OrmSession, user: User, msg: Message):
     return box
 
 
+def require_managed_confirmation(db, state, confirmed, note):
+    """Personal workflow requires no operator attestation; all other modes fail closed."""
+    from app.services.installation import mode
+    if state == 'managed' and mode(db) != 'private' and (not confirmed or not (note or '').strip()):
+        raise HTTPException(422, 'Conferma e nota operatore obbligatorie')
+
+
 def apply_message_state(db, msg, user, request, state, note=None):
     old = msg.workflow_state
     msg.workflow_state = state
@@ -516,7 +527,9 @@ def manage_after_reply(message_id:str,request:Request,user:User=Depends(current_
     if not msg:raise HTTPException(404,'Messaggio non trovato')
     require_message_write(db,user,msg)
     if msg.direction!='inbound' or not msg.replied_at or msg.workflow_state!='unmanaged':raise HTTPException(409,'Stato PEC cambiato: ricaricare il messaggio')
-    apply_message_state(db,msg,user,request,'managed','Conferma gestione dopo risposta SMTP')
+    from app.services.installation import mode
+    note = None if mode(db) == 'private' else 'Conferma gestione dopo risposta SMTP'
+    apply_message_state(db,msg,user,request,'managed',note)
     db.commit()
     return {'ok':True}
 
@@ -529,8 +542,7 @@ def set_state(message_id: str, payload: StateIn, request: Request,
     require_message_write(db, user, msg)
     if msg.direction != 'inbound':
         raise HTTPException(409, 'Lo stato operativo e previsto solo per le PEC ricevute')
-    if payload.state == 'managed' and (not payload.confirmed or not (payload.note or '').strip()):
-        raise HTTPException(422, 'Conferma e nota operatore obbligatorie')
+    require_managed_confirmation(db, payload.state, payload.confirmed, payload.note)
     apply_message_state(db, msg, user, request, payload.state, payload.note)
     db.commit()
     return current_message_outputs(db,[msg])[0]
@@ -557,6 +569,8 @@ def message_history(message_id: str, limit: int = 100, offset: int = 0,
 @router.post('/batch/actions')
 def batch_actions(payload: BatchActionIn, request: Request,
                   user: User = Depends(current_user), db: OrmSession = Depends(get_db)):
+    # Validate mode-specific policy before locking or mutating any message.
+    require_managed_confirmation(db, payload.action, payload.confirmed, payload.note)
     # Permission, receipt and label checks complete BEFORE the first write.
     locked = {m.id:m for m in db.scalars(select(Message).where(Message.id.in_(payload.message_ids)).order_by(Message.id).with_for_update().execution_options(populate_existing=True))}
     messages = [locked.get(mid) for mid in payload.message_ids]
