@@ -51,3 +51,26 @@ def enqueue_login_notice(db, user, session):
                 'Se non riconosci questo accesso, apri direttamente XtraPEC, controlla Sicurezza > Sessioni attive, revoca le sessioni sconosciute e contatta l’amministratore.')
     return enqueue(db, key=f'login:{session.id}', address=user.email, subject=subject,
                    body=body, kind='security_login', user_id=user.id)
+
+
+def workspace_session_allowed(db, user, session, now, path):
+    if (not user or not session or session.user_id != user.id or not user.active
+            or user.admin_disabled or user.retired_at or session.mfa_pending
+            or (user.account_source == 'local' and user.password_change_required)
+            or utc(session.expires_at) <= now
+            or any((session.preview_target_id, session.preview_context, session.preview_expires_at, session.preview_method))):
+        return False
+    if session.remembered:
+        if not policy(db)['remember_enabled']:
+            return False
+    from app.services.strong_auth import effective_policy, fulfilled, enrolled
+    if not fulfilled(effective_policy(db,user), set(session.mfa_methods or []) & enrolled(db,user)):
+        return False
+    from fastapi import HTTPException
+    from app.services.installation import check_request
+    try:
+        check_request(db,user,path,'GET')
+    except HTTPException:
+        return False
+    return True
+

@@ -1,13 +1,10 @@
 """Session-bound Android push outbox; local mail/ACL authority remains XtraPEC."""
 from datetime import datetime, timedelta, timezone
 
-from fastapi import HTTPException
 from sqlalchemy import delete, select, update
 from app.models import MobilePushDevice, MobilePushJob, Notification, User, Session, Mailbox, Message
 from app.security import decrypt_secret
 from app.services.browser_push import authorized
-from app.services.installation import check_request
-from app.services.strong_auth import effective_policy, fulfilled, enrolled
 from app.services import mobile_push_relay as relay
 
 KINDS = ('new_mail','assigned','sync_error','quota')
@@ -20,24 +17,8 @@ def utc(value):
 
 
 def session_allowed(db, user, session, now):
-    if (not user or not session or session.user_id != user.id or not user.active
-            or user.admin_disabled or user.retired_at or session.mfa_pending
-            or (user.account_source == 'local' and user.password_change_required)
-            or utc(session.expires_at) <= now
-            or any((session.preview_target_id, session.preview_context, session.preview_expires_at, session.preview_method))):
-        return False
-    if session.remembered:
-        from app.services.session_security import policy
-        if not policy(db)['remember_enabled']:
-            return False
-    if not fulfilled(effective_policy(db,user), set(session.mfa_methods or []) & enrolled(db,user)):
-        return False
-    try:
-        check_request(db,user,'/api/v1/mobile/devices/current','GET')
-    except HTTPException:
-        return False
-    return True
-
+    from app.services.session_security import workspace_session_allowed
+    return workspace_session_allowed(db,user,session,now,'/api/v1/mobile/devices/current')
 
 def device_allowed(db, device, user, box, kind, message, now):
     if (not device or not user or device.user_id != user.id or utc(device.expires_at) <= now

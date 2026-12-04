@@ -103,3 +103,31 @@ def test_graph_fixed_destination_and_202():
     with patch('app.services.graph_mail.build_opener') as op:
         op.return_value.open.side_effect=[Resp(200,b'{"access_token":"synthetic-token","token_type":"Bearer"}'),Resp(200)]
         with pytest.raises(RuntimeError):send_graph(c,'recipient@example.org','Subject','Body')
+
+
+@pytest.mark.parametrize('change',['password','remembered','preview','retired'])
+def test_browser_push_suppresses_restricted_sessions(env,change):
+    from app.services.browser_push import authorized_platform,process_push
+    from app.models import Notification,BrowserPushJob
+    db,admin,_,box=env
+    admin.totp_secret_encrypted='synthetic'
+    ses=Session(user_id=admin.id,token_hash='test',csrf_hash='test',mfa_methods=['totp'],expires_at=datetime.now(timezone.utc)+timedelta(minutes=5))
+    msg=Message(mailbox_id=box.id,direction='inbound')
+    private,public=generate_keys()
+    db.add_all([ses,msg,IntegrationSettings(id=1,push_enabled=True,vapid_private_encrypted=private,vapid_public=public,push_contact='test@example.org')]);db.flush()
+    sub=BrowserPushSubscription(user_id=admin.id,session_id=ses.id,endpoint_hash='fake',subscription_encrypted='x')
+    notice=Notification(user_id=admin.id,mailbox_id=box.id,message_id=msg.id,kind='new_mail',title='Synthetic',in_app_visible=True)
+    db.add_all([sub,notice]);db.flush()
+    job=BrowserPushJob(subscription_id=sub.id,notification_id=notice.id)
+    db.add(job);db.commit()
+    assert authorized(db,sub,admin,box,msg) and authorized_platform(db,sub,admin)
+    if change=='password':admin.password_change_required=True
+    elif change=='remembered':ses.remembered=True
+    elif change=='preview':ses.preview_context='preview'
+    elif change=='retired':admin.retired_at=datetime.now(timezone.utc)
+    db.commit()
+    assert not authorized(db,sub,admin,box,msg) and not authorized_platform(db,sub,admin)
+    with patch('app.services.browser_push.send_push') as send:
+        assert process_push(db)==0
+        send.assert_not_called()
+    assert db.get(BrowserPushJob,job.id).status=='suppressed'

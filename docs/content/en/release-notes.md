@@ -147,3 +147,8 @@ Synchronization requires a complete successful LDAP paged search with a paging c
 The daticert.xml parser rejects DTDs and declared entities at XML parser level regardless of encoding, preserving the 256 kB limit and original EML bytes. Signed receipt matching requires unambiguous references and a recipient: absent values do not establish valid evidence. Android push registration rejects duplicate JSON fields and malformed structures before contacting the gateway. No dependency, schema migration or valid client contract changes.
 
 Synthetic regressions added; CI results pending and actual directory/provider testing remains required.
+
+
+## Pre-stable review: push delivery
+
+Pre-stable push hardening: Web Push and Android share the current workspace session policy (including password change, remembered-session policy, impersonation and retirement). Web Push claims one bounded job at a time with PostgreSQL row locking and rechecks authorization, visibility and expiry after the committed claim, releasing the transaction before delivery. A generic signal already in flight cannot be recalled. Malformed or interrupted gateway responses are treated as unavailable/unknown, without replay. Real provider tests remain required.

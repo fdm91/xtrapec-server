@@ -147,3 +147,8 @@ La sincronizzazione richiede una ricerca LDAP paginata completa, con esito posit
 Il parser di daticert.xml rifiuta DTD ed entità dichiarate a livello XML indipendentemente dalla codifica, mantenendo il limite di 256 kB; non modifica gli EML originali. La corrispondenza tra ricevuta firmata ed evidenza attesa richiede riferimenti e destinatario non ambigui: valori assenti non sono attestazioni valide. La registrazione push Android rifiuta campi JSON duplicati e strutture malformate prima di contattare il gateway. Nessuna modifica alle dipendenze, alla migrazione o al contratto dei client validi.
 
 Test sintetici aggiunti, risultati CI da verificare; collaudo con directory e provider reali ancora necessario.
+
+
+## Review pre-stable: invio push
+
+Hardening push pre-stable: Web Push e Android condividono la policy della sessione corrente (inclusi cambio password, policy Ricordami, impersonificazione e ritiro utente). Web Push acquisisce un job limitato alla volta con lock PostgreSQL e ricontrolla autorizzazioni, visibilità e scadenza dopo il commit del claim, rilasciando la transazione prima dell'invio. Un segnale generico già in volo non può essere richiamato. Risposte gateway malformate o interrotte sono trattate come non disponibili/incerte, senza retry. Restano necessari i test con provider reali.

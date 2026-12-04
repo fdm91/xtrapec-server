@@ -37,3 +37,8 @@ Prima prova che l'evento sia generato per un destinatario autorizzato: per una P
 ## Android 0.8.3
 
 Il canale nativo 0.8.3 è separato da Web Push/VAPID, senza interruttore globale di istanza; rispetta preferenze utente, ACL e consenso Android. Nuove PEC, assegnazioni, errori sync e quote accodati in PG per dispositivo/sessione; recheck e TTL, nessun dato PEC al gateway. Recapito non operativo finché gateway e APK contract 2 non sono verificati. Vedi [note 0.8.3](release-notes.md).
+
+
+## Review pre-stable: invio push
+
+Hardening push pre-stable: Web Push e Android condividono la policy della sessione corrente (inclusi cambio password, policy Ricordami, impersonificazione e ritiro utente). Web Push acquisisce un job limitato alla volta con lock PostgreSQL e ricontrolla autorizzazioni, visibilità e scadenza dopo il commit del claim, rilasciando la transazione prima dell'invio. Un segnale generico già in volo non può essere richiamato. Risposte gateway malformate o interrotte sono trattate come non disponibili/incerte, senza retry. Restano necessari i test con provider reali.

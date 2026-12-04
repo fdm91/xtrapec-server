@@ -10,6 +10,7 @@ from sqlalchemy import select,update,delete
 from app.models import BrowserPushSubscription,BrowserPushJob,IntegrationSettings,Session,User,Notification,Mailbox,Message
 from app.security import encrypt_secret,decrypt_secret
 from app.dependencies import mailbox_permissions
+from app.services.session_security import workspace_session_allowed
 
 # Exact hosts (no attacker-controlled subdomain, arbitrary URLs, ports or redirects).
 PROVIDERS={'fcm.googleapis.com':('/fcm/send/','/wp/'), 'updates.push.services.mozilla.com':('/wpush/','/push/'), 'web.push.apple.com':('/',)}
@@ -59,9 +60,7 @@ def authorized(db,sub,user,box,message,kind='new_mail'):
     from app.services.notifications import in_app_allowed
     if not in_app_allowed(db,user,box.id,kind):return False
     session=db.get(Session,sub.session_id)
-    if not session or session.user_id!=user.id or session.mfa_pending or aware(session.expires_at)<=datetime.now(timezone.utc): return False
-    from app.services.strong_auth import effective_policy,fulfilled,enrolled
-    if not fulfilled(effective_policy(db,user),set(session.mfa_methods or [])&enrolled(db,user)): return False
+    if not workspace_session_allowed(db,user,session,datetime.now(timezone.utc),'/api/v1/browser-push/status'):return False
     read,_,manage=mailbox_permissions(db,user,box)
     if not read: return False
     if kind in ('sync_error','quota'):return True
@@ -76,9 +75,7 @@ def authorized(db,sub,user,box,message,kind='new_mail'):
 def authorized_platform(db,sub,user):
     if not user or not user.active or user.admin_disabled or user.retired_at or user.role!='admin':return False
     session=db.get(Session,sub.session_id)
-    if not session or session.user_id!=user.id or session.mfa_pending or aware(session.expires_at)<=datetime.now(timezone.utc):return False
-    from app.services.strong_auth import effective_policy,fulfilled,enrolled
-    return fulfilled(effective_policy(db,user),set(session.mfa_methods or [])&enrolled(db,user))
+    return workspace_session_allowed(db,user,session,datetime.now(timezone.utc),'/api/v1/browser-push/status')
 
 
 def eligible_subscriptions(db,user,box,kind,message):
@@ -109,28 +106,55 @@ def send_push(config,subscription,locale):
 
 def process_push(db,limit=3):
     now=datetime.now(timezone.utc)
-    db.execute(delete(BrowserPushJob).where(BrowserPushJob.created_at<now-timedelta(days=1)))
-    db.execute(update(BrowserPushJob).where(BrowserPushJob.status=='pending',BrowserPushJob.created_at<now-timedelta(minutes=5)).values(status='expired'))
+    db.execute(delete(BrowserPushJob).where(BrowserPushJob.created_at<now-timedelta(days=1)).execution_options(synchronize_session=False))
+    db.execute(update(BrowserPushJob).where(BrowserPushJob.status=='pending',BrowserPushJob.created_at<now-timedelta(minutes=5)).values(status='expired').execution_options(synchronize_session=False))
     db.commit()
-    config=db.get(IntegrationSettings,1)
-    if not config or not config.push_enabled or not config.vapid_private_encrypted:return 0
+    db.expire_all()
     sent=0
-    for job in db.scalars(select(BrowserPushJob).where(BrowserPushJob.status=='pending').order_by(BrowserPushJob.created_at).limit(limit)).all():
+    for _ in range(max(0,min(int(limit),3))):
+        config=db.get(IntegrationSettings,1)
+        if not config or not config.push_enabled or not config.vapid_private_encrypted:
+            db.rollback();break
+        job=db.scalar(select(BrowserPushJob).where(BrowserPushJob.status=='pending')
+            .order_by(BrowserPushJob.created_at,BrowserPushJob.id).limit(1).with_for_update(skip_locked=True))
+        if not job:
+            db.rollback();break
+        jid=job.id
+        # Commit the attempt before I/O, then re-read all current authority.
+        job.status='attempting';db.commit();db.expire_all()
+        job=db.get(BrowserPushJob,jid)
+        if not job:
+            db.rollback();continue
+        config=db.get(IntegrationSettings,1)
         sub=db.get(BrowserPushSubscription,job.subscription_id);n=db.get(Notification,job.notification_id)
         user=db.get(User,sub.user_id) if sub else None
-        box=db.get(Mailbox,n.mailbox_id) if n else None
+        box=db.get(Mailbox,n.mailbox_id) if n and n.mailbox_id else None
         msg=db.get(Message,n.message_id) if n and n.message_id else None
-        if not sub or not n or n.user_id!=sub.user_id or n.read_at or not (authorized_platform(db,sub,user) if n.kind in ('audit_integrity_alert','initial_sync_report') and n.mailbox_id is None and n.message_id is None else n.kind in ('new_mail','assigned','sync_error','quota') and authorized(db,sub,user,box,msg,n.kind)):
+        if (not config or not config.push_enabled or not config.vapid_private_encrypted
+                or not sub or not n or n.user_id!=sub.user_id or not n.in_app_visible or n.read_at
+                or aware(job.created_at)<datetime.now(timezone.utc)-timedelta(minutes=5)
+                or not (authorized_platform(db,sub,user) if n.kind in ('audit_integrity_alert','initial_sync_report') and n.mailbox_id is None and n.message_id is None else n.kind in ('new_mail','assigned','sync_error','quota') and authorized(db,sub,user,box,msg,n.kind))):
             job.status='suppressed';db.commit();continue
-        # Mark before network I/O; failed/ambiguous requests are never retried.
-        job.status='attempting';db.commit()
+        from types import SimpleNamespace
+        sid=sub.id
+        encrypted=sub.subscription_encrypted
+        snapshot=SimpleNamespace(vapid_private_encrypted=config.vapid_private_encrypted,push_contact=config.push_contact)
+        locale=user.locale
+        db.rollback()
+        # A concurrent revocation cannot recall a generic wakeup already in flight.
+        status='sent';revoked=False
         try:
-            send_push(config,json.loads(decrypt_secret(sub.subscription_encrypted)),user.locale)
-            job.status='sent';sent+=1
+            send_push(snapshot,json.loads(decrypt_secret(encrypted)),locale)
         except Exception as exc:
-            job.status='unknown'
-            response=getattr(exc,'response',None)
-            if getattr(response,'status_code',None) in (404,410):
-                db.delete(sub);db.commit();continue
+            status='unknown'
+            revoked=getattr(getattr(exc,'response',None),'status_code',None) in (404,410)
+        db.expire_all()
+        job=db.get(BrowserPushJob,jid)
+        if job and job.status=='attempting':
+            job.status=status
+            if revoked:
+                sub=db.get(BrowserPushSubscription,sid)
+                if sub and sub.subscription_encrypted==encrypted:db.delete(sub)
+            if status=='sent':sent+=1
         db.commit()
     return sent

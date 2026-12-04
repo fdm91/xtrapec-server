@@ -205,3 +205,18 @@ def test_registration_rejects_duplicate_fields_and_deep_json(env):
     verify.assert_not_called()
     delivery.assert_not_called()
     assert db.scalar(select(MobilePushDevice)) is None
+
+
+def test_relay_stream_failure_is_unknown_not_worker_exception(monkeypatch):
+    from urllib3.exceptions import ProtocolError
+    mock=MagicMock()
+    session=mock.__enter__.return_value
+    response=session.request.return_value.__enter__.return_value
+    response.status_code=202
+    monkeypatch.setattr(relay.requests,'Session',lambda:mock)
+    response.raw.read.side_effect=ProtocolError('synthetic stream failure')
+    assert relay.deliver(GRANT,BINDING)==relay.Outcome.UNKNOWN
+    with pytest.raises(relay.RelayUnavailable):relay.verify_grant(GRANT,BINDING)
+    response.raw.read.side_effect=None
+    response.raw.read.return_value=b'['*1010+b']'*1010
+    assert relay.deliver(GRANT,BINDING)==relay.Outcome.UNKNOWN

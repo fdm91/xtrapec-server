@@ -14,6 +14,7 @@ import threading
 import time
 
 import requests
+from urllib3.exceptions import HTTPError as UrllibHTTPError
 
 ORIGIN = 'https://push.xtrapec.it'
 CONTRACT = 2
@@ -69,7 +70,7 @@ def _request(operation, grant=None, binding=None):
                 if not isinstance(body, dict):
                     raise RelayUnavailable()
                 return response.status_code, body
-    except (requests.RequestException, OSError, ValueError, TypeError):
+    except (requests.RequestException, UrllibHTTPError, OSError, ValueError, TypeError, RecursionError):
         raise RelayUnavailable() from None
 
 

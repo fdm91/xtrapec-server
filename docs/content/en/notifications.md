@@ -40,3 +40,8 @@ First prove event is generated for an authorized recipient: controlled PEC requi
 ## Android 0.8.3
 
 Native 0.8.3 push is separate from Web Push/VAPID with no installation-wide Android admin toggle; user preferences, ACL and Android consent apply. New PEC, assignments, sync errors and quotas use a PG per-device/session outbox, recheck and TTL; no PEC data leaves for the gateway. Delivery requires verified gateway and contract-2 APK. See [0.8.3 notes](release-notes.md).
+
+
+## Pre-stable review: push delivery
+
+Pre-stable push hardening: Web Push and Android share the current workspace session policy (including password change, remembered-session policy, impersonation and retirement). Web Push claims one bounded job at a time with PostgreSQL row locking and rechecks authorization, visibility and expiry after the committed claim, releasing the transaction before delivery. A generic signal already in flight cannot be recalled. Malformed or interrupted gateway responses are treated as unavailable/unknown, without replay. Real provider tests remain required.
