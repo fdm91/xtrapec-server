@@ -2254,6 +2254,7 @@ const localizedEnglish: Record<string, string> = {
   "MFA attivata": "MFA enabled",
   "MFA disattivata": "MFA disabled",
   "MFA gia configurata": "MFA already enabled",
+  "Accedere di nuovo con un fattore forte prima di modificare MFA o passkey": "Sign in again with a strong factor before changing MFA or passkeys",
   "MFA obbligatoria": "MFA required",
   "XtraPEC": "XtraPEC",
   "Messaggi in arrivo": "Incoming messages",

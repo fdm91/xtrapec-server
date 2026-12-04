@@ -133,3 +133,8 @@ In Personal si può segnare una PEC ricevuta come gestita/non gestita dalla list
 ### Concorrenza bozze
 
 Modifica, eliminazione, allegati e invio serializzano le operazioni sulla riga della bozza dopo il controllo del blocco risposta. Una revisione cambiata durante la richiesta restituisce HTTP 409 senza invio SMTP; ricaricare la bozza. Aggiunta e rimozione allegati aggiornano la revisione. Un errore dopo la prenotazione dell'invio mantiene l'esito prudenziale `uncertain`, senza ritentare automaticamente.
+
+
+### Revisione pre-stable — autenticazione forte (04/12/2026)
+
+Le modifiche ai fattori sono serializzate per utente. Dopo la prima registrazione, una sessione precedente priva di un fattore forte verificato deve effettuare nuovamente l'accesso prima di modificare MFA o passkey. È possibile completare l'iscrizione di un fattore obbligatorio realmente mancante; la conferma TOTP invalida le altre richieste TOTP di configurazione. La rimozione invalida le richieste di iscrizione ancora aperte e verifica nuovamente la policy effettiva. Nessuna migrazione dello schema. Test di regressione HTTP e PostgreSQL concorrente aggiunti; esito da confermare in CI.

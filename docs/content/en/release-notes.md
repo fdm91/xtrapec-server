@@ -133,3 +133,8 @@ In Personal, mark received PEC handled/unhandled from the list, multi-selection 
 ### Draft concurrency
 
 Editing, deletion, attachments and sending serialize operations on the draft row after reply-lock checks. A revision changed during the request returns HTTP 409 without SMTP submission; reload the draft. Adding or removing attachments updates its revision. An error after claiming a send retains the conservative `uncertain` outcome, without automatic retries.
+
+
+### Pre-stable review — strong authentication (2026-12-04)
+
+Factor changes are serialized per user. After first enrollment, an older session without a verified strong factor must sign in again before changing MFA or passkeys. Enrollment of a genuinely missing required factor remains possible; TOTP confirmation invalidates other pending TOTP setup requests. Removal invalidates outstanding enrollment requests and rechecks the effective policy. No schema migration. Added HTTP and concurrent PostgreSQL regression tests; results pending CI.

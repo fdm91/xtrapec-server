@@ -189,3 +189,10 @@ Modifica, eliminazione, allegati e invio serializzano le operazioni sulla riga d
 ### Draft concurrency
 
 Editing, deletion, attachments and sending serialize operations on the draft row after reply-lock checks. A revision changed during the request returns HTTP 409 without SMTP submission; reload the draft. Adding or removing attachments updates its revision. An error after claiming a send retains the conservative `uncertain` outcome, without automatic retries.
+
+
+## Pre-stable review — strong authentication / Autenticazione forte (2026-12-04)
+
+IT: Le modifiche ai fattori sono serializzate per utente. Dopo la prima registrazione, una sessione precedente priva di un fattore forte verificato deve effettuare nuovamente l'accesso prima di modificare MFA o passkey. È possibile completare l'iscrizione di un fattore obbligatorio realmente mancante; la conferma TOTP invalida le altre richieste TOTP di configurazione. La rimozione invalida le richieste di iscrizione ancora aperte e verifica nuovamente la policy effettiva. Nessuna migrazione dello schema. Test di regressione aggiunti; esito da confermare in CI.
+
+EN: Factor changes are serialized per user. After first enrollment, an older session without a verified strong factor must sign in again before changing MFA or passkeys. Enrollment of a genuinely missing required factor remains possible; TOTP confirmation invalidates other pending TOTP setup requests. Removal invalidates outstanding enrollment requests and rechecks the effective policy. No schema migration. Regression tests added; results pending CI.

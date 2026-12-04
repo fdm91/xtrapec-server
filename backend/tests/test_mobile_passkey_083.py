@@ -291,3 +291,53 @@ def test_disable_during_challenge_preserves_browser(env, monkeypatch):
     assert not c.cookies.get('mp_session')
     assert verify(c, token, assertion(key, cid, challenge, origin=WEB)).status_code == 200
     c.close()
+
+
+def test_stale_setup_session_cannot_add_passkey_after_first_enrollment(env):
+    _, maker = env
+    first, stale = client(), client()
+    try:
+        assert login(first)['user']['mfa_setup_required']
+        assert login(stale)['user']['mfa_setup_required']
+        token1, challenge1 = registration(first)
+        token2, challenge2 = registration(stale)
+        proof1 = attestation(ec.generate_private_key(ec.SECP256R1()), b'a'*16, challenge1)
+        proof2 = attestation(ec.generate_private_key(ec.SECP256R1()), b'b'*16, challenge2)
+        assert register(first, token1, proof1).status_code == 200
+        assert register(stale, token2, proof2).status_code == 401
+        assert stale.post(PREFIX + '/register/options', headers=csrf(stale)).status_code == 401
+        assert first.get('/api/v1/auth/me').status_code == 200
+        with maker() as db:
+            assert len(list(db.scalars(select(Passkey)))) == 1
+    finally:
+        first.close()
+        stale.close()
+
+
+def test_totp_confirmation_invalidates_other_setup_challenges(env):
+    _, maker = env
+    with maker() as db:
+        db.scalar(select(User).where(User.username == 'alice')).strong_auth_policy = 'totp'
+        db.commit()
+    c = client()
+    try:
+        assert login(c)['user']['mfa_setup_required']
+        tokens = []
+        for _ in range(2):
+            r = c.post('/api/v1/auth/mfa/setup', headers=csrf(c), json={'current_password': PW})
+            assert r.status_code == 200, r.text
+            tokens.append(r.json()['challenge_token'])
+        with patch('app.routes.security_factors.match_counter', return_value=12345):
+            r = c.post('/api/v1/auth/mfa/confirm', headers=csrf(c),
+                       json={'challenge_token': tokens[0], 'code': '123456'})
+            assert r.status_code == 200, r.text
+            with maker() as db:
+                original = db.scalar(select(User).where(User.username == 'alice')).totp_secret_encrypted
+            r = c.post('/api/v1/auth/mfa/confirm', headers=csrf(c),
+                       json={'challenge_token': tokens[1], 'code': '123456'})
+            assert r.status_code == 401, r.text
+        with maker() as db:
+            assert db.scalar(select(User).where(User.username == 'alice')).totp_secret_encrypted == original
+            assert db.scalar(select(LoginChallenge.id).where(LoginChallenge.purpose == 'totp_setup')) is None
+    finally:
+        c.close()

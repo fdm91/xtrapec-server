@@ -6,6 +6,8 @@ L'amministratore deve avere almeno un fattore forte. Per TOTP, apri Sicurezza de
 
 In Amministrazione definisci l'obbligo globale o per gruppo/utente. Verifica la policy effettiva, non solo la regola salvata (precedenza utente, gruppo, globale; vincolo admin sempre valido). Prima di imporre nuovi requisiti, testa con account dedicato e conserva accesso amministrativo. Il login con password LDAP non sostituisce MFA.
 
+Le modifiche ai fattori sono serializzate per utente. Dopo la prima registrazione, una sessione precedente priva di un fattore forte verificato deve effettuare nuovamente l'accesso prima di modificare MFA o passkey. È possibile completare l'iscrizione di un fattore obbligatorio realmente mancante; la conferma TOTP invalida le altre richieste TOTP di configurazione. La rimozione invalida le richieste di iscrizione ancora aperte e verifica nuovamente la policy effettiva. Nessuna migrazione dello schema.
+
 ## Recupero e revoca
 
 L'utente locale può usare la procedura di recupero email se configurata e verificata; usa un codice valido e una password nuova. Per perdita del fattore o reset amministrativo verifica prima l'identità della persona. Non inviare password o OTP in canali condivisi. Controlla le sessioni, revoca le compromesse e riesegui il login. Non disabilitare MFA globalmente o modificare hash nel DB per ripristinare l'accesso. Consulta [troubleshooting](troubleshooting.md).

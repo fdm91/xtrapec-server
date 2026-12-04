@@ -6,6 +6,8 @@ Administrators require at least one strong factor. For TOTP, use profile Securit
 
 In Administration define global/group/user requirements. Verify effective policy, not merely saved rule (user, group, global precedence; admin requirement always applies). Test a dedicated account before enforcing policy and retain administrative access. LDAP password login does not replace MFA.
 
+Factor changes are serialized per user. After first enrollment, an older session without a verified strong factor must sign in again before changing MFA or passkeys. Enrollment of a genuinely missing required factor remains possible; TOTP confirmation invalidates other pending TOTP setup requests. Removal invalidates outstanding enrollment requests and rechecks the effective policy. No schema migration.
+
 ## Recovery and revocation
 
 Local users may use configured, verified email recovery with a valid code and new password. For lost factors or admin reset, verify identity first. Never send passwords or OTPs in shared channels. Inspect and revoke compromised sessions, then reauthenticate. Do not disable MFA globally or edit hashes in the DB to recover access. See [troubleshooting](troubleshooting.md).
