@@ -175,3 +175,7 @@ Qualificazione build privata: consumare integralmente l'output dell'ispezione de
 ### Fixture di qualificazione privata non-root (05/12/2026)
 
 Qualificazione build privata: predisporre solo fixture di test verificate tramite il manifest sorgente nella directory privata del run, con permessi di lettura esclusivamente sulla copia isolata. QA non-root e mount in sola lettura invariati; non modificare i permessi del checkout o delle chiavi private. L'helper di proprietà delle chiavi TLS sintetiche accetta solo il socket rootless esatto del profilo di laboratorio approvato. Nessuna modifica applicativa, delle dipendenze, dello schema, della UI o della produzione; qualificazione runtime completa e pubblicazione ancora bloccate.
+
+### Filesystem temporaneo QA PostgreSQL (05/12/2026)
+
+Qualificazione privata: predisporre una `/tmp` effimera, limitata e non eseguibile nel container QA PostgreSQL delle query, per consentire la cattura dei descrittori di pytest e le fixture di storage sintetiche. Filesystem radice e mount di test in sola lettura, utente non-root, restrizioni delle capability e TLS verificato restano invariati. Nessuna modifica applicativa, di schema, dipendenze, UI, produzione o rilascio. Entrambi i test PostgreSQL per modalità e tutti i gate residui devono ancora superare il collaudo.

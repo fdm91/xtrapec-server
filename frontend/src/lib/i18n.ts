@@ -1,3 +1,4 @@
+// IT/EN review: private PostgreSQL QA temporary filesystem only; UI/error strings unchanged.
 // IT/EN review: private test fixture staging and TLS lab socket guard only; UI/error strings unchanged.
 // IT/EN review: private build guard and packaging tests only; all UI/error strings unchanged.
 // IT/EN review: query optimization preserves all UI labels and error strings.

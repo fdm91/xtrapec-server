@@ -175,3 +175,7 @@ Private build qualification: drain the full default Docker builder inspection be
 ### Non-root private qualification fixtures (2026-12-05)
 
 Private build qualification: stage only source-manifest-verified test fixtures under the private run directory, with readable file/directory modes exclusively in that isolated copy. Non-root QA and read-only mounts are unchanged; never relax the checkout or private keys. The synthetic TLS key ownership helper accepts only the exact rootless socket for an approved laboratory profile. No application, dependency, schema, UI or production change; complete runtime qualification and public release remain blocked.
+
+### PostgreSQL QA temporary filesystem (2026-12-05)
+
+Private qualification: provide a bounded, non-executable ephemeral `/tmp` to the read-only PostgreSQL query-contract QA container so pytest file-descriptor capture and synthetic storage fixtures can run. Keep the root filesystem and test mounts read-only, non-root execution, capability restrictions and verified TLS unchanged. No application, schema, dependency, UI, production or release change. Both mode-specific PostgreSQL tests and all remaining release gates must still pass.

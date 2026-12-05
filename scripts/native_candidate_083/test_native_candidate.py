@@ -2,6 +2,7 @@
 import importlib.util
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import tempfile
@@ -138,6 +139,37 @@ class NativeCandidateTests(unittest.TestCase):
         self.assertIn("pg-query-contract.log",pg)
         self.assertIn("-rs",build)
         self.assertIn("-v -rs",pg)
+
+    def test_readonly_pytest_has_bounded_tmpfs(self):
+        commands = []
+        for relative in ("scripts/build_private_candidate.sh",
+                         "scripts/native_candidate_083/verify-postgres.sh"):
+            script = (ROOT / relative).read_text().replace("\\\n", " ")
+            for line in script.splitlines():
+                if (line.lstrip().startswith("docker run ") and
+                        "--read-only" in line and "-m pytest " in line):
+                    commands.append(shlex.split(line.split(" > ", 1)[0]))
+        self.assertEqual(len(commands), 2)
+        for args in commands:
+            self.assertIn("--rm", args)
+            self.assertIn("--read-only", args)
+            self.assertEqual(args[args.index("--cap-drop") + 1], "ALL")
+            self.assertEqual(args[args.index("--security-opt") + 1], "no-new-privileges")
+            self.assertNotIn("--privileged", args)
+            self.assertNotIn("--user", args)
+            self.assertEqual(args.count("--tmpfs"), 1)
+            mount, options = args[args.index("--tmpfs") + 1].split(":", 1)
+            self.assertEqual(mount, "/tmp")
+            self.assertTrue({"rw", "noexec", "nosuid", "nodev", "mode=1777"}
+                            <= set(options.split(",")))
+            self.assertIn(next(x for x in options.split(",") if x.startswith("size=")),
+                          ("size=64m", "size=256m"))
+            if any("::test_query_performance_contract" in x for x in args):
+                self.assertIn("TMPDIR=/tmp", args)
+                self.assertEqual(args[args.index("--network") + 1], "$net")
+                self.assertIn("type=bind,src=$fixtures/backend/tests,dst=/app/tests,readonly", args)
+            else:
+                self.assertEqual(args[args.index("--network") + 1], "none")
 
     def test_readme_channel_contract(self):
         s=(ROOT/"README.md").read_text()

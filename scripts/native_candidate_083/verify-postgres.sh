@@ -109,7 +109,9 @@ docker image inspect --format '{{.Id}} {{.Os}}/{{.Architecture}}' "$pg_image" > 
   if grep -Eq '(^|[[:space:]])[0-9]+ skipped' "$out/pg-application-concurrency.log"; then exit 1; fi
 
   # The same two route-contract tests must pass on real PG/TLS, not just SQLite.
+  # Pytest fd capture and the synthetic mail fixture need a private writable /tmp.
   docker run --rm --network "$net" --read-only --cap-drop ALL --security-opt no-new-privileges \
+    --tmpfs /tmp:rw,noexec,nosuid,nodev,size=256m,mode=1777 -e TMPDIR=/tmp \
     --mount "type=bind,src=$work/client,dst=/tls,readonly" \
     -e DATABASE_URL=sqlite+pysqlite:///:memory: -e "XTRAPEC_TEST_PG_URL=$concurrency_url" \
     -e PYTHONPATH=/app -e COOKIE_SECURE=false -e APP_ENCRYPTION_KEY=YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE= \
