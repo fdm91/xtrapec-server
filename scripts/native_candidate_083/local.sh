@@ -2,17 +2,24 @@
 # Private candidate only; never use the production Docker engine.
 set -Eeuo pipefail
 umask 077
-root=/srv/media/.xtrapec-build
+profile=$(python3 scripts/security_runtime_083/local_storage.py --profile)
+root=$(python3 scripts/security_runtime_083/local_storage.py --root)
 mode=${1:-preflight}
 case "$mode" in preflight|build) ;; *) exit 2;; esac
-test "$(id -un)" = xtrapec-build && test "$(hostname -s)" = media-server
+test "$(id -un)" = xtrapec-build
 test "$(pwd -P)" = "$root/xtrapec-server"
 test "${GITHUB_ACTIONS:-}" != true
 python3 scripts/security_runtime_083/local_storage.py
-unset DOCKER_CONTEXT DOCKER_CERT_PATH DOCKER_TLS_VERIFY DOCKER_API_VERSION BUILDKIT_HOST BUILDX_BUILDER GH_TOKEN GITHUB_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN
-export DOCKER_CONFIG="$root/server-docker-config" DOCKER_HOST="unix:///run/user/$(id -u)/xtrapec-server/docker.sock"
+unset DOCKER_CONTEXT DOCKER_CERT_PATH DOCKER_TLS_VERIFY DOCKER_TLS DOCKER_API_VERSION BUILDKIT_HOST BUILDX_BUILDER BUILDX_CONFIG GH_TOKEN GITHUB_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN
+export DOCKER_CONFIG="$root/server-docker-config"
+case "$profile" in
+  media-server) export DOCKER_HOST="unix:///run/user/$(id -u)/xtrapec-server/docker.sock";;
+  omen-wsl2) export DOCKER_HOST="unix:///run/user/1000/docker.sock" BUILDX_BUILDER=default;;
+  *) exit 2;;
+esac
 test -d "$DOCKER_CONFIG" && test -O "$DOCKER_CONFIG" && test ! -L "$DOCKER_CONFIG"
 test "$(stat -c %a "$DOCKER_CONFIG")" = 700
+test "$(realpath "$DOCKER_CONFIG")" = "$DOCKER_CONFIG"
 export XDG_RUNTIME_DIR="/run/user/$(id -u)" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u)/bus"
 export GH_PROMPT_DISABLED=1 GIT_TERMINAL_PROMPT=0 PYTHONDONTWRITEBYTECODE=1
 export XTRAPEC_LOCAL_LAB=1 RUNNER_ENVIRONMENT=local-private
@@ -32,7 +39,7 @@ if pgrep -u "$(id -u)" -f 'GradleDaemon|qemu-system-x86_64|org.gradle.launcher' 
 else
   test "$?" = 1
 fi
-test "$(awk '/^MemAvailable:/{print $2}' /proc/meminfo)" -ge 8388608
+test "$(awk '/^MemAvailable:/{print $2}' /proc/meminfo)" -ge 8388608 || { echo "STOP: less than 8 GiB available memory" >&2; exit 1; }
 test "$(df -Pk "$root" | awk 'NR==2{print $4}')" -ge 52428800
 export RUNNER_TEMP="$root/server-runs/$GITHUB_RUN_ID" TMPDIR="$root/server-runs/$GITHUB_RUN_ID"
 mkdir -m 0700 "$RUNNER_TEMP"

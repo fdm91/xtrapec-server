@@ -49,3 +49,6 @@ The private rootless path integrates signed OpenSSL 3.5.9-r9000, Cryptography 50
 ## Private qualification before 1.0.0
 
 Private pre-1.0.0 qualification: development sources retain internal version 0.8.3. The current backend suite requires 449 passes and exactly five PostgreSQL-only skips; native qualification must run all five (three locking/MFA/passkey concurrency tests and two application concurrency tests), alongside migrations, gateway, TLS/CMS/CRL, Compose smoke and raw scans/SBOM for all four images. No application, dependency or schema changes. This is internal qualification, not a 1.0.0 release; the versioned candidate and all publication, backup/restore, performance, browser and live provider gates remain mandatory.
+
+
+Private build tooling now supports a second explicitly approved WSL2 laboratory profile alongside the existing dedicated Linux profile. Both require the exact clean private development commit, original hashed inputs, private rootless Docker, exclusive lock, resource and storage checks, unchanged native/runtime tests, raw scans and SBOMs. No change to deployment settings, API, UI, data, dependencies or schema. Performance acceptance and full qualification on the new host remain pending; public release is blocked.

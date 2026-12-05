@@ -3,7 +3,8 @@ set -Eeuo pipefail
 umask 077
 bash scripts/security_runtime_083/local-guard.sh
 S="$PWD/scripts/security_runtime_083"
-inputs=/srv/media/.xtrapec-build/server-inputs
+root=$(python3 "$S/local_storage.py" --root)
+inputs="$root/server-inputs"
 ctx="$RUNNER_TEMP/candidate-contexts"
 mkdir "$ctx"
 retrieve(){
@@ -25,8 +26,8 @@ retrieve 15386397344 grpc-frozen-46426879274-1.zip 20db1ec4f7eae25d03b6196f36343
 python3 "$S/local_combined_inputs.py" gateway "$RUNNER_TEMP" "$inputs/grpc-frozen-46426879274-1.zip" vendor
 mkdir "$ctx/native" "$ctx/recipes"
 vendor_archive="$inputs/xtrapec-083-vendor-inputs-evidence.tar.gz"
-if [ ! -e "$vendor_archive" ]; then
-  vendor_archive="/srv/media/.xtrapec-build/server-runs/vendor-inputs-ea2b836.Guy0Kh6b/xtrapec-083-vendor-inputs-evidence.tar.gz"
+if [ ! -e "$vendor_archive" ] && [ "$root" = /srv/media/.xtrapec-build ]; then
+  vendor_archive="$root/server-runs/vendor-inputs-ea2b836.Guy0Kh6b/xtrapec-083-vendor-inputs-evidence.tar.gz"
 fi
 python3 scripts/native_candidate_083/vendor_inputs.py prepare "$vendor_archive" "$ctx/crypto"
 cp -a "$RUNNER_TEMP/grpc-source-wheel" "$ctx/crypto/grpc"

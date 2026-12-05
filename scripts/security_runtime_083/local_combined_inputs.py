@@ -6,9 +6,9 @@ import sys
 import zipfile
 from pathlib import Path
 from fetch_combined import require, sha, verify_zip, zip_sha
+from local_storage import workspace_root
 
 HERE = Path(__file__).resolve().parent
-ROOT = Path("/srv/media/.xtrapec-build")
 
 
 def load_lock():
@@ -52,7 +52,8 @@ def prepare(component, temp, grpc_archive, include_legacy=True):
             os.environ.get("RUNNER_ENVIRONMENT") == "local-private" and
             os.environ.get("GITHUB_ACTIONS") != "true",
             "local private qualification only")
-    require(temp == ROOT / "server-runs" / os.environ["GITHUB_RUN_ID"] and
+    root = Path(workspace_root())
+    require(temp == root / "server-runs" / os.environ["GITHUB_RUN_ID"] and
             temp.resolve() == temp, "unexpected local run path")
     lock = load_lock()
     evidence = {}
@@ -62,12 +63,12 @@ def prepare(component, temp, grpc_archive, include_legacy=True):
     )
     for key, name, target in bundles if include_legacy else ():
         spec = lock["artifacts"][key]
-        copy_bundle(spec, ROOT / "server-runs", name, temp / target)
+        copy_bundle(spec, root / "server-runs", name, temp / target)
         evidence[key] = spec
         print("PASS: pinned original local bundle", key, spec["bundle_sha256"])
     if component == "gateway":
         spec = lock["artifacts"]["grpc"]
-        require(grpc_archive == ROOT / "server-inputs/grpc-frozen-46426879274-1.zip"
+        require(grpc_archive == root / "server-inputs/grpc-frozen-46426879274-1.zip"
                 and grpc_archive.is_file() and not grpc_archive.is_symlink(),
                 "unexpected gRPC archive")
         verify_zip(grpc_archive, spec)

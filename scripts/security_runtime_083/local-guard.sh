@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Explicit local-only laboratory authorization; never emulate a hosted runner.
 set -Eeuo pipefail
-root=/srv/media/.xtrapec-build
+profile=$(python3 "$(dirname "${BASH_SOURCE[0]}")/local_storage.py" --profile)
+root=$(python3 "$(dirname "${BASH_SOURCE[0]}")/local_storage.py" --root)
 test "${XTRAPEC_LOCAL_LAB:-}" = 1
 test "${GITHUB_ACTIONS:-}" != true
 test "${RUNNER_ENVIRONMENT:-}" = local-private
 test "$(id -un)" = xtrapec-build
-test "$(hostname -s)" = media-server
 test "$(uname -m)" = x86_64
 test "$(pwd -P)" = "$root/xtrapec-server"
 branch=$(git branch --show-current)
@@ -31,16 +31,33 @@ test -O "$RUNNER_TEMP" && test "$(stat -c %a "$RUNNER_TEMP")" = 700 || exit 1
 # No access to the production daemon or any inherited Docker context.
 test -z "${DOCKER_CONTEXT:-}"
 test "$DOCKER_CONFIG" = "$root/server-docker-config"
-test "$DOCKER_HOST" = "unix:///run/user/$(id -u)/xtrapec-server/docker.sock"
+case "$profile" in
+  media-server) test "$DOCKER_HOST" = "unix:///run/user/$(id -u)/xtrapec-server/docker.sock";;
+  omen-wsl2) test "$DOCKER_HOST" = "unix:///run/user/1000/docker.sock";;
+  *) exit 2;;
+esac
 test -S "${DOCKER_HOST#unix://}" && test -O "${DOCKER_HOST#unix://}" || exit 1
 docker info --format '{{json .SecurityOptions}}' | python3 -c 'import json,sys; assert any(x == "name=rootless" or x.startswith("name=rootless,") for x in json.load(sys.stdin))'
-test "$(docker info --format '{{.DockerRootDir}}')" = "$root/server-docker"
 test "$(docker info --format '{{.CgroupVersion}}')" = 2
+if [ "$profile" = omen-wsl2 ]; then
+  test "$(docker info --format '{{.DockerRootDir}}')" = /home/xtrapec-build/.local/share/docker
+  test "$(systemctl --user show docker.service --property=ActiveState --value)" = active
+  cg=$(systemctl --user show docker.service --property=ControlGroup --value)
+  [[ "$cg" == /user.slice/* ]]
+  test -r "/sys/fs/cgroup$cg/cpu.max" && test -r "/sys/fs/cgroup$cg/memory.max"
+  test ! -S /var/run/docker.sock
+  test "${BUILDX_BUILDER:-}" = default
+  test -z "${BUILDX_CONFIG:-}"
+  docker buildx inspect default | grep -Eq '^Driver:[[:space:]]+docker[[:space:]]*$'
+  echo 'PASS: dedicated OMEN rootless daemon and default Docker builder'
+else
+  test "$(docker info --format '{{.DockerRootDir}}')" = "$root/server-docker"
 test "$(systemctl --user show xtrapec-server-build-docker.service --property=ActiveState --value)" = active
 test "$(systemctl --user show xtrapec-server-build-docker.service --property=MemoryMax --value)" = 8589934592
 cg=$(systemctl --user show xtrapec-server-build-docker.service --property=ControlGroup --value)
 [[ "$cg" == /user.slice/* ]]
 test "$(cat "/sys/fs/cgroup$cg/memory.max")" = 8589934592
 awk '$1 ~ /^[0-9]+$/ && $2 > 0 && $1 <= 2*$2 {ok=1} END{exit !ok}' "/sys/fs/cgroup$cg/cpu.max"
+fi
 # Docker server is dedicated to this local workload. No credentials in build contexts.
 echo 'PASS: private local rootless Docker, exact remote commit and release hold context'

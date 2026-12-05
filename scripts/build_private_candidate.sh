@@ -5,7 +5,8 @@ umask 077
 cd "$(dirname "$0")/.."
 if [[ "${1:-}" == --local-native && "$#" = 1 ]]; then
   bash scripts/security_runtime_083/local-guard.sh
-  test "$(readlink /proc/$$/fd/9)" = /srv/media/.xtrapec-build/server-build.lock
+  lab_root=$(python3 scripts/security_runtime_083/local_storage.py --root)
+  test "$(readlink /proc/$$/fd/9)" = "$lab_root/server-build.lock"
   flock -n 9
   ctx="$RUNNER_TEMP/candidate-contexts"
   test -d "$ctx/crypto/apk" && test -d "$ctx/native/out" && test -d "$ctx/rclone/out"
