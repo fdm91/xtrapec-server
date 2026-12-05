@@ -48,7 +48,8 @@ if [ "$profile" = omen-wsl2 ]; then
   test ! -S /var/run/docker.sock
   test "${BUILDX_BUILDER:-}" = default
   test -z "${BUILDX_CONFIG:-}"
-  docker buildx inspect default | grep -Eq '^Driver:[[:space:]]+docker[[:space:]]*$'
+  # Drain the full inspection output; grep -q can close the pipe early under pipefail.
+  docker buildx inspect default | grep -E '^Driver:[[:space:]]+docker[[:space:]]*$' >/dev/null
   echo 'PASS: dedicated OMEN rootless daemon and default Docker builder'
 else
   test "$(docker info --format '{{.DockerRootDir}}')" = "$root/server-docker"

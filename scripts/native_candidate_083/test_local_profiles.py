@@ -1,5 +1,6 @@
 """Negative controls for the private dual-host build policy."""
 import importlib.util
+import subprocess
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -57,6 +58,28 @@ class LocalProfileTests(unittest.TestCase):
                        'public_release=BLOCKED', 'verify-sbom.py', 'verify-native.sh'):
             self.assertIn(marker, build)
         self.assertEqual(storage.MIN_FREE, 50 * 1024**3)
+
+
+    def test_buildx_inspect_guard_drains_output_and_fails_closed(self):
+        guard = (S / "local-guard.sh").read_text()
+        command, = (line.strip() for line in guard.splitlines()
+                    if line.strip().startswith("docker buildx inspect default |"))
+        mock = r"""set -Eeuo pipefail
+driver=$1; producer_exit=$2
+docker() {
+    printf 'Driver: %s\n' "$driver"
+    printf '%*s\n' 262144 ''
+    return "$producer_exit"
+}
+"""
+        for driver, exit_code, expected in (("docker", 0, 0),
+                                            ("docker-container", 0, 1),
+                                            ("docker", 255, 255)):
+            with self.subTest(driver=driver, exit_code=exit_code):
+                result = subprocess.run(
+                    ["bash", "-c", mock + command, "test-guard", driver, str(exit_code)],
+                    capture_output=True, timeout=10)
+                self.assertEqual(result.returncode, expected, result.stderr)
 
 
 if __name__ == "__main__":

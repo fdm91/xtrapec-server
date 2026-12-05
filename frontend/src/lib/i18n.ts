@@ -1,3 +1,4 @@
+// IT/EN review: private build guard and packaging tests only; all UI/error strings unchanged.
 // IT/EN review: query optimization preserves all UI labels and error strings.
 // IT/EN review: private host build tooling only; no user-facing strings changed.
 // IT/EN review: native passkey association uses existing error strings; no UI copy change.
