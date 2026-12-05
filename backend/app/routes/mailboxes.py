@@ -49,6 +49,8 @@ def list_mailboxes(user: User = Depends(current_user), db: OrmSession = Depends(
 @router.get('/summary')
 def mailbox_summary(user: User = Depends(current_user), db: OrmSession = Depends(get_db), dashboard: bool=False):
     """Counts only visible non-receipt inbound work and confirmed offline accounts."""
+    if db.get_bind().dialect.name == "postgresql":
+        db.connection().exec_driver_sql("SET LOCAL jit = off")
     from sqlalchemy import func
     from app.models import Message, PecReceipt
     from app.routes.messages import _visibility_query

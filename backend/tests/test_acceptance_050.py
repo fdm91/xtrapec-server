@@ -152,3 +152,124 @@ def test_pg_concurrent_email_code_consumption(lab):
     with ThreadPoolExecutor(max_workers=2) as pool:result=list(pool.map(run,range(2)))
     assert sorted(result)==[200,401],result
     assert len(list(db.scalars(select(Session.id).where(Session.user_id==uid))))==before+1
+
+
+@pytest.mark.parametrize("installation_mode", ["enterprise", "private"])
+def test_query_performance_contract(lab, installation_mode):
+    """Same route contracts on SQLite and the explicitly isolated PostgreSQL fixture."""
+    from sqlalchemy import delete, text
+    from app.models import (InstallationMode, Mailbox, MailboxEmailPreference, Message,
+                            MessageGroupAssignee, PecReceipt)
+    from app.routes.messages import list_messages, statistics
+    from app.routes.mailboxes import mailbox_summary
+    from app.services.installation import bind_private
+
+    db, admin, alice, bob, box, group, original, _, _ = lab
+    stamp = datetime(2026, 1, 15, 12, 0, tzinfo=timezone.utc)
+    admin.is_owner = True
+    original.received_at = stamp
+    original.workflow_state = "managed"
+    original.assigned_to_user_id = alice.id
+    original.subject = "query-regression original"
+    other_box = Mailbox(name="Unbound", email_address="unbound@example.invalid",
+                        mode="shared", active=True, initial_sync_policy="none",
+                        imap_host="imap.invalid", imap_username="test", imap_password_encrypted="x",
+                        smtp_host="smtp.invalid", smtp_username="test", smtp_password_encrypted="x")
+    db.add(other_box)
+    db.flush()
+
+    def message(mailbox, subject, direction="inbound", author=None):
+        row = Message(mailbox_id=mailbox.id, received_at=stamp, subject=subject,
+                      direction=direction, workflow_state="managed", created_by_id=author)
+        db.add(row)
+        db.flush()
+        return row
+
+    grouped = message(box, "query-regression group")
+    hidden = message(box, "query-regression hidden")
+    sent = message(box, "query-regression sent", "outbound", alice.id)
+    receipt = message(box, "query-regression receipt")
+    message(other_box, "query-regression unauthorized")
+    db.add(MessageGroupAssignee(message_id=grouped.id, group_id=group.id))
+    db.add(PecReceipt(receipt_message_id=receipt.id, outbound_message_id=sent.id,
+                      receipt_type="accettazione"))
+    db.add(MailboxEmailPreference(user_id=admin.id, mailbox_id=other_box.id,
+                                  dashboard_visible=False))
+    db.commit()
+
+    if installation_mode == "private":
+        db.get(InstallationMode, 1).mode = "private"
+        box.mode = "shared"
+        db.execute(delete(MailboxGrant).where(MailboxGrant.mailbox_id == box.id))
+        db.flush()
+        bind_private(db, alice.id, box.id)
+        db.commit()
+
+    expected = [original.id, grouped.id]
+    if installation_mode == "private":
+        expected.append(hidden.id)
+    expected.sort(reverse=True)  # all timestamps equal: tie-breaker is ID DESC.
+    is_pg = db.get_bind().dialect.name == "postgresql"
+    if is_pg:
+        previous_jit = db.scalar(text("SHOW jit"))
+        backend_pid = db.scalar(text("SELECT pg_backend_pid()"))
+
+    def enable_jit():
+        if is_pg:
+            db.execute(text("SET LOCAL jit = on"))
+
+    def assert_local_jit():
+        if is_pg:
+            assert db.scalar(text("SHOW jit")) == "off"
+
+    enable_jit()
+    first = list_messages(direction="inbound", limit=1, user=alice, db=db)
+    assert_local_jit()
+    assert first["total"] == len(expected)
+    assert [row["id"] for row in first["items"]] == expected[:1]
+    assert first["next_cursor"]
+    next_page = list_messages(direction="inbound", limit=250, offset=999,
+                              cursor=first["next_cursor"], user=alice, db=db)
+    assert next_page["total"] == len(expected)
+    assert next_page["next_cursor"] is None
+    assert [row["id"] for row in next_page["items"]] == expected[1:]
+    offset = list_messages(direction="inbound", limit=250, offset=1, user=alice, db=db)
+    assert offset["total"] == len(expected)
+    assert [row["id"] for row in offset["items"]] == expected[1:]
+    empty = list_messages(direction="inbound", offset=999, user=alice, db=db)
+    assert empty["total"] == len(expected) and empty["items"] == []
+    filtered = list_messages(direction="inbound", subject="query-regression",
+                             user=alice, db=db)
+    assert [row["id"] for row in filtered["items"]] == expected
+    inclusive = list_messages(direction="inbound", include_receipts=True, user=alice, db=db)
+    assert {row["id"] for row in inclusive["items"]} == set(expected + [receipt.id])
+    assert inclusive["total"] == len(expected) + 1
+    bob_rows = list_messages(direction="inbound", include_receipts=True, user=bob, db=db)
+    assert [row["id"] for row in bob_rows["items"]] == ([grouped.id] if installation_mode == "enterprise" else [])
+    assert hidden.id not in expected or installation_mode == "private"
+
+    enable_jit()
+    stats = statistics(user=alice, db=db, from_date="2026-01-15", to_date="2026-01-16")
+    assert_local_jit()
+    assert stats["days"] == [{"day": "2026-01-15", "received": len(expected), "sent": 1},
+                             {"day": "2026-01-16", "received": 0, "sent": 0}]
+    assert stats["mailboxes"] == [{"id": box.id, "name": box.name,
+                                   "received": len(expected), "sent": 1}]
+    admin_stats = statistics(user=admin, db=db, from_date="2026-01-15", to_date="2026-01-15")
+    assert admin_stats["days"] == [{"day": "2026-01-15", "received": 3, "sent": 1}]
+    assert [row["id"] for row in admin_stats["mailboxes"]] == [box.id]
+
+    enable_jit()
+    summary = mailbox_summary(user=alice, db=db)
+    assert_local_jit()
+    assert len(summary["items"]) == 1
+    assert summary["items"][0]["mailbox_id"] == box.id
+    assert summary["items"][0]["managed"] == len(expected)
+    assert summary["items"][0]["total"] == len(expected)
+    assert summary["total_unmanaged"] == 0
+    assert summary["total_unassigned"] == 0
+    assert [row["mailbox_id"] for row in mailbox_summary(user=admin, db=db, dashboard=True)["items"]] == [box.id]
+    if is_pg:
+        db.rollback()
+        assert db.scalar(text("SELECT pg_backend_pid()")) == backend_pid
+        assert db.scalar(text("SHOW jit")) == previous_jit

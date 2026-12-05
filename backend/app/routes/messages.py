@@ -76,6 +76,8 @@ def may_view_message(db,user,msg):
 def statistics(user:User=Depends(current_user),db:OrmSession=Depends(get_db),from_date:str|None=None,to_date:str|None=None):
     from datetime import timedelta,date,time
     from app.services.installation import hidden_dashboard
+    if db.get_bind().dialect.name == 'postgresql':
+        db.connection().exec_driver_sql('SET LOCAL jit = off')
     today=datetime.now(timezone.utc).date()
     try:
         end=date.fromisoformat(to_date) if to_date else today
@@ -88,9 +90,18 @@ def statistics(user:User=Depends(current_user),db:OrmSession=Depends(get_db),fro
     q=_visibility_query(db,user).where(Message.received_at>=start,Message.received_at<stop,~Message.id.in_(select(PecReceipt.receipt_message_id)))
     if user.role=='admin':q=q.where(~Message.mailbox_id.in_(hidden_dashboard(user)))
     day=func.date(func.timezone('UTC',Message.received_at)) if db.bind.dialect.name=='postgresql' else func.date(Message.received_at)
-    rows=db.execute(q.with_only_columns(day,Message.direction,func.count()).group_by(day,Message.direction)).all()
+    if db.get_bind().dialect.name == 'postgresql':
+        from sqlalchemy import tuple_
+        # One authorized scan; grouping sets retain the original independent totals.
+        # mailbox_id is non-null on stored messages; a NULL here identifies day grouping.
+        result=db.execute(q.with_only_columns(day,Message.mailbox_id,Message.direction,func.count())
+            .group_by(func.grouping_sets(tuple_(day,Message.direction),tuple_(Message.mailbox_id,Message.direction)))).all()
+        rows=[(d,direction,n) for d,box_id,direction,n in result if box_id is None]
+        grouped=[(box_id,direction,n) for d,box_id,direction,n in result if box_id is not None]
+    else:
+        rows=db.execute(q.with_only_columns(day,Message.direction,func.count()).group_by(day,Message.direction)).all()
+        grouped=db.execute(q.with_only_columns(Message.mailbox_id,Message.direction,func.count()).group_by(Message.mailbox_id,Message.direction)).all()
     data={(str(d),direction):int(n) for d,direction,n in rows}
-    grouped=db.execute(q.with_only_columns(Message.mailbox_id,Message.direction,func.count()).group_by(Message.mailbox_id,Message.direction)).all()
     counts={}
     for box_id,direction,n in grouped:
         counts.setdefault(box_id,{'received':0,'sent':0})['received' if direction=='inbound' else 'sent']=int(n)
@@ -109,6 +120,8 @@ def list_messages(mailbox_id: str | None = None, direction: str | None = None,
                   source: str | None = None, contact_email: EmailStr | None = None, dashboard: bool = False,
                   search_mode: str | None = None, cursor: str | None = None,
                   user: User = Depends(current_user), db: OrmSession = Depends(get_db)):
+    if db.get_bind().dialect.name == 'postgresql':
+        db.connection().exec_driver_sql('SET LOCAL jit = off')
     limit = min(max(limit, 1), 250)
     offset = min(max(offset, 0), 1000000)
     query = _visibility_query(db, user)
@@ -189,8 +202,12 @@ def list_messages(mailbox_id: str | None = None, direction: str | None = None,
         try: query=query.where(cursor_predicate(cursor))
         except ValueError: raise HTTPException(422,'Cursore non valido')
         offset=0
-    messages = list(db.scalars(query.options(defer(Message.body_text),defer(Message.raw_path))
-        .order_by(Message.received_at.desc(),Message.id.desc()).limit(limit+1).offset(offset)))
+    # Late materialization: authorize and page narrow keys first, in the same SQL statement.
+    page = (query.with_only_columns(Message.id, Message.received_at, maintain_column_froms=True)
+        .order_by(Message.received_at.desc(), Message.id.desc()).limit(limit+1).offset(offset).subquery())
+    messages = list(db.scalars(select(Message).join(page, Message.id == page.c.id)
+        .options(defer(Message.body_text), defer(Message.raw_path))
+        .order_by(page.c.received_at.desc(), page.c.id.desc())))
     from app.services.search import encode_cursor
     next_cursor=encode_cursor(messages[limit-1]) if len(messages)>limit else None
     messages=messages[:limit]

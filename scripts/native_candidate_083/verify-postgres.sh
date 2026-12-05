@@ -42,7 +42,7 @@ common=$(layers "$deps")
 [[ -n "$common" && $(layers "$candidate") == "$common,"* && $(layers "$qa") == "$common,"* ]]
 docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint sh "$candidate" -ec 'test "$(id -u):$(id -g)" = 10001:10001; test -z "$(command -v gcc || true)"; test -z "$(command -v pg_config || true)"; apk info -v | grep -Fx libpq-18.7-r0; cat /app/psycopg-wheel.sha256 /app/psycopg-pg-config.txt; openssl version' > "$out/psycopg-runtime.txt"
 # Reuse the exact candidate QA and PostgreSQL images, not additional builds.
-grep -Eq '^449 passed, 5 skipped(, [0-9]+ warnings?)? in [0-9.]+s' "$out/alpine-regression.log"
+grep -Eq '^451 passed, 5 skipped(, [0-9]+ warnings?)? in [0-9.]+s' "$out/alpine-regression.log"
 docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint sh "$candidate" -ec 'apk info -v | LC_ALL=C sort' > "$out/locked-patched-api-apk-inventory.txt"
 # Only the six exact official OpenSSL/BusyBox packages may differ from the frozen libpq inventory.
 # The frozen digest uses Python ASCII lexical order; do not inherit host collation.
@@ -105,5 +105,20 @@ docker image inspect --format '{{.Id}} {{.Os}}/{{.Architecture}}' "$pg_image" > 
   grep -Eq 'test_pg_concurrent_email_code_consumption PASSED' "$out/pg-application-concurrency.log"
   grep -Eq '2 passed' "$out/pg-application-concurrency.log"
   if grep -Eq '(^|[[:space:]])[0-9]+ skipped' "$out/pg-application-concurrency.log"; then exit 1; fi
+
+  # The same two route-contract tests must pass on real PG/TLS, not just SQLite.
+  docker run --rm --network "$net" --read-only --cap-drop ALL --security-opt no-new-privileges \
+    --mount "type=bind,src=$work/client,dst=/tls,readonly" \
+    -e DATABASE_URL=sqlite+pysqlite:///:memory: -e "XTRAPEC_TEST_PG_URL=$concurrency_url" \
+    -e PYTHONPATH=/app -e COOKIE_SECURE=false -e APP_ENCRYPTION_KEY=YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE= \
+    --mount "type=bind,src=$PWD/backend/tests,dst=/app/tests,readonly" --entrypoint python "$qa" \
+    -m pytest -v -rs -p no:cacheprovider \
+    /app/tests/test_acceptance_050.py::test_query_performance_contract \
+    > "$out/pg-query-contract.log" 2>&1 || { tail -n 80 "$out/pg-query-contract.log"; exit 1; }
+  for mode in enterprise private; do
+    grep -Fq "test_query_performance_contract[$mode] PASSED" "$out/pg-query-contract.log"
+  done
+  grep -Eq '^=+ 2 passed(, [0-9]+ warnings?)? in [0-9.]+s =+$' "$out/pg-query-contract.log"
+  if grep -Eq '(^|[[:space:]])[0-9]+ skipped' "$out/pg-query-contract.log"; then exit 1; fi
 
 printf 'qualification=PASS_PATCHED_NATIVE_CANDIDATE_TESTS_ONLY\npublic_release=BLOCKED\n' > "$out/psycopg-result.txt"

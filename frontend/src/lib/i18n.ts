@@ -1,3 +1,4 @@
+// IT/EN review: query optimization preserves all UI labels and error strings.
 // IT/EN review: private host build tooling only; no user-facing strings changed.
 // IT/EN review: native passkey association uses existing error strings; no UI copy change.
 // IT/EN review: private candidate scan/identity gate only; no UI or error string changes.

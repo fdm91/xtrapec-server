@@ -13,3 +13,13 @@ Private build tooling now supports a second explicitly approved WSL2 laboratory 
 
 
 Gli strumenti di build privata supportano un secondo profilo di laboratorio WSL2 esplicitamente autorizzato, mantenendo il profilo Linux dedicato. Entrambi richiedono commit di sviluppo privato esatto e pulito, input originali con hash, Docker rootless privato, lock esclusivo, verifica risorse/spazio, test nativi/runtime, scan raw e SBOM invariati. Nessuna modifica a installazione, API, UI, dati, dipendenze o schema. Accettazione performance e qualifica completa sul nuovo host ancora pendenti; pubblicazione bloccata.
+
+
+### Query performance — private development qualification (2026-12-05)
+
+The message list, mailbox summary and statistics disable PostgreSQL JIT only within their current transaction. The ordered message page selects authorized narrow ID/timestamp keys before loading the page in the same SQL statement; exact totals, filters, cursor/offset and ACLs are unchanged. PostgreSQL statistics compute the existing daily and mailbox aggregates with grouping sets; SQLite retains its separate aggregations. No global database setting, new dependency, schema migration, endpoint, user-facing string or permission change. The two mode-specific regression cases must pass on both SQLite and isolated PostgreSQL over verified TLS. The 500,000-message benchmark must be repeated with the original correctness and p95 budgets; performance acceptance is not yet established. No publication or production deployment is approved.
+
+
+### Prestazioni query — qualificazione privata di sviluppo (05/12/2026)
+
+Lista PEC, riepilogo caselle e statistiche disattivano il JIT PostgreSQL soltanto nella transazione corrente. La pagina ordinata seleziona prima le chiavi ID/data autorizzate e poi carica i messaggi nella stessa istruzione SQL; conteggio esatto, filtri, cursore/offset e ACL restano invariati. Le statistiche PostgreSQL calcolano gli aggregati giornalieri e per casella con grouping sets; SQLite mantiene le aggregazioni separate. Nessuna impostazione globale del database, dipendenza, migrazione, endpoint, stringa GUI o modifica ai permessi. I due casi di regressione per modalità devono superare SQLite e PostgreSQL isolato con TLS verificato. Ripetere il benchmark con 500.000 messaggi e gli stessi criteri di correttezza e p95; accettazione delle prestazioni non ancora attestata. Nessuna pubblicazione o installazione in produzione approvata.
