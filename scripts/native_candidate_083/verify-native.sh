@@ -6,6 +6,8 @@ test "$#" = 7
 out=$1; bundle=$2; api=$3; web=$4; pg=$5; gateway=$6; qa=$7
 S="$PWD/scripts/security_runtime_083"
 G="$PWD/scripts/security_cumulative_082"
+fixtures="$RUNNER_TEMP/xtrapec-candidate-work/qa-fixtures"
+test "${XTRAPEC_QA_FIXTURES:-}" = "$fixtures"
 native=$(cat "$bundle/wheel-native.sha256")
 libssl=$(awk '$2=="/usr/lib/libssl.so.3"{print $1}' "$bundle/apk/evidence/installed.sha256")
 libcrypto=$(awk '$2=="/usr/lib/libcrypto.so.3"{print $1}' "$bundle/apk/evidence/installed.sha256")
@@ -56,12 +58,12 @@ PY
   else
     hostargs=()
     if [ "$component" = web ]; then hostargs=(--add-host api:127.0.0.1); fi
-    docker run "${isolation[@]}" "${hostargs[@]}" -v "$S/service-probe.sh:/probe.sh:ro" --entrypoint sh "$tag" /probe.sh "$component" > "$out/$component-service-probe.txt" 2>&1
+    docker run "${isolation[@]}" "${hostargs[@]}" --mount "type=bind,src=$fixtures/scripts/security_runtime_083/service-probe.sh,dst=/probe.sh,readonly" --entrypoint sh "$tag" /probe.sh "$component" > "$out/$component-service-probe.txt" 2>&1
     for lib in libssl.so.3 libcrypto.so.3; do grep -Fq "/usr/lib/$lib" "$out/$component-service-probe.txt"; done
     cli=/probe-openssl
     cliargs=(--mount "type=bind,src=$bundle/apk/openssl-probe,dst=/probe-openssl,readonly")
   fi
-  docker run "${isolation[@]}" "${cliargs[@]}" -v "$G/cms-smoke.sh:/cms-smoke.sh:ro" --entrypoint sh "$tag" /cms-smoke.sh "$cli" > "$out/$component-cms.txt" 2>&1
+  docker run "${isolation[@]}" "${cliargs[@]}" --mount "type=bind,src=$fixtures/scripts/security_cumulative_082/cms-smoke.sh,dst=/cms-smoke.sh,readonly" --entrypoint sh "$tag" /cms-smoke.sh "$cli" > "$out/$component-cms.txt" 2>&1
 done
 mkdir "$RUNNER_TEMP/grpc-candidate-probe"
 bash "$S/combined-grpc.sh" "$gateway" "$out" "$RUNNER_TEMP/grpc-candidate-probe" "$grpc"
@@ -71,7 +73,7 @@ x=json.load(open(sys.argv[1]))
 if x["cryptography_native_sha256"] != sys.argv[2] or x["mapped_sha256"].get("/usr/lib/libssl.so.3") != sys.argv[3] or x["mapped_sha256"].get("/usr/lib/libcrypto.so.3") != sys.argv[4]:
     raise ValueError("combined gRPC TLS mapped unexpected libraries")
 PY
-docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user 10001:10001 --tmpfs /tmp:rw,noexec,nosuid,nodev,size=33554432,mode=1777 --mount "type=bind,src=$PWD/backend/rclone-build/smoke.sh,dst=/smoke.sh,readonly" --entrypoint /bin/sh "$api" /smoke.sh > "$out/runtime-rclone-smoke.txt" 2>&1
+docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user 10001:10001 --tmpfs /tmp:rw,noexec,nosuid,nodev,size=33554432,mode=1777 --mount "type=bind,src=$fixtures/backend/rclone-build/smoke.sh,dst=/smoke.sh,readonly" --entrypoint /bin/sh "$api" /smoke.sh > "$out/runtime-rclone-smoke.txt" 2>&1
 test -n "${XTRAPEC_CANDIDATE_DEPS:?}"
 bash scripts/native_candidate_083/verify-postgres.sh "$api" "$out" "$bundle" "$qa" "$XTRAPEC_CANDIDATE_DEPS" "$pg"
 printf 'PASS\n' > "$out/native-pass.txt"

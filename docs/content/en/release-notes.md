@@ -171,3 +171,7 @@ The message list, mailbox summary and statistics disable PostgreSQL JIT only wit
 ### Private qualification runner correction (2026-12-05)
 
 Private build qualification: drain the full default Docker builder inspection before accepting its driver, retaining `pipefail` and rejection of an unexpected driver or failed inspection. Align the packaging regression with the required 451 backend passes and five PostgreSQL-only skips; the runtime gate is unchanged. No application, schema, dependency, UI, release or production change. Full private build, PostgreSQL, performance and release acceptance remain pending.
+
+### Non-root private qualification fixtures (2026-12-05)
+
+Private build qualification: stage only source-manifest-verified test fixtures under the private run directory, with readable file/directory modes exclusively in that isolated copy. Non-root QA and read-only mounts are unchanged; never relax the checkout or private keys. The synthetic TLS key ownership helper accepts only the exact rootless socket for an approved laboratory profile. No application, dependency, schema, UI or production change; complete runtime qualification and public release remain blocked.

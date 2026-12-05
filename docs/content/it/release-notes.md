@@ -171,3 +171,7 @@ Lista PEC, riepilogo caselle e statistiche disattivano il JIT PostgreSQL soltant
 ### Correzione del runner di qualificazione privata (05/12/2026)
 
 Qualificazione build privata: consumare integralmente l'output dell'ispezione del builder Docker default prima di accettarne il driver, mantenendo `pipefail` e il rifiuto di un driver inatteso o di un'ispezione fallita. Allineare il test di packaging ai 451 test backend superati e ai cinque skip riservati a PostgreSQL già richiesti; il gate runtime resta invariato. Nessuna modifica applicativa, di schema, dipendenze, UI, release o produzione. Build privata completa, PostgreSQL, performance e accettazione del rilascio ancora pendenti.
+
+### Fixture di qualificazione privata non-root (05/12/2026)
+
+Qualificazione build privata: predisporre solo fixture di test verificate tramite il manifest sorgente nella directory privata del run, con permessi di lettura esclusivamente sulla copia isolata. QA non-root e mount in sola lettura invariati; non modificare i permessi del checkout o delle chiavi private. L'helper di proprietà delle chiavi TLS sintetiche accetta solo il socket rootless esatto del profilo di laboratorio approvato. Nessuna modifica applicativa, delle dipendenze, dello schema, della UI o della produzione; qualificazione runtime completa e pubblicazione ancora bloccate.

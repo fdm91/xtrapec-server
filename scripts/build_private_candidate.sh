@@ -25,6 +25,9 @@ out="$RUNNER_TEMP/xtrapec-candidate"; work="$RUNNER_TEMP/xtrapec-candidate-work"
 root="$work/source"; mkdir "$root"
 git archive "$GITHUB_SHA" | tar -xf - -C "$root"
 (cd "$root"; sha256sum -c SOURCE_SHA256SUMS.txt >/dev/null)
+# Only exact, hash-verified test inputs receive non-root-readable modes; keep the run private.
+export XTRAPEC_QA_FIXTURES="$work/qa-fixtures"
+python3 scripts/native_candidate_083/stage_qa_fixtures.py "$root" "$XTRAPEC_QA_FIXTURES"
 project="xtrapec-ci-${GITHUB_RUN_ID,,}-${GITHUB_RUN_ATTEMPT}"
 api="xtrapec-candidate-api:$GITHUB_SHA"; web="xtrapec-candidate-web:$GITHUB_SHA"; pg="xtrapec-candidate-postgres:$GITHUB_SHA"
 qa="xtrapec-candidate-qa:$GITHUB_SHA"; deps="xtrapec-candidate-deps:$GITHUB_SHA"
@@ -103,8 +106,8 @@ gateway_build runtime "$gateway" > "$out/gateway-build.log" 2>&1 || { tail -n 30
 gateway_common=$(layers "$gatewaydeps")
 [[ -n "$gateway_common" && $(layers "$gateway") == "$gateway_common,"* && $(layers "$gatewayqa") == "$gateway_common,"* ]]
 docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777 \
-  -e PYTHONPATH=/app -v "$PWD/push-gateway/tests:/qa/push-gateway/tests:ro" \
-  -v "$PWD/backend/app/services/mobile_push_relay.py:/qa/backend/app/services/mobile_push_relay.py:ro" \
+  -e PYTHONPATH=/app --mount "type=bind,src=$XTRAPEC_QA_FIXTURES/push-gateway/tests,dst=/qa/push-gateway/tests,readonly" \
+  --mount "type=bind,src=$XTRAPEC_QA_FIXTURES/backend/app/services/mobile_push_relay.py,dst=/qa/backend/app/services/mobile_push_relay.py,readonly" \
   --entrypoint python "$gatewayqa" -m pytest -q -p no:cacheprovider /qa/push-gateway/tests > "$out/gateway-alpine-regression.log" 2>&1 || { tail -n 40 "$out/gateway-alpine-regression.log"; exit 2; }
 grep -Eq '^18 passed(, [0-9]+ warnings?)? in [0-9.]+s' "$out/gateway-alpine-regression.log"
 docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint python "$gateway" -c 'import inspect,os,importlib.util,google_crc32c,ssl,grpc; from gateway.api import app; from firebase_admin import app_check; from cryptography.hazmat.backends.openssl.backend import backend; assert os.getuid()==10001; assert "consume" in inspect.signature(app_check.verify_token).parameters; assert google_crc32c.implementation=="c" and google_crc32c.value(b"123456789")==0xe3069283; assert all(importlib.util.find_spec(x) is None for x in ("pip","ensurepip","pytest","wheel")); assert not os.path.exists("/run/secrets/push_firebase_service_account") and not os.path.exists("/run/secrets/push_registry_key"); print(ssl.OPENSSL_VERSION,backend.openssl_version_text(),grpc.__version__)' > "$out/gateway-runtime.txt"
@@ -114,11 +117,11 @@ for image in "$api" "$web" "$pg" "$gateway"; do
   docker image inspect --format '{{index .RepoTags 0}} {{.Id}} {{index .Config.Labels "org.opencontainers.image.revision"}}' "$image" >> "$out/image-ids.txt"
 done
 # Run the full suite in Alpine test target with the shared dependency stage, not in production images.
-# Checkout test files (ordinary checkout modes) rather than the restrictive archived source.
+# Bind the manifest-verified test staging area, not host-checkout permissions.
 docker run --rm --pull never --network none --cap-drop ALL --security-opt no-new-privileges \
   -e PYTHONPATH=/app -e DATABASE_URL=sqlite+pysqlite:///:memory: -e COOKIE_SECURE=false \
   -e APP_ENCRYPTION_KEY=YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE= \
-  -v "$PWD/backend/tests:/qa-tests:ro" --entrypoint python "$qa" -m pytest -q -rs -p no:cacheprovider /qa-tests > "$out/alpine-regression.log" 2>&1 || { tail -n 60 "$out/alpine-regression.log"; exit 2; }
+  --mount "type=bind,src=$XTRAPEC_QA_FIXTURES/backend/tests,dst=/qa-tests,readonly" --entrypoint python "$qa" -m pytest -q -rs -p no:cacheprovider /qa-tests > "$out/alpine-regression.log" 2>&1 || { tail -n 60 "$out/alpine-regression.log"; exit 2; }
 tail -n 8 "$out/alpine-regression.log"
 grep -Eq '^451 passed, 5 skipped(, [0-9]+ warnings?)? in [0-9.]+s' "$out/alpine-regression.log"
 # Runtime checks (no pip, no test dependencies, exact version and import behavior).

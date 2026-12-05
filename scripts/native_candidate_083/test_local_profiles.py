@@ -1,5 +1,6 @@
 """Negative controls for the private dual-host build policy."""
 import importlib.util
+import os
 import subprocess
 import unittest
 from pathlib import Path
@@ -80,6 +81,40 @@ docker() {
                     ["bash", "-c", mock + command, "test-guard", driver, str(exit_code)],
                     capture_output=True, timeout=10)
                 self.assertEqual(result.returncode, expected, result.stderr)
+
+
+    def test_fixture_mounts_and_synthetic_key_socket_profiles(self):
+        build = (ROOT / "scripts/build_private_candidate.sh").read_text()
+        native = (ROOT / "scripts/native_candidate_083/verify-native.sh").read_text()
+        pg = (ROOT / "scripts/native_candidate_083/verify-postgres.sh").read_text()
+        grpc = (S / "combined-grpc.sh").read_text()
+        self.assertIn("stage_qa_fixtures.py", build)
+        for path in ("push-gateway/tests", "backend/tests", "backend/app/services/mobile_push_relay.py"):
+            self.assertIn("src=$XTRAPEC_QA_FIXTURES/" + path + ",dst=", build)
+        for path in ("scripts/security_runtime_083/service-probe.sh",
+                     "scripts/security_cumulative_082/cms-smoke.sh", "backend/rclone-build/smoke.sh"):
+            self.assertIn("src=$fixtures/" + path + ",dst=", native)
+        self.assertEqual(pg.count("src=$fixtures/backend/tests,dst=/app/tests,readonly"), 3)
+        self.assertIn("src=$fixtures/scripts/security_runtime_083/probe-native.py", pg)
+        self.assertIn("src=$probe,dst=/probe.py,readonly", grpc)
+        key = (S / "lab-key-owner.sh").read_text()
+        begin = key.index("  profile=$(python3 ")
+        end = key.index('  test "$DOCKER_HOST" = "$expected_socket"', begin)
+        command = key[begin:end] + '  test "$DOCKER_HOST" = "$expected_socket"\n'
+        mock = "set -Eeuo pipefail\npython3() { printf '%s\\n' \"$MOCK_PROFILE\"; }\n"
+        media = f"unix:///run/user/{os.getuid()}/xtrapec-server/docker.sock"
+        omen = "unix:///run/user/1000/docker.sock"
+        for profile in ("media-server", "omen-wsl2", "unknown"):
+            for socket in (media, omen, "unix:///var/run/docker.sock"):
+                result = subprocess.run(
+                    ["bash", "-c", mock + command],
+                    env=dict(os.environ, MOCK_PROFILE=profile, DOCKER_HOST=socket),
+                    capture_output=True, timeout=10)
+                expected = (profile, socket) in (("media-server", media), ("omen-wsl2", omen))
+                self.assertEqual(result.returncode == 0, expected, (profile, socket, result.stderr))
+        self.assertIn('chmod 0600 "$key"', key)
+        self.assertIn('--cap-drop ALL --cap-add CHOWN', key)
+        self.assertIn('test "$(basename "$key")" = server.key', key)
 
 
 if __name__ == "__main__":
