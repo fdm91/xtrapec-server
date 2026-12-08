@@ -100,3 +100,7 @@ Prepare an authorized test mailbox. Record address, IMAP/SMTP hostnames, ports a
 ## Lifecycle: choose the right action
 
 Rename retains ID/history. Pausing sync prevents new acquisitions but is not deletion and does not replace access revocation. Hiding from Overview is personal administrative preference. Disabling mailbox stops use while retaining data according to workflow. Permanent deletion requires review of obligations, backup, campaigns, assignments and originals; identify exact mailbox and recoverable copy first. Do not delete for full quota, expired credentials or incorrect folder; fix cause. After reactivation check sync continues from its state without duplicating history.
+
+## IMAP retention and restore (private 0.8.3 candidate)
+
+Admin only: PEC retention on the provider in mailbox settings and individual PEC details. Initial sync must complete; policy defaults off. Configure days, review preview, confirm with TOTP/passkey; 0 covers all previously synchronized PECs. Journal shows status and quota-checked restore. Do not enable without the [IMAP retention prerequisites](imap.md); disabling does not restore already deleted messages.
