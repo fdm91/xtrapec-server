@@ -24,6 +24,7 @@ import { LabelBadge } from './components/LabelBadge'
 import { MailboxPermissions } from './components/MailboxPermissions'
 import { MailboxFolderPanel } from './components/MailboxFolderPanel'
 import { MailboxArchivePanel } from './components/MailboxArchivePanel'
+import { ProviderRetentionPanel } from './components/ProviderRetentionPanel'
 import { ImapFolderDiscovery, type FolderMap } from './components/ImapFolderDiscovery'
 import { PlatformExtrasAdmin } from './components/PlatformExtrasAdmin'
 import { ClientIPAdmin } from './components/ClientIPAdmin'
@@ -655,6 +656,7 @@ function MessageDrawer({ id, boxes, onClose, notify, refresh, currentUser, onCom
           {item.body_text || tr('Il messaggio non contiene testo visualizzabile. Scarica l’EML originale per esaminarlo.')}
         </div>}
       {!!item.attachments?.length && canDownload && <div className="attachments"><h3>{tr("Allegati (")}{item.attachments.length})</h3><button onClick={() => doDownload(`/messages/${item.id}/attachments.zip`,`${item.id}-allegati.zip`)}><Download size={17}/> {tr("Scarica tutti (ZIP)")}</button>{item.attachments.map(a => <button key={a.index} onClick={() => doDownload(`/messages/${item.id}/attachments/${a.index}`, a.filename)}><FileText size={18} /><span>{a.filename}</span><Download size={17} /></button>)}</div>}
+      {!preview&&currentUser.role==='admin'&&box&&<UiDisclosure title={tr('Conservazione PEC sul provider')}><ProviderRetentionPanel key={item.id} mailboxId={box.id} messageId={item.id} notify={notify}/></UiDisclosure>}
       {attachedLabels.length > 0 && <div className="message-labels" aria-label={tr('Etichette applicate')}>{attachedLabels.map(label=><LabelBadge key={label.id} label={label}/>)}</div>}
       {labelsOpen&&labelOptions.length > 0 && canWrite && <div className="drawer-management" id="message-label-editor"><h3>{tr("Gestisci etichette")}</h3><button className="btn btn-secondary btn-sm" onClick={()=>setLabelsOpen(false)}>{tr("Chiudi")}</button><div className="action-group">{labelOptions.map(l=><LabelBadge key={l.id} label={l} selected={attachedLabels.some(a=>a.id===l.id)} onClick={()=>void setLabel(l.id,!attachedLabels.some(a=>a.id===l.id))}/>)}</div></div>}
       {operatorWorkflow&&manageOpen&&item.direction === 'inbound' && !item.is_receipt && <div className="drawer-management" id="message-manage-editor">        {manageOpen && canWrite && <form className="stack-form" onSubmit={e=>{e.preventDefault(); if(!manageNote.trim()) return; if(!window.confirm(tr('Confermi che la PEC è stata gestita?')))return;void mutate(`/messages/${id}/state`,{state:'managed',confirmed:true,note:manageNote.trim()});setManageNote('');setManageOpen(false)}}>
@@ -909,6 +911,7 @@ function MailboxesPage({ boxes, summary, user, onChanged, notify, openInbox }: {
         <PrivateMailboxPreferences box={box} user={user} boxes={boxes} notify={notify} onSaved={onChanged}/>{user.installation_mode!=='private'&&<MailboxPermissions mailboxId={box.id} notify={notify} />}
         <MailboxFolderPanel mailboxId={box.id} primaryFolder={box.imap_folder} notify={notify}/>
         <MailboxArchivePanel mailboxId={box.id} notify={notify}/>
+        <ProviderRetentionPanel key={box.id} mailboxId={box.id} notify={notify}/>
       </div>
       </div>}
     {box&&confirmDisable===box.id&&<div className="action-modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)closeDisable()}}><section ref={disableRef} tabIndex={-1} className="action-modal surface-panel ui-section-stack" role="dialog" aria-modal="true" aria-label={tr('Disabilita casella PEC')}><div className="panel-head"><h2>{tr('Disabilita casella PEC')}</h2><button type="button" className="icon-button" disabled={activeBusy} onClick={closeDisable} aria-label={tr('Chiudi')}><X size={20}/></button></div><strong>{box.name}</strong><p>{tr('Disabilitando questa casella, verrà nascosta agli utenti e la sincronizzazione sarà sospesa. Messaggi, allegati e autorizzazioni saranno conservati.')}</p><UiActionBar><Button variant="secondary" disabled={activeBusy} onClick={closeDisable}>{tr('Annulla')}</Button><Button variant="danger" disabled={activeBusy} onClick={()=>void toggleActive(box.id,false)}>{tr('Disabilita casella PEC')}</Button></UiActionBar></section></div>}
