@@ -115,7 +115,7 @@ class NativeCandidateTests(unittest.TestCase):
             script=(ROOT/relative).read_text()
             guard=next(line for line in script.splitlines() if line.startswith('case "$branch" in'))
             for branch,ok in (("develop",True),("release-integration-083",True),
-                              ("security/vendor-runtime",True),("stable",False),
+                              ("security/vendor-runtime",True),("feature/provider-retention",True),("stable",False),
                               ("main",False),("",False),("unknown",False)):
                 result=subprocess.run(["bash","-ec",guard],
                     env=dict(os.environ,branch=branch),capture_output=True,text=True)
@@ -129,7 +129,7 @@ class NativeCandidateTests(unittest.TestCase):
         build=(ROOT/"scripts/build_private_candidate.sh").read_text()
         pg=(ROOT/"scripts/native_candidate_083/verify-postgres.sh").read_text()
         for script in (build,pg):
-            self.assertIn("^542 passed, 5 skipped",script)
+            self.assertIn("^580 passed, 6 skipped",script)
         self.assertIn("test_concurrent_passkey_removal_preserves_required_factor",pg)
         self.assertIn("test_pg_concurrent_reply_lease PASSED",pg)
         self.assertIn("test_pg_concurrent_email_code_consumption PASSED",pg)
@@ -137,6 +137,8 @@ class NativeCandidateTests(unittest.TestCase):
         self.assertIn("2 passed",pg)
         self.assertIn("test_query_performance_contract",pg)
         self.assertIn("pg-query-contract.log",pg)
+        self.assertIn("test_pg_provider_journal_lock_and_full_restore PASSED",pg)
+        self.assertIn("pg-provider-restore.log",pg)
         self.assertIn("-rs",build)
         self.assertIn("-v -rs",pg)
 
