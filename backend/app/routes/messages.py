@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, Response
 from pydantic import EmailStr
 from starlette.background import BackgroundTask
-from sqlalchemy import Text, and_, or_, select, func
+from sqlalchemy import Text, and_, or_, select, func, true
 from sqlalchemy.orm import Session as OrmSession, defer
 from app.database import get_db
 from app.dependencies import current_user, mailbox_permissions, need_mailbox, extra_permission, may_claim_unassigned
@@ -109,6 +109,27 @@ def statistics(user:User=Depends(current_user),db:OrmSession=Depends(get_db),fro
     return {'days':[{'day':(begin+timedelta(days=i)).isoformat(),'received':data.get(((begin+timedelta(days=i)).isoformat(),'inbound'),0),'sent':data.get(((begin+timedelta(days=i)).isoformat(),'outbound'),0)} for i in range(span)],'mailboxes':[{'id':k,'name':names.get(k,k),**v} for k,v in counts.items()]}
 
 
+# Deep offset: reuse one exact ACL/filter scan for total and page keys.
+# Avoid this materialization for the usual first page and keyset traversal.
+DEEP_OFFSET_THRESHOLD = 10000
+
+
+def _deep_offset_page(db, query, limit, offset):
+    keys = (query.with_only_columns(Message.id, Message.received_at, maintain_column_froms=True)
+            .cte('authorized_keys').prefix_with('MATERIALIZED', dialect='postgresql'))
+    total = select(func.count().label('total')).select_from(keys).subquery()
+    page = (select(keys.c.id, keys.c.received_at)
+            .order_by(keys.c.received_at.desc(), keys.c.id.desc())
+            .limit(limit + 1).offset(offset).subquery())
+    # The total aggregate returns exactly one row even when no page exists.
+    # LEFT JOIN therefore preserves the exact total beyond the last page.
+    rows = db.execute(select(Message, total.c.total).select_from(total)
+        .outerjoin(page, true()).outerjoin(Message, Message.id == page.c.id)
+        .options(defer(Message.body_text), defer(Message.raw_path))
+        .order_by(page.c.received_at.desc(), page.c.id.desc())).all()
+    return rows[0][1], [message for message, _ in rows if message is not None]
+
+
 @router.get('')
 def list_messages(mailbox_id: str | None = None, direction: str | None = None,
                   state: str | None = None, q: str | None = None, limit: int = 50, offset: int = 0,
@@ -196,18 +217,21 @@ def list_messages(mailbox_id: str | None = None, direction: str | None = None,
     if any((sender and sender.strip(),recipient and recipient.strip(),subject and subject.strip(),query_text)):
         query=query.where(bounded_matches(db,query,Message,[Message.sender,Message.recipients,Message.subject,Message.body_text],lambda a,b,c,d:
             (not sender or contains(a,sender[:150])) and (not recipient or contains(b,recipient[:150])) and (not subject or contains(c,subject[:150])) and (not query_text or any(contains(x,query_text) for x in (a,b,c,d)))))
-    count = db.scalar(query.with_only_columns(func.count(),maintain_column_froms=True))
-    if cursor:
-        from app.services.search import cursor_predicate
-        try: query=query.where(cursor_predicate(cursor))
-        except ValueError: raise HTTPException(422,'Cursore non valido')
-        offset=0
-    # Late materialization: authorize and page narrow keys first, in the same SQL statement.
-    page = (query.with_only_columns(Message.id, Message.received_at, maintain_column_froms=True)
-        .order_by(Message.received_at.desc(), Message.id.desc()).limit(limit+1).offset(offset).subquery())
-    messages = list(db.scalars(select(Message).join(page, Message.id == page.c.id)
-        .options(defer(Message.body_text), defer(Message.raw_path))
-        .order_by(page.c.received_at.desc(), page.c.id.desc())))
+    if db.get_bind().dialect.name == 'postgresql' and not cursor and offset >= DEEP_OFFSET_THRESHOLD:
+        count, messages = _deep_offset_page(db, query, limit, offset)
+    else:
+        count = db.scalar(query.with_only_columns(func.count(),maintain_column_froms=True))
+        if cursor:
+            from app.services.search import cursor_predicate
+            try: query=query.where(cursor_predicate(cursor))
+            except ValueError: raise HTTPException(422,'Cursore non valido')
+            offset=0
+        # Late materialization: authorize and page narrow keys first, in the same SQL statement.
+        page = (query.with_only_columns(Message.id, Message.received_at, maintain_column_froms=True)
+            .order_by(Message.received_at.desc(), Message.id.desc()).limit(limit+1).offset(offset).subquery())
+        messages = list(db.scalars(select(Message).join(page, Message.id == page.c.id)
+            .options(defer(Message.body_text), defer(Message.raw_path))
+            .order_by(page.c.received_at.desc(), page.c.id.desc())))
     from app.services.search import encode_cursor
     next_cursor=encode_cursor(messages[limit-1]) if len(messages)>limit else None
     messages=messages[:limit]

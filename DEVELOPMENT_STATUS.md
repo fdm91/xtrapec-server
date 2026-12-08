@@ -48,3 +48,16 @@ Qualificazione privata: predisporre una `/tmp` effimera, limitata e non eseguibi
 IT: candidata 8fd82c5 preservata; nuovo codice compone email IT/EN dopo verifica autorizzazione e offre preview Android per dispositivo/sessione autenticati. Gateway contract 2, schema 037, conteggio test e APK beta.12 invariati. Nuovi casi nei test email e mobile esistenti; build/QA OMEN, integrazione Android e accettazione reali ancora da eseguire. Pubblicazione BLOCKED.
 
 EN: preserved 8fd82c5 evidence; new code renders localized emails after authorization and provides device/session-scoped authenticated previews. Gateway contract 2, schema 037, test count and beta.12 APK unchanged. Existing email/mobile regressions extended; OMEN build/QA and Android integration/live acceptance pending. Release BLOCKED.
+
+
+### 2026-12-08 — Deep offset
+
+
+### Ottimizzazione paginazione profonda
+
+Con PostgreSQL e offset da 10.000 senza cursore, il conteggio esatto e la pagina condividono una CTE materializzata delle sole chiavi autorizzate (ID e timestamp). ACL, filtri, ordinamento, conteggio anche oltre l'ultima pagina e limite rimangono invariati. Prime pagine, cursori e SQLite mantengono il percorso precedente. La nuova latenza va verificata sulla candidata con il benchmark canonico da 500.000 PEC; nessuna soglia è stata ridotta.
+
+
+### Deep pagination optimization
+
+For PostgreSQL offsets of 10,000 or more without a cursor, the exact count and page reuse a materialized CTE of authorized keys only (ID and timestamp). ACL, filters, ordering, exact total beyond the last page and limit remain unchanged. First pages, cursors and SQLite retain the previous path. Latency must be re-qualified on the candidate with the canonical 500,000-message benchmark; no budget is relaxed.

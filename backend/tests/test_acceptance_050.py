@@ -155,7 +155,7 @@ def test_pg_concurrent_email_code_consumption(lab):
 
 
 @pytest.mark.parametrize("installation_mode", ["enterprise", "private"])
-def test_query_performance_contract(lab, installation_mode):
+def test_query_performance_contract(lab, installation_mode, monkeypatch):
     """Same route contracts on SQLite and the explicitly isolated PostgreSQL fixture."""
     from sqlalchemy import delete, text
     from app.models import (InstallationMode, Mailbox, MailboxEmailPreference, Message,
@@ -238,6 +238,25 @@ def test_query_performance_contract(lab, installation_mode):
     assert [row["id"] for row in offset["items"]] == expected[1:]
     empty = list_messages(direction="inbound", offset=999, user=alice, db=db)
     assert empty["total"] == len(expected) and empty["items"] == []
+    # Exercise the new SQL branch with the existing small fixture instead of
+    # inserting ten thousand rows into every unit-test database.
+    from app.routes import messages as messages_route
+    with monkeypatch.context() as patch:
+        patch.setattr(messages_route, "DEEP_OFFSET_THRESHOLD", 1)
+        deep = list_messages(direction="inbound", limit=1, offset=1, user=alice, db=db)
+        assert deep["total"] == len(expected)
+        assert [row["id"] for row in deep["items"]] == expected[1:2]
+        assert bool(deep["next_cursor"]) == (len(expected) > 2)
+        beyond = list_messages(direction="inbound", offset=1000000, user=alice, db=db)
+        assert beyond["total"] == len(expected) and beyond["items"] == []
+        no_match = list_messages(direction="inbound", offset=1, subject="never-a-query-match", user=alice, db=db)
+        assert no_match["total"] == 0 and no_match["items"] == []
+        cursor_again = list_messages(direction="inbound", limit=250, offset=999,
+                                    cursor=first["next_cursor"], user=alice, db=db)
+        assert cursor_again["total"] == len(expected)
+        assert [row["id"] for row in cursor_again["items"]] == expected[1:]
+        if is_pg:
+            assert_local_jit()
     filtered = list_messages(direction="inbound", subject="query-regression",
                              user=alice, db=db)
     assert [row["id"] for row in filtered["items"]] == expected
