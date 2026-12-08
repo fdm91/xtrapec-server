@@ -44,7 +44,7 @@ common=$(layers "$deps")
 [[ -n "$common" && $(layers "$candidate") == "$common,"* && $(layers "$qa") == "$common,"* ]]
 docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint sh "$candidate" -ec 'test "$(id -u):$(id -g)" = 10001:10001; test -z "$(command -v gcc || true)"; test -z "$(command -v pg_config || true)"; apk info -v | grep -Fx libpq-18.7-r0; cat /app/psycopg-wheel.sha256 /app/psycopg-pg-config.txt; openssl version' > "$out/psycopg-runtime.txt"
 # Reuse the exact candidate QA and PostgreSQL images, not additional builds.
-grep -Eq '^531 passed, 5 skipped(, [0-9]+ warnings?)? in [0-9.]+s' "$out/alpine-regression.log"
+grep -Eq '^580 passed, 6 skipped(, [0-9]+ warnings?)? in [0-9.]+s' "$out/alpine-regression.log"
 docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint sh "$candidate" -ec 'apk info -v | LC_ALL=C sort' > "$out/locked-patched-api-apk-inventory.txt"
 # Only the six exact official OpenSSL/BusyBox packages may differ from the frozen libpq inventory.
 # The frozen digest uses Python ASCII lexical order; do not inherit host collation.
@@ -124,5 +124,32 @@ docker image inspect --format '{{.Id}} {{.Os}}/{{.Architecture}}' "$pg_image" > 
   done
   grep -Eq '^=+ 2 passed(, [0-9]+ warnings?)? in [0-9.]+s =+$' "$out/pg-query-contract.log"
   if grep -Eq '(^|[[:space:]])[0-9]+ skipped' "$out/pg-query-contract.log"; then exit 1; fi
+
+  # Full journal/EML DR test using two fresh databases on the isolated TLS server.
+  # No host ports, external egress, live credentials or provider operations.
+  docker exec "$pg" psql -X -v ON_ERROR_STOP=1 -U xtrapec -d xtrapec \
+    -c 'CREATE DATABASE provider_source OWNER qa' \
+    -c 'CREATE DATABASE provider_restore OWNER qa' > "$out/pg-provider-setup.log" 2>&1 || { tail -n 40 "$out/pg-provider-setup.log"; exit 1; }
+  provider_source='postgresql+psycopg://qa:ci-test-only@qa-pg/provider_source?sslmode=verify-full&sslrootcert=/tls/ca.crt'
+  provider_restore='postgresql+psycopg://qa:ci-test-only@qa-pg/provider_restore?sslmode=verify-full&sslrootcert=/tls/ca.crt'
+  for url in "$provider_source" "$provider_restore"; do
+    docker run --rm --network "$net" --cap-drop ALL --security-opt no-new-privileges \
+      --mount "type=bind,src=$work/client,dst=/tls,readonly" -e "DATABASE_URL=$url" \
+      -e APP_ENCRYPTION_KEY=YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE= \
+      --entrypoint sh "$qa" -ec 'alembic upgrade head; alembic upgrade head' >> "$out/pg-provider-setup.log" 2>&1 || { tail -n 60 "$out/pg-provider-setup.log"; exit 1; }
+  done
+  docker run --rm --network "$net" --read-only --cap-drop ALL --security-opt no-new-privileges \
+    --tmpfs /tmp:rw,noexec,nosuid,nodev,size=256m,mode=1777 -e TMPDIR=/tmp \
+    --mount "type=bind,src=$work/client,dst=/tls,readonly" \
+    -e DATABASE_URL=sqlite+pysqlite:///:memory: -e PYTHONPATH=/app -e COOKIE_SECURE=false \
+    -e APP_ENCRYPTION_KEY=YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE= \
+    -e "XTRAPEC_PROVIDER_PG_SOURCE=$provider_source" -e "XTRAPEC_PROVIDER_PG_TARGET=$provider_restore" \
+    --mount "type=bind,src=$fixtures/backend/tests,dst=/app/tests,readonly" --entrypoint python "$qa" \
+    -m pytest -v -rs -p no:cacheprovider /app/tests/test_provider_pg.py \
+    > "$out/pg-provider-restore.log" 2>&1 || { tail -n 80 "$out/pg-provider-restore.log"; exit 1; }
+  grep -Fq 'test_pg_provider_journal_lock_and_full_restore PASSED' "$out/pg-provider-restore.log"
+  grep -Eq '^=+ 1 passed(, [0-9]+ warnings?)? in [0-9.]+s =+ > "$out/psycopg-result.txt"
+ "$out/pg-provider-restore.log"
+  if grep -Eq '(^|[[:space:]])[0-9]+ skipped' "$out/pg-provider-restore.log"; then exit 1; fi
 
 printf 'qualification=PASS_PATCHED_NATIVE_CANDIDATE_TESTS_ONLY\npublic_release=BLOCKED\n' > "$out/psycopg-result.txt"
