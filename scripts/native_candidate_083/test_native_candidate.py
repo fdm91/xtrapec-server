@@ -151,7 +151,7 @@ class NativeCandidateTests(unittest.TestCase):
                 if (line.lstrip().startswith("docker run ") and
                         "--read-only" in line and "-m pytest " in line):
                     commands.append(shlex.split(line.split(" > ", 1)[0]))
-        self.assertEqual(len(commands), 2)
+        self.assertEqual(len(commands), 3)
         for args in commands:
             self.assertIn("--rm", args)
             self.assertIn("--read-only", args)
@@ -166,7 +166,7 @@ class NativeCandidateTests(unittest.TestCase):
                             <= set(options.split(",")))
             self.assertIn(next(x for x in options.split(",") if x.startswith("size=")),
                           ("size=64m", "size=256m"))
-            if any("::test_query_performance_contract" in x for x in args):
+            if any("::test_query_performance_contract" in x or x.endswith("/test_provider_pg.py") for x in args):
                 self.assertIn("TMPDIR=/tmp", args)
                 self.assertEqual(args[args.index("--network") + 1], "$net")
                 self.assertIn("type=bind,src=$fixtures/backend/tests,dst=/app/tests,readonly", args)
