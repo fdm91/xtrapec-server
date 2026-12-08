@@ -97,8 +97,9 @@ def _require_ready(runtime, *, deletion):
 
 
 def _candidate_view(db, box_id, candidate):
-    msg = db.get(Message, candidate['message_id'])
-    if not msg or msg.mailbox_id != box_id:
+    msg = db.execute(select(Message.subject, Message.received_at).where(
+        Message.id == candidate['message_id'], Message.mailbox_id == box_id)).one_or_none()
+    if not msg:
         raise HTTPException(409, 'Anteprima non confermabile: ripetere anteprima')
     return {k: candidate[k] for k in ('message_id','source_key','folder','validity','uid','size')} | {
         'subject': msg.subject or '', 'received_at': msg.received_at}
@@ -106,8 +107,8 @@ def _candidate_view(db, box_id, candidate):
 
 def _entry_view(db, row):
     data = {k: row[k] for k in ('id','message_id','source_key','folder','validity','uid','size','state','restored_uid','error_code','updated_at')}
-    msg = db.get(Message, row['message_id'])
-    data['subject'] = (msg.subject or '') if msg and msg.mailbox_id == row['mailbox_id'] else ''
+    data['subject'] = db.scalar(select(Message.subject).where(
+        Message.id == row['message_id'], Message.mailbox_id == row['mailbox_id'])) or ''
     return data
 
 
@@ -287,9 +288,13 @@ def confirm(box_id: str, data: TokenRequest, request: Request,
             entry = runtime.journal.transition(entry, 'restore_queued', actor_id=actor.id, session_id=session.id, error_code=None)
             runtime.event(entry)
             result = _entry_view(db, entry)
+        # A manually queued request must not wait for a mailbox's possibly long
+        # poll interval. The worker will still complete read-only sync first.
+        if data.action != 'provider-policy':
+            box.last_sync_at = None
         db.commit()
         return result
-    except ProviderBlocked as exc:
+    except ProviderBlocked:
         db.rollback()
         # The worker retains a sanitized internal code, never remote content.
         raise HTTPException(409, 'Anteprima non confermabile: ripetere anteprima') from None
