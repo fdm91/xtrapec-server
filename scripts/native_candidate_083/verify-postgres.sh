@@ -148,8 +148,7 @@ docker image inspect --format '{{.Id}} {{.Os}}/{{.Architecture}}' "$pg_image" > 
     -m pytest -v -rs -p no:cacheprovider /app/tests/test_provider_pg.py \
     > "$out/pg-provider-restore.log" 2>&1 || { tail -n 80 "$out/pg-provider-restore.log"; exit 1; }
   grep -Fq 'test_pg_provider_journal_lock_and_full_restore PASSED' "$out/pg-provider-restore.log"
-  grep -Eq '^=+ 1 passed(, [0-9]+ warnings?)? in [0-9.]+s =+ > "$out/psycopg-result.txt"
- "$out/pg-provider-restore.log"
+  grep -Eq '^=+ 1 passed(, [0-9]+ warnings?)? in [0-9.]+s =+$' "$out/pg-provider-restore.log"
   if grep -Eq '(^|[[:space:]])[0-9]+ skipped' "$out/pg-provider-restore.log"; then exit 1; fi
 
 printf 'qualification=PASS_PATCHED_NATIVE_CANDIDATE_TESTS_ONLY\npublic_release=BLOCKED\n' > "$out/psycopg-result.txt"
