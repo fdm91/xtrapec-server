@@ -39,3 +39,8 @@ Riferimento del contratto API, non necessariamente etichette GUI. I default indi
 ## Verifica di una modifica grafica amministrativa
 
 Salva riferimento al preset attuale, modalità imposta o personale e logo già approvato. Carica solo un'immagine conforme ai limiti del form; non usare loghi contenenti dati personali o risorse remote. Seleziona il preset e valuta anteprima chiaro/scuro, login, sidebar, pulsanti, stati e contrasto; salva e prova in una seconda sessione e su schermo piccolo. Un tema personale non deve modificare autorizzazioni; un tema imposto prevale sul selettore personale. Non promettere che il logo cambi l'icona PWA: il branding dell'interfaccia e l'icona installabile sono distinti. Se la leggibilità peggiora, ripristina il preset precedente, verifica accesso al login e ai menu amministrativi. Non modificare CSS direttamente sul container per correggere un tema.
+
+
+### Grafica delle schede
+
+Aurora è la grafica predefinita delle schede riepilogative e delle caselle PEC: cinque curve statiche riprese dalla geometria Android. In Personalizzazione → Tema personale scegliere Aurora, Bubbles, Nessun tema (grafica precedente) oppure Eclipse, quindi Salva grafica. La scelta personale è indipendente dai colori e dall'aspetto chiaro/scuro/sistema; se l'amministratore impone il tema viene utilizzata Aurora. L'anteprima è isolata. La preferenza non modifica dati PEC, schema o permessi. API autenticata `GET/PUT /api/v1/branding/card-motif` (PUT con `motif`: `aurora`, `bubbles`, `none`, `eclipse`; risposta `motif`, `forced`). Scrittura CSRF, 403 se tema imposto, 422 per valori non validi. Nessun cambiamento al contratto precedente delle palette.

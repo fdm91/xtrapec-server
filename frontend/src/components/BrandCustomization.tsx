@@ -3,13 +3,17 @@ import { useEffect, useRef, useState } from 'react'
 import { api, get, put } from '../lib/api'
 import { ThemePreview } from './ThemePreview'
 import { useI18n } from '../lib/i18n'
-import { defaultTheme, presets, type ThemeSettings } from '../lib/theme'
+import { defaultTheme, presets, type ThemeSettings, type CardMotif, type CardMotifSettings } from '../lib/theme'
 import { UiPanel, UiField, UiActionBar, UiColorInput } from './UiPrimitives'
 
-export function BrandCustomization({revision,onChanged,notify,theme,onThemeChanged,admin,global=false}:{admin:boolean;global?:boolean;revision:string|null;onChanged:(revision:string|null)=>void;notify:(message:string)=>void;theme:ThemeSettings;onThemeChanged:(theme:ThemeSettings)=>void}){
+export function BrandCustomization({revision,onChanged,notify,theme,onThemeChanged,admin,global=false,motif='aurora',motifReady=false,onMotifChanged}:{motif?:CardMotif;motifReady?:boolean;onMotifChanged?:(v:CardMotifSettings)=>void;admin:boolean;global?:boolean;revision:string|null;onChanged:(revision:string|null)=>void;notify:(message:string)=>void;theme:ThemeSettings;onThemeChanged:(theme:ThemeSettings)=>void}){
   const tr=useI18n()
   const [palette,setPalette]=useState(theme)
   const [themeBusy,setThemeBusy]=useState(false)
+  const [draftMotif,setDraftMotif]=useState<CardMotif>(motif)
+  const [motifBusy,setMotifBusy]=useState(false)
+  useEffect(()=>setDraftMotif(motif),[motif])
+  const saveMotif=async()=>{if(!motifReady||motifBusy||theme.force_theme)return;setMotifBusy(true);try{const result=await put<CardMotifSettings>('/branding/card-motif',{motif:draftMotif});onMotifChanged?.(result);notify(tr('Grafica aggiornata'))}catch(e){notify(e instanceof Error?tr(e.message):tr('Impossibile salvare la grafica'))}finally{setMotifBusy(false)}}
   useEffect(()=>{if(!global)setPalette(theme);else void get<ThemeSettings>('/branding/theme').then(setPalette).catch(e=>notify(e.message))},[theme,global,notify])
   const choose=(preset:ThemeSettings['preset'])=>setPalette(v=>preset==='custom'?{...v,preset}:{...v,preset,primary:presets[preset][0],accent:presets[preset][1]})
   const saveTheme=async(value:ThemeSettings)=>{setThemeBusy(true);try{const result=await put<ThemeSettings>(global?'/branding/theme':'/branding/personal-theme',value);setPalette(result);if(global){onThemeChanged(await get<ThemeSettings>('/branding/personal-theme'))}else onThemeChanged(result);notify(tr('Tema aggiornato'))}catch(e){notify(e instanceof Error?tr(e.message):tr('Impossibile salvare il tema'))}finally{setThemeBusy(false)}}
@@ -48,7 +52,8 @@ export function BrandCustomization({revision,onChanged,notify,theme,onThemeChang
       {global&&<label className="ui-checkline"><input type="checkbox" checked={!!palette.force_theme} onChange={e=>setPalette(v=>({...v,force_theme:e.target.checked}))}/>{tr('Imponi il tema a tutti gli utenti')}</label>}
       {!global&&theme.force_theme&&<p>{tr('Tema imposto dall’amministratore')}</p>}
       <UiActionBar><button type="button" className="btn btn-secondary" disabled={themeBusy||(!global&&!!theme.force_theme)} onClick={()=>void saveTheme(defaultTheme)}>{tr('Ripristina tema originale')}</button><button type="button" className="btn btn-primary" disabled={themeBusy||(!global&&!!theme.force_theme)} onClick={()=>void saveTheme(palette)}>{tr('Salva tema')}</button></UiActionBar>
-      </div><ThemePreview theme={palette}/></div>
+      {!global&&<><UiField title={tr('Grafica delle schede')}><select value={draftMotif} disabled={!motifReady||motifBusy||!!theme.force_theme} onChange={e=>setDraftMotif(e.target.value as CardMotif)}><option value="aurora">{tr('Aurora')}</option><option value="bubbles">{tr('Bubbles')}</option><option value="none">{tr('Nessun tema')}</option><option value="eclipse">{tr('Eclipse')}</option></select></UiField><UiActionBar><button type="button" className="btn btn-secondary" disabled={!motifReady||motifBusy||!!theme.force_theme||draftMotif===motif} onClick={()=>void saveMotif()}>{tr('Salva grafica')}</button></UiActionBar></>}
+      </div><ThemePreview theme={palette} motif={global||theme.force_theme?'aurora':draftMotif}/></div>
     </UiPanel>
     {admin&&global&&<UiPanel title={tr('Logo della sidebar')}>
       <div className="ui-brand-preview">

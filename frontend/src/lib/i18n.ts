@@ -58,6 +58,14 @@ export function t(locale: Locale, key: TranslationKey): string { return dictiona
 
 // Every new UI string must be present in both locales; scripts/check_i18n.py enforces this.
 const localizedEnglish: Record<string, string> = {
+  "Grafica delle schede": "Card artwork",
+  "Aurora": "Aurora",
+  "Bubbles": "Bubbles",
+  "Nessun tema": "No theme",
+  "Eclipse": "Eclipse",
+  "Salva grafica": "Save artwork",
+  "Grafica aggiornata": "Artwork updated",
+  "Impossibile salvare la grafica": "Unable to save artwork",
   "Dimensione messaggio": "Message size",
   "Unità di misura": "Unit of measurement",
   "1 KB = 1024 byte": "1 KB = 1024 bytes",

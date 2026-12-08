@@ -489,3 +489,18 @@ Global admin palette through shared tokens, five presets plus contrast-validated
 ### Regola editoriale — revisione documentale beta.27
 
 I testi italiani, le label e la documentazione utilizzano accenti corretti in UTF-8: «è», «sarà», «può», «più», «perché», «attività». Non confondere le congiunzioni e i pronomi con le forme accentate. La verifica linguistica è parte del gate di qualità e non deve alterare stringhe tecniche, URL o comandi. Riferimenti ufficiali: https://github.com/fdm91github/xtrapec (repository previsto, non ancora pubblicato).
+
+
+### Card artwork / Grafica delle schede
+
+
+### Grafica delle schede
+
+Aurora è la grafica predefinita delle schede riepilogative e delle caselle PEC: cinque curve statiche riprese dalla geometria Android. In Personalizzazione → Tema personale scegliere Aurora, Bubbles, Nessun tema (grafica precedente) oppure Eclipse, quindi Salva grafica. La scelta personale è indipendente dai colori e dall'aspetto chiaro/scuro/sistema; se l'amministratore impone il tema viene utilizzata Aurora. L'anteprima è isolata. La preferenza non modifica dati PEC, schema o permessi. API autenticata `GET/PUT /api/v1/branding/card-motif` (PUT con `motif`: `aurora`, `bubbles`, `none`, `eclipse`; risposta `motif`, `forced`). Scrittura CSRF, 403 se tema imposto, 422 per valori non validi. Nessun cambiamento al contratto precedente delle palette.
+
+
+### Card artwork
+
+Aurora is the default artwork for summary and mailbox cards: five static curves derived from Android geometry. Under Personalization → Personal theme choose Aurora, Bubbles, No theme (previous appearance), or Eclipse, then Save artwork. This personal choice is independent of colors and light/dark/system appearance; an enforced administrator theme uses Aurora. Preview is isolated. The preference does not change PEC data, schema or permissions. Authenticated `GET/PUT /api/v1/branding/card-motif` (PUT with `motif`: `aurora`, `bubbles`, `none`, `eclipse`; response `motif`, `forced`). CSRF-protected write, 403 when enforced, 422 for invalid values. The previous palette contract is unchanged.
+
+Use only shared tokens and the shared card selector. Static, low-opacity artwork; no animation, no overlay, no change to semantic state colors or control backgrounds. None retains existing styles. Aurora uses five independent Android crests; browser qualification is required.

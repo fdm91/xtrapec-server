@@ -24,4 +24,19 @@ with sync_playwright() as p:
     for mode,scheme in [('light','light'),('dark','dark'),('system','light'),('system','dark')]:
         for field in ['bg','sidebar','topbar','panelBG','banner']:
             assert len({seen[(mode,scheme,p)][field] for p in PALETTES})==len(PALETTES),(mode,field)
+    for mode,scheme in [('light','light'),('dark','dark'),('system','light'),('system','dark')]:
+        page=b.new_page(viewport={'width':390,'height':844},color_scheme=scheme)
+        page.set_content(f'<!doctype html><html data-theme="{mode}" data-palette="xtrapec"><head><style>{CSS}</style></head><body><div class="kpi">12</div><div class="mailbox-card">PEC</div><button class="btn btn-primary">OK</button></body></html>')
+        styles=lambda:page.evaluate("()=>[...document.querySelectorAll('.kpi,.mailbox-card,button')].map(e=>getComputedStyle(e).backgroundImage)")
+        before=styles();seen_art=set()
+        for motif in ('aurora','bubbles','eclipse','none'):
+            page.evaluate("(v)=>document.documentElement.dataset.motif=v",motif)
+            values=styles()
+            assert values[2]==before[2],(mode,motif,values)
+            if motif=='none':assert values==before,(mode,values,before)
+            else:
+                assert values[0]!='none' and values[1]!='none' and values[0]==values[1],(mode,motif,values)
+                seen_art.add(values[0])
+        assert len(seen_art)==3
+        page.close()
     b.close();print(f'PASS {cases} palette/mode fixtures; measured footer, panel and primary contrast, distinct surfaces and banner. Synthetic CSS, not SPA.')

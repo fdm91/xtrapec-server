@@ -21,3 +21,21 @@ export function useThemeSettings(userTheme?:'system'|'light'|'dark',userId?:stri
   },[settings,userTheme])
   return [settings,setSettings] as const
 }
+
+
+export type CardMotif='aurora'|'bubbles'|'none'|'eclipse'
+export type CardMotifSettings={motif:CardMotif;forced:boolean}
+export const validMotif=(v:unknown):v is CardMotif=>v==='aurora'||v==='bubbles'||v==='none'||v==='eclipse'
+export function useCardMotif(userId?:string,forced?:boolean){
+  const [record,setRecord]=useState<{userId:string;value:CardMotifSettings}|null>(null)
+  useEffect(()=>{
+    let live=true
+    setRecord(null)
+    if(userId)void get<CardMotifSettings>('/branding/card-motif').then(v=>{if(live&&validMotif(v.motif))setRecord({userId,value:v})}).catch(()=>{})
+    return()=>{live=false}
+  },[userId,forced])
+  const ready=!!userId&&record?.userId===userId
+  const effective:CardMotif=forced||!ready||record?.value.forced?'aurora':record!.value.motif
+  useEffect(()=>{document.documentElement.dataset.motif=effective},[effective])
+  return [effective,!!ready,(value:CardMotifSettings)=>{if(userId&&validMotif(value.motif))setRecord({userId,value})}] as const
+}

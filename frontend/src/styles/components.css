@@ -635,3 +635,6 @@ input[type=checkbox],input[type=radio] {width:18px;height:18px;min-height:18px;f
 
 /* Shared in-page editor target: retain a visible offset below sticky navigation. */
 .ui-scroll-target{scroll-margin-top:var(--ui-space-4,16px);}
+
+/* Restrict artwork to overview cards, not forms, message tables or status controls. None preserves the previous background. */
+:root:is([data-motif="aurora"],[data-motif="bubbles"],[data-motif="eclipse"]) :is(.kpi,.mailbox-card,.preview-card) {background-image:var(--ui-card-art);background-repeat:no-repeat;background-size:100% 100%;}

@@ -7,6 +7,7 @@ from io import BytesIO
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -148,7 +149,7 @@ from app.dependencies import current_user
 def read_personal_theme(response:Response,user:User=Depends(current_user),db:Session=Depends(get_db)):
     global_theme=read_theme(response,db)
     if global_theme['force_theme'] or not user.personal_palette:return global_theme
-    return {**global_theme,**user.personal_palette,'force_theme':False}
+    return {**global_theme,**{k:v for k,v in user.personal_palette.items() if k in ('preset','primary','accent')},'force_theme':False}
 
 @router.put('/personal-theme')
 def save_personal_theme(data:ThemeIn,request:Request,user:User=Depends(current_user),db:Session=Depends(get_db)):
@@ -156,6 +157,34 @@ def save_personal_theme(data:ThemeIn,request:Request,user:User=Depends(current_u
     if row and row.force_theme:raise HTTPException(403,'Tema imposto dall’amministratore')
     primary,accent=THEME_PRESETS.get(data.preset,(data.primary.lower(),data.accent.lower()))
     if min(_white_contrast(primary),_white_contrast(accent))<4.5:raise HTTPException(422,'Scegli colori più scuri per garantire il contrasto del testo')
-    user.personal_palette={'preset':data.preset,'primary':primary,'accent':accent}
+    user=db.scalar(select(User).where(User.id==user.id).with_for_update().execution_options(populate_existing=True))
+    palette={'preset':data.preset,'primary':primary,'accent':accent}
+    user.personal_palette={**(user.personal_palette or {}),**palette}
     audit(db,'branding.personal_theme_updated',user,request=request,details={'preset':data.preset});db.commit()
-    return {**user.personal_palette,'login_theme':row.login_theme if row else 'system','force_theme':False}
+    return {**palette,'login_theme':row.login_theme if row else 'system','force_theme':False}
+
+
+# Card artwork is independent of the legacy color/theme contract.
+class CardMotifIn(BaseModel):
+    motif: Literal['aurora','bubbles','none','eclipse']='aurora'
+
+
+@router.get('/card-motif')
+def read_card_motif(response:Response,user:User=Depends(current_user),db:Session=Depends(get_db)):
+    response.headers['Cache-Control']='private, no-store'
+    row=db.get(ThemeSettings,1)
+    forced=bool(row and row.force_theme)
+    motif=(user.personal_palette or {}).get('motif','aurora')
+    return {'motif':motif if not forced and motif in ('aurora','bubbles','none','eclipse') else 'aurora','forced':forced}
+
+
+@router.put('/card-motif')
+def save_card_motif(data:CardMotifIn,request:Request,user:User=Depends(current_user),db:Session=Depends(get_db)):
+    row=db.get(ThemeSettings,1)
+    if row and row.force_theme:
+        raise HTTPException(403,'Tema imposto dall’amministratore')
+    user=db.scalar(select(User).where(User.id==user.id).with_for_update().execution_options(populate_existing=True))
+    user.personal_palette={**(user.personal_palette or {}),'motif':data.motif}
+    audit(db,'branding.card_motif_updated',user,request=request,details={'motif':data.motif})
+    db.commit()
+    return {'motif':data.motif,'forced':False}

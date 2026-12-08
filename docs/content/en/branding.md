@@ -39,3 +39,8 @@ Request contract reference, not necessarily UI labels. Defaults are request mode
 ## Verify administrative branding changes
 
 Record current preset, enforced/personal mode and approved logo. Upload only image meeting form limits; avoid logos containing personal data or remote assets. Select preset and assess light/dark preview, login, sidebar, buttons, states and contrast; save and test second session and small screen. Personal theme does not affect rights; enforced theme prevails over personal choice. Do not promise PWA icon changes: UI branding and installable icon are separate. If readability suffers restore previous preset and verify login/admin menus. Do not edit container CSS to fix theme.
+
+
+### Card artwork
+
+Aurora is the default artwork for summary and mailbox cards: five static curves derived from Android geometry. Under Personalization → Personal theme choose Aurora, Bubbles, No theme (previous appearance), or Eclipse, then Save artwork. This personal choice is independent of colors and light/dark/system appearance; an enforced administrator theme uses Aurora. Preview is isolated. The preference does not change PEC data, schema or permissions. Authenticated `GET/PUT /api/v1/branding/card-motif` (PUT with `motif`: `aurora`, `bubbles`, `none`, `eclipse`; response `motif`, `forced`). CSRF-protected write, 403 when enforced, 422 for invalid values. The previous palette contract is unchanged.

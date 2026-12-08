@@ -122,6 +122,11 @@ export const searchSections:SearchSection[] = [
   },
   {
     "page": "customization",
+    "section": "Tema personale",
+    "labels": ["Grafica delle schede"]
+  },
+  {
+    "page": "customization",
     "section": "Tema della piattaforma",
     "labels": [],
     "adminOnly": true

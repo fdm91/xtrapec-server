@@ -31,7 +31,7 @@ import { SystemMailAdmin } from './components/SystemMailAdmin'
 import { BulkCampaignSettings } from './components/BulkCampaignSettings'
 import { AuditWorkspace } from './components/AuditWorkspace'
 import { IdentityAdmin } from './components/IdentityAdmin'
-import { useThemeSettings } from './lib/theme'
+import { useThemeSettings, useCardMotif } from './lib/theme'
 import { UsersAdminPage } from './components/UsersAdminPage'
 import { useContactNames, useContactLookup } from './lib/contactNames'
 import {ContactQuickAdd} from './components/ContactQuickAdd'
@@ -989,6 +989,7 @@ export function App() {
   const [preview,setPreview]=useState<ImpersonationPreview|null>(null)
   const stopPreview=reloadSessionContext
   const [themeSettings,setThemeSettings]=useThemeSettings(user?.theme,user?.password_change_required?undefined:user?.id)
+  const [cardMotif,cardMotifReady,setCardMotif]=useCardMotif(user?.password_change_required?undefined:user?.id,themeSettings.force_theme)
   const [brandRevision,setBrandRevision]=useState<string|null>(null)
   useEffect(()=>{
     let cancelled=false
@@ -1171,7 +1172,7 @@ export function App() {
         {page === 'users' && user.role === 'admin' && <UsersAdminPage notify={notify} self={user} boxes={allBoxes} onChanged={()=>void loadBoxes()}/>}
         {page === 'admin' && user.role==='admin' && <div className="page-stack ui-section-stack"><div className="page-heading"><UiPageTitle page="admin"/><p>{tr('Configurazioni globali della piattaforma.')}</p></div><OperationsAdmin notify={notify}/><UiDisclosure title={tr('Backup e ripristino')}><BackupAdmin notify={notify}/></UiDisclosure><UiDisclosure title={tr('Registro log e syslog')}><LogPolicyAdmin notify={notify}/></UiDisclosure>{user.installation_mode!=='private'&&<UiDisclosure title={tr('Configurazione LDAP')}><IdentityAdmin users={[]} mailboxes={[]} notify={notify} mode="ldap"/></UiDisclosure>}<UiDisclosure title={tr('Permessi composizione')}><CompositionAdmin boxes={boxes} notify={notify} onSaved={refresh} privateMode={user.installation_mode==='private'}/></UiDisclosure><UiDisclosure title={tr('SMTP e notifiche')}><SystemMailAdmin notify={notify}/></UiDisclosure><UiDisclosure title={tr('Notifiche Web Push')}><BrowserPushAdmin notify={notify}/></UiDisclosure>{user.installation_mode!=='private'&&<UiDisclosure title={tr('Invii massivi')}><BulkCampaignSettings notify={notify}/></UiDisclosure>}<UiDisclosure title={tr('Indirizzo IP client')}><ClientIPAdmin notify={notify}/></UiDisclosure><UiDisclosure title={tr('Reputazione mittenti')}><PlatformExtrasAdmin notify={notify}/></UiDisclosure><UiDisclosure title={tr('Durata delle sessioni')}><SessionPolicyAdmin notify={notify}/></UiDisclosure><UiDisclosure title={tr('Policy password')}><PasswordPolicyAdmin notify={notify}/></UiDisclosure><UiDisclosure title={tr('Policy autenticazione forte')}><StrongAuthAdmin privateMode={user.installation_mode==='private'} notify={notify}/></UiDisclosure><UiDisclosure title={tr('Quote e spazio caselle PEC')}><MailboxQuotaDashboard notify={notify}/></UiDisclosure></div>}
         {page === 'audit' && <AuditWorkspace boxes={boxes} notify={notify} isAdmin={user.role==='admin'} />}
-        {!preview&&page === 'customization' && <div className="ui-section-stack"><BrandCustomization admin={user.role==='admin'} theme={themeSettings} onThemeChanged={setThemeSettings} revision={brandRevision} onChanged={setBrandRevision} notify={notify}/>{user.role==='admin'&&<UiDisclosure title={tr('Tema e logo globali')}><BrandCustomization admin global theme={themeSettings} onThemeChanged={setThemeSettings} revision={brandRevision} onChanged={setBrandRevision} notify={notify}/></UiDisclosure>}<PersonalSignatures userId={user.id} notify={notify}/><SignatureDefaults boxes={boxes} notify={notify}/></div>}
+        {!preview&&page === 'customization' && <div className="ui-section-stack"><BrandCustomization motif={cardMotif} motifReady={cardMotifReady} onMotifChanged={setCardMotif} admin={user.role==='admin'} theme={themeSettings} onThemeChanged={setThemeSettings} revision={brandRevision} onChanged={setBrandRevision} notify={notify}/>{user.role==='admin'&&<UiDisclosure title={tr('Tema e logo globali')}><BrandCustomization admin global theme={themeSettings} onThemeChanged={setThemeSettings} revision={brandRevision} onChanged={setBrandRevision} notify={notify}/></UiDisclosure>}<PersonalSignatures userId={user.id} notify={notify}/><SignatureDefaults boxes={boxes} notify={notify}/></div>}
         {!preview&&page === 'security' && <SecurityPage user={user} onUser={setUser} notify={notify} />}
         {!preview&&page === 'settings' && <SettingsPage user={user} onUser={setUser} notify={notify} />}
         <AppFooter authenticated admin={user.role==='admin'}/>

@@ -72,3 +72,8 @@ The message list, mailbox summary and statistics disable PostgreSQL JIT only wit
 
 
 New PEC notifications: localized sender/subject email and authenticated Android previews `GET /api/v1/mobile/notification-previews` (no PEC metadata in gateway). See [Notifications](notifications.md) and [Mobile](mobile.md); Android client and runtime QA remain pending.
+
+
+### Card artwork
+
+Aurora is the default artwork for summary and mailbox cards: five static curves derived from Android geometry. Under Personalization → Personal theme choose Aurora, Bubbles, No theme (previous appearance), or Eclipse, then Save artwork. This personal choice is independent of colors and light/dark/system appearance; an enforced administrator theme uses Aurora. Preview is isolated. The preference does not change PEC data, schema or permissions. Authenticated `GET/PUT /api/v1/branding/card-motif` (PUT with `motif`: `aurora`, `bubbles`, `none`, `eclipse`; response `motif`, `forced`). CSRF-protected write, 403 when enforced, 422 for invalid values. The previous palette contract is unchanged.

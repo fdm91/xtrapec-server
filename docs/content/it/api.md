@@ -72,3 +72,8 @@ Lista PEC, riepilogo caselle e statistiche disattivano il JIT PostgreSQL soltant
 
 
 Notifiche nuova PEC: email localizzata con mittente/oggetto, preview Android autenticata `GET /api/v1/mobile/notification-previews` (nessun metadato PEC nel gateway). Vedere [Notifiche](notifications.md) e [Mobile](mobile.md); client Android e QA runtime ancora pendenti.
+
+
+### Grafica delle schede
+
+Aurora è la grafica predefinita delle schede riepilogative e delle caselle PEC: cinque curve statiche riprese dalla geometria Android. In Personalizzazione → Tema personale scegliere Aurora, Bubbles, Nessun tema (grafica precedente) oppure Eclipse, quindi Salva grafica. La scelta personale è indipendente dai colori e dall'aspetto chiaro/scuro/sistema; se l'amministratore impone il tema viene utilizzata Aurora. L'anteprima è isolata. La preferenza non modifica dati PEC, schema o permessi. API autenticata `GET/PUT /api/v1/branding/card-motif` (PUT con `motif`: `aurora`, `bubbles`, `none`, `eclipse`; risposta `motif`, `forced`). Scrittura CSRF, 403 se tema imposto, 422 per valori non validi. Nessun cambiamento al contratto precedente delle palette.
