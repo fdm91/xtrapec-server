@@ -100,3 +100,7 @@ Predisponi una casella di prova autorizzata. Registra indirizzo, hostname IMAP/S
 ## Ciclo di vita: scelta della modifica
 
 Rinominare conserva ID e storico. Sospendere sincronizzazione evita nuove acquisizioni ma non è cancellazione e non sostituisce una revoca di accessi. Nascondere da Panoramica è una preferenza personale amministrativa. Disattivare la casella interrompe l'uso e mantiene dati secondo il flusso previsto. Eliminare definitivamente richiede valutazione di obblighi, relazione con backup, campagne, assegnazioni e originali; prima identificare l'esatta casella e una copia recuperabile. Non eseguire cancellazione in caso di quota piena, credenziali scadute o cartella errata: correggi la causa. Verifica dopo riattivazione che la sync prosegua dal proprio stato senza duplicare la storia.
+
+## Retention IMAP e ripristino (candidata privata 0.8.3)
+
+Solo admin: Conservazione PEC sul provider nelle impostazioni della casella e nel dettaglio della singola PEC. La casella deve aver completato la sincronizzazione; la policy è off per default. Configura giorni, esamina l'anteprima e conferma con TOTP/passkey; 0 comprende tutte le PEC già sincronizzate. Il journal mostra stato e ripristino con quota verificata. Non attivare senza i prerequisiti descritti in [Retention IMAP](imap.md); disabilitare non ripristina le PEC già cancellate.
