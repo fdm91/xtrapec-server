@@ -34,7 +34,20 @@ def _sync_one(box_id, now):
         if when and when.tzinfo is None:when=when.replace(tzinfo=timezone.utc)
         if when and now-when<timedelta(seconds=box.poll_seconds):return 0
         try:
+            from app.services.provider_runtime import ProviderRuntime
+            from app.services.provider_imap import ProviderBlocked
+            retention=ProviderRuntime(db)
+            # Reconcile durable attempts before ingestion even when new writes are disabled.
+            # Do not let an unresolved APPEND cross a cursor or trigger business rules.
+            prior=retention.tick(box_id,before_sync=True)
+            if retention.journal.uncertain(box_id,append_only=True):
+                raise ProviderBlocked('RestoreIngestionReconciliationRequired')
+            db.refresh(box)
+            if not box.active:return 0
             processed=sync_mailbox(db,box)
+            db.refresh(box)
+            if prior is None and box.active and box.last_sync_at is not None and not box.last_error:
+                retention.tick(box_id)
             if processed:log.info('Synced mailbox=%s messages=%s',box.id,processed)
             return 0
         except Exception as exc:
