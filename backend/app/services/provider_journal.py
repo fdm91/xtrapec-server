@@ -237,3 +237,36 @@ def proof_from_entry(row):
     if date.tzinfo is None:
         raise ProviderBlocked('RecoveryMetadataInvalid')
     return RemoteProof(row['validity'], row['uid'], row['size'], date, tuple(proof['flags']), row['digest'])
+
+
+def ingestion_candidate(journal, *, mailbox_id, source_key, folder, identity, validity, uid, size, digest):
+    """Find an exact restored location, or hold ambiguous ingestion without advancing a cursor."""
+    from sqlalchemy import and_, or_
+    validity, uid = uid_number(validity), uid_number(uid)
+    t = journal.location_table
+    states = ('restored', 'append_attempted', 'append_uncertain')
+    rows = journal.db.execute(select(t).where(
+        t.c.mailbox_id == mailbox_id, t.c.state.in_(states),
+        or_(t.c.source_key == source_key, t.c.folder == folder),
+        or_(t.c.state.in_(('append_attempted', 'append_uncertain')),
+            and_(t.c.source_key == source_key, t.c.validity == validity,
+                 t.c.restored_uid == uid),
+            and_(t.c.size == size, t.c.digest == digest)))).mappings().all()
+    exact = []
+    for row in rows:
+        same_source = (row['source_key'] == source_key and row['folder'] == folder
+                       and row['provider_fingerprint'] == identity and row['validity'] == validity)
+        same_bytes = (row['size'] == size and row['digest'] == digest)
+        if row['state'] == 'restored' and row['source_key'] == source_key and row['validity'] == validity and row['restored_uid'] == uid:
+            if not same_source or not same_bytes:
+                raise ProviderBlocked('RestoredSourceChanged')
+            exact.append(row)
+        elif row['state'] != 'restored' and (not same_source or uid >= row['append_uidnext']):
+            # Until reconciliation, a provider may have rewritten APPEND bytes.
+            # Never advance beyond its possible new UID, even for different bytes.
+            raise ProviderBlocked('RestoreIngestionReconciliationRequired')
+        elif same_bytes and not same_source:
+            raise ProviderBlocked('RestoreIngestionReconciliationRequired')
+    if len(exact) > 1:
+        raise ProviderBlocked('RestoreIngestionReconciliationRequired')
+    return exact[0] if exact else None

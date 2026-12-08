@@ -129,7 +129,7 @@ class NativeCandidateTests(unittest.TestCase):
         build=(ROOT/"scripts/build_private_candidate.sh").read_text()
         pg=(ROOT/"scripts/native_candidate_083/verify-postgres.sh").read_text()
         for script in (build,pg):
-            self.assertIn("^531 passed, 5 skipped",script)
+            self.assertIn("^542 passed, 5 skipped",script)
         self.assertIn("test_concurrent_passkey_removal_preserves_required_factor",pg)
         self.assertIn("test_pg_concurrent_reply_lease PASSED",pg)
         self.assertIn("test_pg_concurrent_email_code_consumption PASSED",pg)

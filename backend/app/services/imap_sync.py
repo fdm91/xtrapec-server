@@ -103,6 +103,36 @@ def _fetch_eml(connection, uid: int, expected_size: int | None = None):
     return bodies[0]
 
 
+def check_restored_ingestion(db, connection, box, source_key, folder, validity, uid, raw, received_at):
+    """Read-only guard; a restored UID is not a new message or notification."""
+    from app.models import PROVIDER_TABLES
+    from app.services.provider_journal import Journal, fingerprint, ingestion_candidate, proof_from_entry
+    from app.services.provider_imap import ProviderBlocked, select_verified, verify_remote, verified_local
+    from app.services.storage import resolve_eml
+    from hmac import compare_digest
+    maximum = get_settings().max_message_bytes
+    row = ingestion_candidate(Journal(db, PROVIDER_TABLES), mailbox_id=box.id,
+        source_key=source_key, folder=folder, identity=fingerprint(box),
+        validity=int(validity), uid=uid, size=len(raw), digest=hashlib.sha256(raw).hexdigest())
+    if row is None:
+        return False
+    # Journal metadata alone is insufficient to suppress a real PEC.
+    msg = db.get(Message, row['message_id'])
+    if (msg is None or msg.mailbox_id != box.id or msg.size_bytes != row['size']
+            or msg.eml_sha256 != row['digest']):
+        raise ProviderBlocked('RestoredLocalCopyInvalid')
+    local = verified_local(resolve_eml(msg.raw_path).read_bytes(), row['size'], row['digest'], maximum)
+    if not compare_digest(local, raw):
+        raise ProviderBlocked('RestoredSourceChanged')
+    select_verified(connection, folder, int(validity), readonly=True)
+    proof = verify_remote(connection, int(validity), uid, local, row['digest'], maximum)
+    if proof.received_at != proof_from_entry(row).received_at or proof.received_at != received_at:
+        raise ProviderBlocked('RestoredSourceChanged')
+    audit(db, 'message.provider_restored_uid_seen', mailbox_id=box.id, message_id=msg.id,
+          details={'entry_id': row['id'], 'source_key': source_key, 'uid': uid, 'uidvalidity': validity})
+    return True
+
+
 def _ingest_batch(db: Session, connection, box: Mailbox, validity: str, uids: list[int]) -> int:
     count = 0
     for uid in uids:
@@ -130,6 +160,10 @@ def _ingest_batch(db: Session, connection, box: Mailbox, validity: str, uids: li
             continue
         if len(raw) > get_settings().max_message_bytes:
             raise RuntimeError(f'Message UID {uid} exceeds configured MAX_MESSAGE_BYTES')
+        if check_restored_ingestion(db, connection, box, 'primary', box.imap_folder, validity, uid, raw, received_at):
+            box.next_uid = uid + 1
+            db.commit()
+            continue
         initial = is_initial_message(box, validity, uid)
         managed = should_auto_manage(box, validity, uid, received_at)
         parsed = parse_email(raw)

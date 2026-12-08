@@ -197,3 +197,38 @@ def test_migration_additive_and_matches_runtime_contract(tmp_path):
             assert c.execute(select(table)).all()==[]
     with pytest.raises(RuntimeError):migration.downgrade()
     e.dispose()
+
+
+@pytest.mark.parametrize('state,changes,expected', [
+    ('restored', {}, MESSAGE),
+    ('restored', {'digest':'0'*64}, 'RestoredSourceChanged'),
+    ('restored', {'identity':'2'*64}, 'RestoredSourceChanged'),
+    ('restored', {'source_key':'other'}, 'RestoreIngestionReconciliationRequired'),
+    ('restored', {'validity':100}, 'RestoreIngestionReconciliationRequired'),
+    ('append_uncertain', {}, 'RestoreIngestionReconciliationRequired'),
+    ('restored', {'uid':13}, None),
+    ('restored', {'mailbox_id':BOX2}, None),
+    ('append_attempted', {'uid':11}, None),
+    ('append_uncertain', {'digest':'0'*64}, 'RestoreIngestionReconciliationRequired'),
+    ('restored', {'source_key':'other', 'folder':'Sent'}, None),
+])
+def test_restored_ingestion_candidate(env, state, changes, expected):
+    from app.services.provider_journal import ingestion_candidate
+    _,db,j,_,_=env
+    row = j.transition(attempted(j), 'deleted')
+    row = j.transition(row, 'restore_queued', actor_id=ADMIN, session_id=SESSION)
+    row = j.transition(row, 'append_attempted', append_uidnext=12)
+    if state == 'restored':
+        row = j.transition(row, 'restored', restored_uid=12)
+    elif state == 'append_uncertain':
+        row = j.transition(row, 'append_uncertain')
+    db.commit()
+    args = dict(mailbox_id=BOX, source_key='primary', folder='INBOX', identity=IDENTITY,
+                validity=99, uid=12, size=len(RAW), digest=DIGEST)
+    args.update(changes)
+    if expected in ('RestoredSourceChanged', 'RestoreIngestionReconciliationRequired'):
+        with pytest.raises(ProviderBlocked, match='^'+expected+'$'):
+            ingestion_candidate(j, **args)
+    else:
+        actual = ingestion_candidate(j, **args)
+        assert (actual['message_id'] if actual else None) == expected
