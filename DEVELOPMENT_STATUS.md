@@ -1,5 +1,13 @@
 # XtraPEC — stato di sviluppo / Development status
 
+## 1.0.0 — private version alignment / allineamento versione
+
+IT: candidata privata 1.0.0 basata sulla qualificata 0.8.3; backend, frontend, versione visualizzata, tag di sviluppo, schema compatibilità e runner allineati. Nessuna nuova funzionalità o modifica delle dipendenze/schema. Restano obbligatori 580 PASS backend, sei skip PG recuperati sul laboratorio PostgreSQL, tutti gli altri gate nativi e scansioni/SBOM, QA, benchmark, DR, licenze, docs e publisher. Non rinominare gli artefatti 0.8.3; la nuova build non è ancora qualificata. Pubblicazione BLOCKED.
+
+EN: private 1.0.0 candidate derived from qualified 0.8.3; align backend, frontend, visible version, development tags, compatibility schema and local runner. No new functionality, dependencies or schema. Preserve 580 backend passes, six PG skips recovered in PostgreSQL lab, all native gates and scans/SBOM, QA, performance, DR, licensing, docs and publisher gates. Do not relabel old artifacts. New build not qualified; publication BLOCKED.
+
+The following entries describe historical development candidates / Le sezioni successive descrivono candidate storiche.
+
 IT: Qualificazione privata pre-1.0.0: il sorgente di sviluppo conserva la versione interna 0.8.3. La suite corrente richiede 451 test backend superati, esattamente cinque skip riservati a PostgreSQL; il laboratorio nativo deve recuperare tutti e cinque (tre test lock/concorrenza MFA/passkey e due test applicativi), oltre a migrazioni, gateway, verifiche TLS/CMS/CRL, smoke Compose e scansioni/SBOM delle quattro immagini. Nessuna modifica applicativa, delle dipendenze o dello schema. Questo e un collaudo interno, non una release 1.0.0; la candidata versionata e tutti i gate di pubblicazione, backup/restore, performance, browser e provider reali restano obbligatori.
 
 EN: Private pre-1.0.0 qualification: development sources retain internal version 0.8.3. The current backend suite requires 451 passes and exactly five PostgreSQL-only skips; native qualification must run all five (three locking/MFA/passkey concurrency tests and two application concurrency tests), alongside migrations, gateway, TLS/CMS/CRL, Compose smoke and raw scans/SBOM for all four images. No application, dependency or schema changes. This is internal qualification, not a 1.0.0 release; the versioned candidate and all publication, backup/restore, performance, browser and live provider gates remain mandatory.

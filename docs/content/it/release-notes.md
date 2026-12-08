@@ -1,3 +1,25 @@
+# 1.0.0 — prima stable in preparazione
+
+**Stato: candidata privata, non pubblicata.** Linux AMD64, PostgreSQL 17, schema `038_provider_retention`. Il codice funzionale deriva dalla candidata 0.8.3; la 1.0.0 richiede nuova qualificazione legata al commit e alle immagini esatte.
+
+## Funzionalità e compatibilità
+
+- Modalità Personal con gestione semplificata ed Enterprise con utenti, gruppi, assegnazioni e ACL per casella.
+- Motivi Aurora, Bubbles, Eclipse e Nessun motivo; temi chiaro, scuro e sistema; interfaccia IT/EN.
+- Archivio PEC originale, sincronizzazione IMAP, invio SMTP, ricevute, ricerca, bozze, allegati e audit.
+- MFA e passkey, notifiche email localizzate, Web Push e gateway Android contract 2. Le anteprime Android richiedono l'integrazione del client; alcune passkey Bitwarden su Android richiedono verifica di interoperabilità.
+- Retention e ripristino sul provider disattivati per impostazione predefinita. Non attivarli senza verifica provider, vault indipendente e ripristino completo verificato. Nessuna cancellazione automatica delle PEC locali.
+
+## Installazione e aggiornamento
+
+La prima release pubblica non ha ancora percorsi di aggiornamento pubblici certificati. Usare soltanto Compose, manifest e checksum della versione approvata; non utilizzare immagini private o tag mobili per il deploy. Conservare DB, archivio EML, configurazione e chiavi coerenti; verificare il ripristino in un ambiente isolato. Con PostgreSQL esterno è richiesto TLS verify-full. Non eseguire il downgrade del solo container dopo una migrazione.
+
+## Limiti e gate
+
+Qualificazione 1.0.0, collaudo Enterprise, benchmark, DR, verifica di sicurezza e licenze, pacchetto sorgenti, documentazione HTTPS e digest di registry ancora da completare. Nessuna promessa di disponibilità della release o conformità normativa. Storico azioni e audit di risposte/inoltri previsti dopo 1.0.0.
+
+---
+
 # 0.8.3 — predisposizione notifiche Android (candidata)
 
 **Stato:** branch di sviluppo privato, nessuna pubblicazione o deploy. Migrazione additiva 036 → 037, nessuna modifica alle PEC. Il canale Android non dipende dall'interruttore amministrativo Web Push/VAPID; nessun Project ID o chiave Firebase da configurare nelle singole installazioni. Le preferenze personali e il consenso Android rimangono vincolanti. Il recapito reale non è ancora operativo: gateway ufficiale, nuovo client Android contract 2, progetto Firebase e QA end-to-end sono prerequisiti bloccanti.

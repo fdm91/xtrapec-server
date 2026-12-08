@@ -1,0 +1,25 @@
+{
+  "version": "1.0.0",
+  "schema": "038_provider_retention",
+  "postgres_major": 17,
+  "architectures": [
+    "amd64"
+  ],
+  "source_baseline": "425ce5c77f5b5a4c7a46ba0576f53d8670678e3f",
+  "public_release": "BLOCKED",
+  "feature_scope": "FROZEN",
+  "maintainer_scope_approval": "RECORDED",
+  "exact_candidate_build": "NOT_RUN",
+  "full_qa": "NOT_RUN",
+  "security_review": "NOT_RUN",
+  "performance": "NOT_RUN",
+  "disaster_recovery": "NOT_RUN",
+  "provider_acceptance": "NOT_RUN",
+  "license_reconciliation": "NOT_RUN",
+  "public_source_review": "NOT_RUN",
+  "docs_https_gate": "BLOCKED",
+  "protected_publisher": "NOT_IMPLEMENTED",
+  "registry_digests": "NOT_RUN",
+  "github_release": "NOT_RUN",
+  "production_cutover": "NOT_RUN"
+}

@@ -8,7 +8,7 @@ import unittest
 from candidate_security import summarize, COMPONENTS, identity, archive_identities, main
 
 REV='a'*40
-VERSION='0.8.3'
+VERSION='1.0.0'
 LAYERS=['sha256:'+'b'*64]
 
 def config(revision=REV):

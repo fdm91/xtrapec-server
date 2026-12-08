@@ -41,3 +41,9 @@ Per la candidata privata server 0.8.3 sono stati predisposti quattro archivi loc
 ### Source and notice collection update (2026-12-04)
 
 The 0.8.3 private server candidate now has four locally staged source archives covering 82 exact Alpine runtime/inherited recipe revisions, 238 linked Go modules, retained additional Go build inputs and selected Python/native sources. The isolated rclone rebuild with a modified LGPL-3.0 library passed. A versioned supplemental collection preserves 504 original notice files (728 references) byte-for-byte; the exact upstream http_ece 1.2.1 MIT text is included separately, and et_xmlfile/openpyxl notices are in the supplement. No runtime change or public release. The source archives and notices must be reconciled against the exact first stable 1.0.0 artifacts and actually made available to recipients where required; native/embedded notice review and release delivery remain open.
+
+## 1.0.0 — reconciliation pending / riconciliazione pendente
+
+The previous versioned collection and corresponding-source archives are inputs to, not approval of, 1.0.0. Reconcile all final image SBOMs and inherited layers against exact sources and notices, including the SQLite 3.54.1-r0 security refresh and embedded native libraries. Verify reproducible source/relink delivery and actual access before redistribution. No new dependencies are introduced by version alignment.
+
+La raccolta e gli archivi sorgenti precedenti sono input, non approvazione della 1.0.0. Riconciliare SBOM e layer ereditati con sorgenti/avvisi esatti, incluso l'aggiornamento SQLite 3.54.1-r0 e le librerie native incorporate. Verificare consegna e accessibilità di sorgenti e istruzioni di ricompilazione/ricombinazione prima della redistribuzione. L'allineamento versione non aggiunge dipendenze.

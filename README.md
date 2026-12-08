@@ -8,7 +8,7 @@
 
 XtraPEC è un software open source e self-hosted per la gestione della posta elettronica certificata (PEC), destinato a privati, professionisti e organizzazioni.
 
-**Stato:** 0.8.3 è una candidata privata in qualificazione. Le immagini e i tag pubblici descritti sotto costituiscono il contratto di distribuzione previsto: non sono ancora attestati come installabili. Non utilizzare la candidata in produzione.
+**Stato:** 1.0.0 è la prima stable in preparazione, ancora candidata privata. Le immagini e i tag pubblici descritti sotto costituiscono il contratto di distribuzione previsto: non sono ancora attestati come installabili. Non utilizzare la candidata in produzione.
 
 ### Funzionalità
 
@@ -57,7 +57,7 @@ docker compose -p xtrapec-new up -d --no-build worker
 docker compose -p xtrapec-new ps -a
 ```
 
-Per PostgreSQL esterno usare la variante ufficiale senza db, con TLS verify-full, CA e password file secondo la guida. Lo schema di destinazione della nuova candidata privata 0.8.3 è `038_provider_retention` (non ancora qualificato).
+Per PostgreSQL esterno usare la variante ufficiale senza db, con TLS verify-full, CA e password file secondo la guida. Lo schema di destinazione della candidata privata 1.0.0 è `038_provider_retention` (qualificazione della nuova versione pendente).
 
 ### Installazione — Portainer
 
@@ -71,7 +71,7 @@ Consultare le release notes e le istruzioni della versione; verificare compatibi
 
 XtraPEC is open-source, self-hosted certified email (PEC) management software for individuals, professionals and organizations.
 
-**Status:** 0.8.3 is a private qualification candidate. The public images and tags below describe the intended distribution contract, not verified available downloads. Do not deploy this candidate in production.
+**Status:** 1.0.0 is the first stable in preparation, still a private candidate. The public images and tags below describe the intended distribution contract, not verified available downloads. Do not deploy this candidate in production.
 
 ### Features
 
@@ -120,7 +120,7 @@ docker compose -p xtrapec-new up -d --no-build worker
 docker compose -p xtrapec-new ps -a
 ```
 
-For external PostgreSQL, use the official variant without db and TLS verify-full, CA/password files as documented. The new private 0.8.3 candidate targets `038_provider_retention` (not yet qualified).
+For external PostgreSQL, use the official variant without db and TLS verify-full, CA/password files as documented. The private 1.0.0 candidate targets `038_provider_retention` (new-version qualification pending).
 
 ### Installation — Portainer
 

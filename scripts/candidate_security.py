@@ -28,7 +28,7 @@ def read_json(path):
 
 
 def identity(config, config_digest, tag, revision, version):
-    require(digest(config_digest) and re.fullmatch(r'[a-f0-9]{40}', revision) and version == '0.8.3', 'invalid candidate identity')
+    require(digest(config_digest) and re.fullmatch(r'[a-f0-9]{40}', revision) and version in ('0.8.3', '1.0.0'), 'invalid candidate identity')
     require(config.get('os') == 'linux' and config.get('architecture') == 'amd64', 'wrong platform')
     labels = config['config']['Labels']
     require(labels['org.opencontainers.image.revision'] == revision and labels['org.opencontainers.image.version'] == version, 'wrong revision/version')

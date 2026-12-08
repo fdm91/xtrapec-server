@@ -20,7 +20,10 @@ fi
 [[ $GITHUB_SHA =~ ^[0-9a-f]{40}$ && $(git rev-parse HEAD) == "$GITHUB_SHA" && -z $(git status --porcelain) ]]
 sha256sum -c SOURCE_SHA256SUMS.txt >/dev/null
 version=$(python3 -c 'import json; print(json.load(open("frontend/package.json"))["version"])')
-[[ "$version" == 0.8.3 ]]
+case "$GITHUB_REF:$version" in
+  refs/heads/release/1.0.0:1.0.0|refs/heads/develop:0.8.3|refs/heads/release-integration-083:0.8.3|refs/heads/security/vendor-runtime:0.8.3|refs/heads/feature/provider-retention:0.8.3) ;;
+  *) echo 'STOP: candidate branch/version mismatch' >&2; exit 2;;
+esac
 out="$RUNNER_TEMP/xtrapec-candidate"; work="$RUNNER_TEMP/xtrapec-candidate-work"; mkdir "$out" "$work"
 root="$work/source"; mkdir "$root"
 git archive "$GITHUB_SHA" | tar -xf - -C "$root"
@@ -206,9 +209,9 @@ for i in $(seq 1 90); do
   sleep 2
 done
 [[ "$ready" == true ]]
-python3 - "$out/health.json" <<'PY'
+python3 - "$out/health.json" "$version" <<'PY'
 import json,sys
-x=json.load(open(sys.argv[1])); assert x['status']=='ok' and x['version']=='0.8.3',x
+x=json.load(open(sys.argv[1])); assert x['status']=='ok' and x['version']==sys.argv[2],x
 PY
 for asset in index.html service-worker.js manifest.webmanifest; do
   curl -fsS --max-time 10 "http://127.0.0.1:18088/$asset" > "$work/web-$asset"

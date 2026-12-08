@@ -118,7 +118,7 @@ class NativeCandidateTests(unittest.TestCase):
             script=(ROOT/relative).read_text()
             guard=next(line for line in script.splitlines() if line.startswith('case "$branch" in'))
             for branch,ok in (("develop",True),("release-integration-083",True),
-                              ("security/vendor-runtime",True),("feature/provider-retention",True),("stable",False),
+                              ("security/vendor-runtime",True),("feature/provider-retention",True),("release/1.0.0",True),("release/1.0.1",False),("stable",False),
                               ("main",False),("",False),("unknown",False)):
                 result=subprocess.run(["bash","-ec",guard],
                     env=dict(os.environ,branch=branch),capture_output=True,text=True)

@@ -1,3 +1,25 @@
+# 1.0.0 — first stable in preparation
+
+**Status: private candidate, unpublished.** Linux AMD64, PostgreSQL 17, schema `038_provider_retention`. Functional source derives from the 0.8.3 candidate; 1.0.0 requires new qualification bound to its exact commit and images.
+
+## Features and compatibility
+
+- Simplified Personal mode and Enterprise users, groups, assignments and mailbox ACLs.
+- Aurora, Bubbles, Eclipse and no motif; light, dark and system themes; Italian and English UI.
+- Original PEC archive, IMAP synchronization, SMTP sending, receipts, search, drafts, attachments and audit.
+- MFA and passkeys, localized email notifications, Web Push and Android contract-2 gateway. Android previews require client integration; interoperability with some Bitwarden Android passkeys remains under review.
+- Provider retention and restoration are disabled by default. Do not enable them without provider acceptance, an independent recovery vault and a verified complete restore. No automatic deletion of local PEC.
+
+## Installation and upgrades
+
+No public upgrade path is certified for the first public release yet. Use only the approved version's Compose files, manifest and checksums; never use private images or floating deployment tags. Keep coherent database, EML archive, configuration and keys; verify restoration in isolation. External PostgreSQL requires verify-full TLS. Do not downgrade just the container after a migration.
+
+## Limitations and gates
+
+1.0.0 qualification, Enterprise acceptance, benchmark, DR, security and license review, corresponding-source delivery, live HTTPS documentation and registry digests remain outstanding. No claim of release availability or regulatory compliance. Action history and reply/forward audit improvements are scheduled after 1.0.0.
+
+---
+
 # 0.8.3 — Android push foundation (candidate)
 
 **Status:** private development branch; no publication or deployment. Additive migration 036 → 037, no PEC content changes. Android delivery is independent from the local Web Push/VAPID administrator toggle; no Firebase Project ID or key needs to be configured by individual installations. User preferences and Android notification consent remain mandatory. Real delivery is not operational yet: official gateway, contract-2 Android client, Firebase project and end-to-end QA are blocking prerequisites.
