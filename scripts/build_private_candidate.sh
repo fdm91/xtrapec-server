@@ -9,7 +9,7 @@ if [[ "${1:-}" == --local-native && "$#" = 1 ]]; then
   test "$(readlink /proc/$$/fd/9)" = "$lab_root/server-build.lock"
   flock -n 9
   ctx="$RUNNER_TEMP/candidate-contexts"
-  test -d "$ctx/crypto/apk" && test -d "$ctx/native/out" && test -d "$ctx/rclone/out"
+  test -d "$ctx/crypto/apk" && test -d "$ctx/crypto/sqlite" && test -d "$ctx/native/out" && test -d "$ctx/rclone/out"
   (cd "$ctx/recipes"; sha256sum -c SHA256SUMS)
 else
   # The hosted publisher-facing path remains explicitly blocked.
@@ -136,6 +136,8 @@ cp "$RUNNER_TEMP/combined-inputs.json" "$out/qualified-native-inputs.json"
 cp scripts/security_runtime_083/local-combined-lock.json "$out/native-input-lock.json"
 cp "$ctx/crypto/apk/evidence/installed.sha256" "$out/expected-apk-payload.sha256"
 cp "$ctx/crypto/vendor-input-lock.json" "$out/vendor-input-lock.json"
+cp "$ctx/crypto/sqlite/SHA256SUMS" "$out/sqlite-apk.sha256"
+cp "$ctx/crypto/sqlite/installed.sha256" "$out/sqlite-payload.sha256"
 cp "$ctx/crypto/wheel-native.sha256" "$out/vendor-cryptography-native.sha256"
 cp "$ctx/rclone-evidence/rclone-reuse.txt" "$out/"
 cp backend/psycopg-build/locked-inputs.json "$out/libpq-input-lock.json"

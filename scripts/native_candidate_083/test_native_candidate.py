@@ -27,7 +27,7 @@ class NativeCandidateTests(unittest.TestCase):
             root = Path(d)
             source = root/"locked-patched-api-apk-inventory.txt"
             target = root/"locked-api-normalized-inventory.txt"
-            source.write_text("libssl3-3.5.10-r0\nlibcrypto3-3.5.10-r0\nopenssl-3.5.10-r0\nbusybox-1.37.0-r32\nbusybox-binsh-1.37.0-r32\nssl_client-1.37.0-r32\nlibpq-18.7-r0\nlibstdc++-15.2.0-r5\nlibstdc-1.0-r0\n")
+            source.write_text("libssl3-3.5.10-r0\nlibcrypto3-3.5.10-r0\nopenssl-3.5.10-r0\nbusybox-1.37.0-r32\nbusybox-binsh-1.37.0-r32\nssl_client-1.37.0-r32\nlibpq-18.7-r0\nlibstdc++-15.2.0-r5\nlibstdc-1.0-r0\nsqlite-libs-3.54.1-r0\nunrelated-3.54.1-r0\n")
             real_sort = shutil.which("sort")
             self.assertIsNotNone(real_sort)
             shim = root/"sort"
@@ -36,10 +36,13 @@ class NativeCandidateTests(unittest.TestCase):
             env = dict(os.environ, out=d, LC_ALL="POSIX",
                        PATH=d+os.pathsep+os.environ["PATH"], REAL_SORT=real_sort)
             subprocess.run(["bash","-euo","pipefail","-c",line],env=env,check=True)
-            want = sorted(source.read_text().replace("3.5.10-r0","3.5.9-r1").replace("1.37.0-r32","1.37.0-r31").splitlines())
+            want = sorted(source.read_text().replace("3.5.10-r0","3.5.9-r1").replace("1.37.0-r32","1.37.0-r31").replace("sqlite-libs-3.54.1-r0","sqlite-libs-3.53.4-r0").splitlines())
             self.assertEqual(target.read_text(),"\n".join(want)+"\n")
             self.assertIn("libpq-18.7-r0",target.read_text())
             self.assertIn("libstdc++-15.2.0-r5",target.read_text())
+            self.assertIn("sqlite-libs-3.53.4-r0",target.read_text())
+            self.assertIn("unrelated-3.54.1-r0",target.read_text())
+            self.assertNotIn("sqlite-libs-3.54.1-r0",target.read_text())
 
     def test_smoke_network_override_and_negative_controls(self):
         script=(ROOT/"scripts/build_private_candidate.sh").read_text()

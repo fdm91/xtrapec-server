@@ -30,6 +30,7 @@ if [ ! -e "$vendor_archive" ] && [ "$root" = /srv/media/.xtrapec-build ]; then
   vendor_archive="$root/server-runs/vendor-inputs-ea2b836.Guy0Kh6b/xtrapec-083-vendor-inputs-evidence.tar.gz"
 fi
 python3 scripts/native_candidate_083/vendor_inputs.py prepare "$vendor_archive" "$ctx/crypto"
+python3 scripts/native_candidate_083/vendor_inputs.py stage-sqlite "$inputs/sqlite-libs-3.54.1-r0.apk" "$ctx/crypto"
 cp -a "$RUNNER_TEMP/grpc-source-wheel" "$ctx/crypto/grpc"
 python3 backend/psycopg-build/locked_inputs.py prepare "$inputs/native-input-lock-46384007280.zip" "$ctx/native/out"
 python3 scripts/native_crypto_083/prepare-locked-api.py "$inputs/rclone-qualified.zip" "$ctx/rclone" "$ctx/rclone-evidence"
@@ -42,4 +43,4 @@ for component in api web postgres gateway; do
   python3 scripts/native_candidate_083/vendor_inputs.py recipe "$component" "$ctx/recipes/$component/Dockerfile"
 done
 (cd "$ctx/recipes"; sha256sum -- */Dockerfile > SHA256SUMS)
-echo 'PASS: frozen official vendor APKs and wheels, retained gRPC, libpq and rclone; effective recipes generated'
+echo 'PASS: frozen official vendor APKs and wheels plus exact supplemental SQLite APK; retained gRPC, libpq and rclone; effective recipes generated'

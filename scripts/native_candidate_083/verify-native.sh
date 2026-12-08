@@ -9,6 +9,9 @@ G="$PWD/scripts/security_cumulative_082"
 fixtures="$RUNNER_TEMP/xtrapec-candidate-work/qa-fixtures"
 test "${XTRAPEC_QA_FIXTURES:-}" = "$fixtures"
 native=$(cat "$bundle/wheel-native.sha256")
+test "$(wc -l < "$bundle/sqlite/installed.sha256")" -eq 1
+read -r sqlite_sha sqlite_path < "$bundle/sqlite/installed.sha256"
+[[ "$sqlite_sha" =~ ^[a-f0-9]{64}$ && "$sqlite_path" =~ ^/usr/lib/libsqlite3\.so\.[0-9]+(\.[0-9]+)*$ ]]
 libssl=$(awk '$2=="/usr/lib/libssl.so.3"{print $1}' "$bundle/apk/evidence/installed.sha256")
 libcrypto=$(awk '$2=="/usr/lib/libcrypto.so.3"{print $1}' "$bundle/apk/evidence/installed.sha256")
 grpc=6f1ae5881300d449102c2e0325f34f7f1a39b3412819a107ad10050c27fdf448
@@ -46,6 +49,13 @@ if set(actual) != required or any(expected.get(n) != actual[n] for n in required
     raise ValueError("native payload mismatch")
 PY
   if [[ "$component" = api || "$component" = gateway ]]; then
+    docker run "${isolation[@]}" --entrypoint sh "$tag" -ec '
+      apk info -v | grep -Fx sqlite-libs-3.54.1-r0
+      sha256sum "$1"
+      python -c "import sqlite3; assert sqlite3.sqlite_version == \"3.54.1\"; assert sqlite3.connect(\":memory:\").execute(\"PRAGMA quick_check\").fetchone() == (\"ok\",); print(sqlite3.sqlite_version)"
+    ' sh "$sqlite_path" > "$out/$component-sqlite-runtime.txt"
+    grep -Fxq "$sqlite_sha  $sqlite_path" "$out/$component-sqlite-runtime.txt"
+    grep -Fxq '3.54.1' "$out/$component-sqlite-runtime.txt"
     grpc_args=()
     if [ "$component" = gateway ]; then grpc_args=("$grpc"); fi
     docker run -i "${isolation[@]}" --entrypoint python "$tag" - < "$G/legacy-provider-probe.py" > "$out/$component-legacy.txt" 2>&1

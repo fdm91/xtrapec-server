@@ -46,9 +46,10 @@ docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-
 # Reuse the exact candidate QA and PostgreSQL images, not additional builds.
 grep -Eq '^580 passed, 6 skipped(, [0-9]+ warnings?)? in [0-9.]+s' "$out/alpine-regression.log"
 docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint sh "$candidate" -ec 'apk info -v | LC_ALL=C sort' > "$out/locked-patched-api-apk-inventory.txt"
-# Only the six exact official OpenSSL/BusyBox packages may differ from the frozen libpq inventory.
+# Only the six exact official OpenSSL/BusyBox packages and supplemental SQLite may differ from the frozen libpq inventory.
+grep -Fxq 'sqlite-libs-3.54.1-r0' "$out/locked-patched-api-apk-inventory.txt"
 # The frozen digest uses Python ASCII lexical order; do not inherit host collation.
-sed -E 's/^(libssl3|libcrypto3|openssl)-3\.5\.10-r0$/\1-3.5.9-r1/; s/^(busybox|busybox-binsh|ssl_client)-1\.37\.0-r32$/\1-1.37.0-r31/' "$out/locked-patched-api-apk-inventory.txt" | LC_ALL=C sort > "$out/locked-api-normalized-inventory.txt"
+sed -E 's/^(libssl3|libcrypto3|openssl)-3\.5\.10-r0$/\1-3.5.9-r1/; s/^(busybox|busybox-binsh|ssl_client)-1\.37\.0-r32$/\1-1.37.0-r31/; s/^sqlite-libs-3\.54\.1-r0$/sqlite-libs-3.53.4-r0/' "$out/locked-patched-api-apk-inventory.txt" | LC_ALL=C sort > "$out/locked-api-normalized-inventory.txt"
 printf '%s  %s\n' 3b3399795bef84bb6d3c72c0f5603d80553815a2c149a04e5fdd11ec5c509c2f "$out/locked-api-normalized-inventory.txt" | sha256sum -c -
 docker image inspect --format '{{.Id}} {{.Os}}/{{.Architecture}}' "$pg_image" > "$out/psycopg-postgres-image.txt"
   certs pg-tls
