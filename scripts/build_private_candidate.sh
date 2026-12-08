@@ -123,7 +123,7 @@ docker run --rm --pull never --network none --cap-drop ALL --security-opt no-new
   -e APP_ENCRYPTION_KEY=YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE= \
   --mount "type=bind,src=$XTRAPEC_QA_FIXTURES/backend/tests,dst=/qa-tests,readonly" --entrypoint python "$qa" -m pytest -q -rs -p no:cacheprovider /qa-tests > "$out/alpine-regression.log" 2>&1 || { tail -n 60 "$out/alpine-regression.log"; exit 2; }
 tail -n 8 "$out/alpine-regression.log"
-grep -Eq '^503 passed, 5 skipped(, [0-9]+ warnings?)? in [0-9.]+s' "$out/alpine-regression.log"
+grep -Eq '^531 passed, 5 skipped(, [0-9]+ warnings?)? in [0-9.]+s' "$out/alpine-regression.log"
 # Runtime checks (no pip, no test dependencies, exact version and import behavior).
 docker run --rm --network none --entrypoint python "$api" -c 'import importlib.util as u,importlib.metadata as m; assert all(u.find_spec(x) is None for x in ("pip","ensurepip","pytest")); assert m.version("setuptools")=="84.2.1"; assert m.version("http-ece")=="1.2.1"; import ssl,sqlite3,zoneinfo,psycopg,cryptography,ldap3,PIL,openpyxl,webauthn,argon2,pywebpush,http_ece; from cryptography.hazmat.backends.openssl.backend import backend; print(ssl.OPENSSL_VERSION,backend.openssl_version_text(),sqlite3.sqlite_version,psycopg.pq.version(),zoneinfo.ZoneInfo("Europe/Rome"))' > "$out/api-runtime.txt"
 docker run --rm --network none --entrypoint sh "$api" -ec 'test "$(id -u):$(id -g)" = 10001:10001; openssl version; rclone version; apk info -vv' >> "$out/api-runtime.txt"
@@ -218,7 +218,7 @@ grep -iq '^Content-Security-Policy:' "$out/web-headers.txt"
 compose exec -T db sh -ec 'test "$(id -u)" != 0 && test ! -e /usr/local/bin/gosu'
 compose exec -T web sh -ec 'test "$(id -u)" != 0'
 compose exec -T api sh -ec 'test "$(id -u):$(id -g)" = 10001:10001'
-schema=$(compose exec -T db psql -U xtrapec -d xtrapec -tAc 'SELECT version_num FROM alembic_version'); [[ "$schema" == 037_mobile_push ]]; printf '%s\n' "$schema" > "$out/schema.txt"
+schema=$(compose exec -T db psql -U xtrapec -d xtrapec -tAc 'SELECT version_num FROM alembic_version'); [[ "$schema" == 038_provider_retention ]]; printf '%s\n' "$schema" > "$out/schema.txt"
 compose run --rm --no-deps --pull never migrate alembic upgrade head
 compose exec -T db psql -U xtrapec -d xtrapec -v ON_ERROR_STOP=1 -c 'CREATE TABLE candidate_marker (v integer); INSERT INTO candidate_marker VALUES (82);'
 compose restart db

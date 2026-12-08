@@ -57,7 +57,7 @@ docker compose -p xtrapec-new up -d --no-build worker
 docker compose -p xtrapec-new ps -a
 ```
 
-Per PostgreSQL esterno usare la variante ufficiale senza db, con TLS verify-full, CA e password file secondo la guida. Lo schema di destinazione 0.8.3 è `037_mobile_push`.
+Per PostgreSQL esterno usare la variante ufficiale senza db, con TLS verify-full, CA e password file secondo la guida. Lo schema di destinazione della nuova candidata privata 0.8.3 è `038_provider_retention` (non ancora qualificato).
 
 ### Installazione — Portainer
 
@@ -120,7 +120,7 @@ docker compose -p xtrapec-new up -d --no-build worker
 docker compose -p xtrapec-new ps -a
 ```
 
-For external PostgreSQL, use the official variant without db and TLS verify-full, CA/password files as documented. The 0.8.3 target schema is `037_mobile_push`.
+For external PostgreSQL, use the official variant without db and TLS verify-full, CA/password files as documented. The new private 0.8.3 candidate targets `038_provider_retention` (not yet qualified).
 
 ### Installation — Portainer
 

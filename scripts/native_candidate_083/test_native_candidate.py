@@ -129,7 +129,7 @@ class NativeCandidateTests(unittest.TestCase):
         build=(ROOT/"scripts/build_private_candidate.sh").read_text()
         pg=(ROOT/"scripts/native_candidate_083/verify-postgres.sh").read_text()
         for script in (build,pg):
-            self.assertIn("^451 passed, 5 skipped",script)
+            self.assertIn("^531 passed, 5 skipped",script)
         self.assertIn("test_concurrent_passkey_removal_preserves_required_factor",pg)
         self.assertIn("test_pg_concurrent_reply_lease PASSED",pg)
         self.assertIn("test_pg_concurrent_email_code_consumption PASSED",pg)
@@ -173,7 +173,7 @@ class NativeCandidateTests(unittest.TestCase):
 
     def test_readme_channel_contract(self):
         s=(ROOT/"README.md").read_text()
-        for marker in ("https://docs.xtrapec.it/","fdm91/xtrapec:latest","fdm91/xtrapec:stable","fdm91/xtrapec:X.X.X","fdm91/xtrapec-api","fdm91/xtrapec-web","fdm91/xtrapec-postgres","037_mobile_push","docker compose"):
+        for marker in ("https://docs.xtrapec.it/","fdm91/xtrapec:latest","fdm91/xtrapec:stable","fdm91/xtrapec:X.X.X","fdm91/xtrapec-api","fdm91/xtrapec-web","fdm91/xtrapec-postgres","038_provider_retention","docker compose"):
             self.assertIn(marker,s)
         self.assertNotIn("docker run fdm91/xtrapec",s)
 

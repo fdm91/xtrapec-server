@@ -1042,3 +1042,8 @@ def _pec_indexes(mapper, connection, row):
 for _model in (Message,PecReceipt,BulkRecipient,BulkAttachment):
     event.listen(_model,'before_insert',_pec_indexes)
     event.listen(_model,'before_update',_pec_indexes)
+
+
+# Register provider policy and durable location journal in the canonical metadata.
+from app.services.provider_journal import define_tables as _define_provider_tables
+PROVIDER_TABLES = _define_provider_tables(Base.metadata)

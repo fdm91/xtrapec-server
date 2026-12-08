@@ -1,3 +1,4 @@
+// IT/EN review: durable inactive provider journal and additive schema, no new exposed labels/errors.
 // IT/EN review: inactive IMAP protocol/recovery primitives; no new UI or API error strings exposed.
 // IT/EN review: new PEC copy localized server-side; authenticated Android preview uses existing session errors. No new web labels.
 // IT/EN review: private PostgreSQL QA temporary filesystem only; UI/error strings unchanged.

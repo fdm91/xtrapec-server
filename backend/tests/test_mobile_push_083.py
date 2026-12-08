@@ -194,7 +194,7 @@ def test_gateway_request_fixed_origin_no_mail_content(monkeypatch):
 
 
 def test_grant_expiry_and_legacy_backup_schema(monkeypatch):
-    assert SCHEMA=='037_mobile_push'
+    assert SCHEMA=='038_provider_retention'
     assert {'036_rule_run_reports','037_mobile_push'}<=READABLE_SCHEMAS
     assert {'036_rule_run_reports','037_mobile_push'}<=ENCRYPTED_SCHEMAS
     assert {'mobile_push_devices','mobile_push_jobs'}<=EXCLUDED

@@ -60,3 +60,8 @@ Candidate 0.8.3 adds two transient tables in migration 037. The decoder reads sc
 ## Android passkeys
 
 Native association is optional and empty by default. Before enabling or disabling, verify permitted alternative factors, actual APK signer and HTTPS DAL. Do not change RP ID, delete passkeys or disable TLS/MFA to resolve an error. See [Mobile](mobile.md) for settings, verification and rollback.
+
+
+### IMAP retention journal (issue #7, private candidate)
+
+Additive migration `038_provider_retention` from `037_mobile_push`: absent/disabled policy for existing mailboxes, configuration generation, per-source journal with UID/UIDVALIDITY, EML proof, attempt state and restored UID. Proof and attempt are committed before IMAP writes; ambiguous outcomes are reconciled read-only. Logical backups include policy and journal in mailbox/message groups; prior archives remain readable according to the updated decoder, pending integrated regression. Restored clones disable policies, cancel unattempted work, retain attempted unresolved outcomes as uncertain and cannot reuse sessions. Protect the encrypted `.xpr` vault and recovery key separately on independent storage and backups; the logical archive alone does not include that vault. Roll back via coherent backup and remote-state reconciliation, not automatic downgrade. Orchestration verified with synthetic SQLite/IMAP; runtime, API, UI, PostgreSQL and provider QA still pending. No deletion can be activated.

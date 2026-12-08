@@ -174,6 +174,13 @@ def restore_into(engine, archive, mail_root, work_parent, groups=None):
                 force('users',ldap_cache_hash=None,ldap_cache_expires_at=None)
                 force('mailboxes',active=False);force('mailbox_archives',enabled=False);force('ldap_configuration',enabled=False);force('system_mail_settings',enabled=False)
                 force('bulk_settings',enabled=False);force('integration_settings',push_enabled=False);force('log_policy',enabled=False,retention_days=0)
+                # A restored journal is historical evidence, never authority to replay IMAP.
+                pp=Base.metadata.tables['provider_retention_policies'];c.execute(update(pp).values(enabled=False,generation=pp.c.generation+1))
+                pl=Base.metadata.tables['provider_retention_locations'];messages=Base.metadata.tables['messages']
+                if c.scalar(select(func.count()).select_from(pl.join(messages,pl.c.message_id==messages.c.id)).where(pl.c.mailbox_id!=messages.c.mailbox_id)):raise ValueError('BackupRecordConflict')
+                for old_state,new_state in (('delete_queued','delete_cancelled'),('restore_queued','deleted'),('delete_attempted','delete_uncertain'),('append_attempted','append_uncertain')):
+                    c.execute(update(pl).where(pl.c.state==old_state).values(state=new_state,error_code='InterruptedByRestore',updated_at=datetime.now(timezone.utc)))
+                c.execute(update(pl).values(session_id=None))
                 job=Base.metadata.tables['backup_jobs'];c.execute(update(job).where(job.c.status.in_(['pending','running'])).values(status='failed',error='InterruptedByRestore',finished_at=datetime.now(timezone.utc)))
                 campaign=Base.metadata.tables['bulk_campaigns'];c.execute(update(campaign).where(campaign.c.status.in_(['running','scheduled','paused','draft'])).values(status='cancelled'))
                 recipient=Base.metadata.tables['bulk_recipients'];c.execute(update(recipient).where(recipient.c.status=='sending').values(status='unknown'));c.execute(update(recipient).where(recipient.c.status=='pending').values(status='cancelled'))
