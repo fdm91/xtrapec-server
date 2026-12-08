@@ -48,7 +48,7 @@ export function ProviderRetentionPanel({mailboxId,messageId,notify}:{mailboxId:s
  const canRestore=!!status&&status.active&&!status.restore_blocked&&!status.uncertain
  const name=pending?.action==='provider-policy'?tr(pending.enabled?'Attiva cancellazione dal provider':'Disattiva cancellazione dal provider'):
   tr(pending?.action==='provider-delete'?'Cancella PEC dal server':'Ripristina PEC sul server')
- return <UiPanel title={title} description={tr('Le PEC originali e lo storico restano conservati in XtraPEC. Nessuna cancellazione locale.')}>
+ return <UiPanel title={messageId?undefined:title} embedded={!!messageId} description={tr('Le PEC originali e lo storico restano conservati in XtraPEC. Nessuna cancellazione locale.')}>
   <div className="ui-section-stack">
    {error&&<p role="alert" className="error-text">{tr(error)}</p>}
    {!status&&!error&&<p role="status">{tr('Caricamento...')}</p>}
@@ -57,9 +57,9 @@ export function ProviderRetentionPanel({mailboxId,messageId,notify}:{mailboxId:s
     {status.uncertain&&<p role="alert" className="error-text">{tr('Riconciliazione PEC richiesta')}</p>}
     {!messageId&&<div className="ui-section-stack">
      <label className="ui-checkline"><input type="checkbox" checked={enabled} disabled={busy} onChange={e=>setEnabled(e.target.checked)}/>{tr('Cancella PEC dal server')}</label>
-     <UiField title={tr('Giorni di conservazione sul server')} hint={tr('0 = tutte le PEC già sincronizzate; N = PEC più vecchie di N giorni.')}><input type="number" min={0} max={36500} step={1} value={days} disabled={!enabled||busy} onChange={e=>setDays(e.target.value)}/></UiField>
-     <UiActionBar><button type="button" className="btn btn-primary" disabled={busy||!validDays||enabled===status.enabled&&Number(days)===status.days||enabled&&(!status.active||!!status.delete_blocked||status.uncertain)}
-      onClick={()=>void preview({action:'provider-policy',generation:status.generation,enabled,days:Number(days)})}>{tr('Anteprima modifiche')}</button></UiActionBar>
+     <UiField title={tr('Giorni di conservazione sul server')} help={tr('0 = tutte le PEC già sincronizzate; N = PEC più vecchie di N giorni.')}><input type="number" min={0} max={36500} step={1} value={days} disabled={!enabled||busy} onChange={e=>setDays(e.target.value)}/></UiField>
+     <UiActionBar><button type="button" className="btn btn-primary" disabled={busy||enabled&&!validDays||enabled===status.enabled&&(!enabled||Number(days)===status.days)||enabled&&(!status.active||!!status.delete_blocked||status.uncertain)}
+      onClick={()=>void preview({action:'provider-policy',generation:status.generation,enabled,days:enabled?Number(days):status.days})}>{tr('Anteprima modifiche')}</button></UiActionBar>
     </div>}
     {status.enabled&&<><h3>{tr('PEC potenzialmente idonee')}</h3>
      <p className="ui-help-text">{tr('Prime 25 posizioni; il worker verifica nuovamente EML, identità IMAP e recuperabilità.')}</p>
