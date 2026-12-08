@@ -81,7 +81,7 @@ def summarize(directory):
     summary = {}
     try:
         run = read_json(directory / 'candidate-identity.json')
-        require(re.fullmatch(r'[a-f0-9]{40}', run['revision']) and run['version'] == '0.8.3', 'wrong candidate identity')
+        require(re.fullmatch(r'[a-f0-9]{40}', run['revision']) and run['version'] in ('0.8.3', '1.0.0'), 'wrong candidate identity')
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         run = None
     for component in COMPONENTS:
