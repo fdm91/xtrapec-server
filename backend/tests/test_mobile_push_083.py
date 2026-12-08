@@ -92,11 +92,22 @@ def test_eligible_notification_single_generic_delivery_and_dedup(env):
     jobs=list(db.scalars(select(MobilePushJob)))
     assert len(jobs)==1
     assert db.get(Notification,jobs[0].notification_id).user_id==u.id
+    preview='/api/v1/mobile/notification-previews'
+    cookies={'mp_session':COOKIE}
+    assert c.get(preview).status_code==401
+    assert c.get(preview,cookies=cookies).json()=={'items':[]}
     assert push.process_mobile_push(db)==1
     delivery.assert_called_once_with(GRANT,BINDING)
     assert db.scalar(select(MobilePushJob)).status=='accepted'
     assert push.process_mobile_push(db)==0
     assert delivery.call_count==1
+    result=c.get(preview,cookies=cookies)
+    assert result.status_code==200 and result.headers['cache-control']=='private, no-store'
+    assert result.json()=={'items':[{'id':jobs[0].notification_id,
+        'title':'Xtrapec - Nuova PEC da sender@example.invalid',
+        'body':'Ciao, hai ricevuto una nuova PEC da sender@example.invalid avente per oggetto "private synthetic title"'}]}
+    acl.can_read=False;db.commit()
+    assert c.get(preview,cookies=cookies).json()=={'items':[]}
 
 
 @pytest.mark.parametrize('change',['acl','assignment','read','preference','expiry','preview','password','mfa'])

@@ -179,3 +179,6 @@ Qualificazione build privata: predisporre solo fixture di test verificate tramit
 ### Filesystem temporaneo QA PostgreSQL (05/12/2026)
 
 Qualificazione privata: predisporre una `/tmp` effimera, limitata e non eseguibile nel container QA PostgreSQL delle query, per consentire la cattura dei descrittori di pytest e le fixture di storage sintetiche. Filesystem radice e mount di test in sola lettura, utente non-root, restrizioni delle capability e TLS verificato restano invariati. Nessuna modifica applicativa, di schema, dipendenze, UI, produzione o rilascio. Entrambi i test PostgreSQL per modalità e tutti i gate residui devono ancora superare il collaudo.
+
+
+Notifiche nuova PEC: email localizzata con mittente/oggetto, preview Android autenticata `GET /api/v1/mobile/notification-previews` (nessun metadato PEC nel gateway). Vedere [Notifiche](notifications.md) e [Mobile](mobile.md); client Android e QA runtime ancora pendenti.

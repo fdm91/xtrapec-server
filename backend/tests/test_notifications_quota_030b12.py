@@ -88,7 +88,7 @@ def test_new_mail_email_requires_real_assignment_in_controlled_box(env):
     assert is_email_allowed(db,admin,box,'new_mail',message=msg)
 
 
-def test_email_only_event_is_not_shown_in_app(env):
+def test_email_only_event_is_not_shown_in_app(env,monkeypatch):
     db,admin,alice,outsider,box,msg,conf=env
     alice.notify_new_mail=False
     save_email_preferences(EmailPrefsIn(new_mail=True,assigned=True,sync_errors=True,quota_alerts=True),req(),alice,db)
@@ -98,6 +98,24 @@ def test_email_only_event_is_not_shown_in_app(env):
     assert item and not item.in_app_visible and not visible(db,alice,item)
     queued=db.scalar(select(EmailOutbox).where(EmailOutbox.user_id==alice.id))
     assert queued and queued.status=='pending'
+    from app.services.notifications import new_mail_copy
+    import app.services.system_mail as mail
+    msg.sender='Example Sender <sender@pec.example.org>'
+    msg.subject='Oggetto PEC'
+    assert new_mail_copy(msg, 'it') == (
+        'Xtrapec - Nuova PEC da sender@pec.example.org',
+        'Ciao, hai ricevuto una nuova PEC da sender@pec.example.org avente per oggetto "Oggetto PEC"')
+    msg.subject='Oggetto\r\nPEC'
+    alice.locale='en'
+    db.commit()
+    calls=[]
+    monkeypatch.setattr(mail, 'send_email', lambda *args: calls.append(args))
+    assert process_outbox(db)==1
+    assert calls[0][1:] == (alice.email, 'Xtrapec - New PEC from sender@pec.example.org',
+        'Hello, you received a new PEC from sender@pec.example.org with the subject "Oggetto PEC"')
+    assert queued.status=='sent'
+    assert 'sender@pec.example.org' not in queued.subject + queued.body
+    assert process_outbox(db)==0
 
 
 def test_queue_rechecks_revoke_and_preferences_before_sending(env,monkeypatch):

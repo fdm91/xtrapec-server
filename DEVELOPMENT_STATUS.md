@@ -41,3 +41,10 @@ Qualificazione build privata: predisporre solo fixture di test verificate tramit
 `da64b50` run: 23 harness tests and 56 staged fixtures PASS; 451 SQLite passes, five expected skips; native checks reached PostgreSQL TLS setup, then pytest could not create a temporary file. Private qualification: provide a bounded, non-executable ephemeral `/tmp` to the read-only PostgreSQL query-contract QA container so pytest file-descriptor capture and synthetic storage fixtures can run. Keep the root filesystem and test mounts read-only, non-root execution, capability restrictions and verified TLS unchanged. No application, schema, dependency, UI, production or release change. Both mode-specific PostgreSQL tests and all remaining release gates must still pass.
 
 Qualificazione privata: predisporre una `/tmp` effimera, limitata e non eseguibile nel container QA PostgreSQL delle query, per consentire la cattura dei descrittori di pytest e le fixture di storage sintetiche. Filesystem radice e mount di test in sola lettura, utente non-root, restrizioni delle capability e TLS verificato restano invariati. Nessuna modifica applicativa, di schema, dipendenze, UI, produzione o rilascio. Entrambi i test PostgreSQL per modalità e tutti i gate residui devono ancora superare il collaudo.
+
+
+### New PEC copy / Testo nuova PEC (2026-12-08)
+
+IT: candidata 8fd82c5 preservata; nuovo codice compone email IT/EN dopo verifica autorizzazione e offre preview Android per dispositivo/sessione autenticati. Gateway contract 2, schema 037, conteggio test e APK beta.12 invariati. Nuovi casi nei test email e mobile esistenti; build/QA OMEN, integrazione Android e accettazione reali ancora da eseguire. Pubblicazione BLOCKED.
+
+EN: preserved 8fd82c5 evidence; new code renders localized emails after authorization and provides device/session-scoped authenticated previews. Gateway contract 2, schema 037, test count and beta.12 APK unchanged. Existing email/mobile regressions extended; OMEN build/QA and Android integration/live acceptance pending. Release BLOCKED.

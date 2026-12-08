@@ -1,7 +1,7 @@
 """Native push registration. Legacy token-only clients remain unavailable."""
 from datetime import datetime, timezone
 import json
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from app.routes.security_factors import rp_config
 from app.services.mobile_identity import association
 from sqlalchemy import delete, func, select
@@ -9,10 +9,10 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as OrmSession
 from app.database import get_db
 from app.dependencies import current_user
-from app.models import MobilePushDevice, Session, User
+from app.models import MobilePushDevice, MobilePushJob, Notification, Message, Mailbox, Session, User
 from app.security import encrypt_secret, token_hash
 from app.services.auditing import audit
-from app.services.mobile_push import MAX_DEVICES, session_allowed, utc
+from app.services.mobile_push import MAX_DEVICES, QUEUE_TTL, device_allowed, session_allowed, utc
 from app.services import mobile_push_relay as relay
 
 router = APIRouter(prefix='/mobile', tags=['Mobile'])
@@ -63,6 +63,48 @@ def push_status(request:Request,user:User=Depends(current_user),db:OrmSession=De
     require_session(db,request,user)
     db.rollback()  # Never keep a database transaction open during status I/O.
     return {'contract':relay.CONTRACT,'push':relay.ready()}
+
+
+
+@router.get('/notification-previews')
+def notification_previews(request: Request, response: Response,
+                          user: User = Depends(current_user), db: OrmSession = Depends(get_db)):
+    """Fetch recent authorized new-mail previews for this authenticated device.
+
+    The generic FCM wakeup remains unchanged. Never accept a device or user
+    selector from the caller, and never cache the expanded PEC metadata.
+    """
+    response.headers['Cache-Control'] = 'private, no-store'
+    session = require_session(db, request, user)
+    now = datetime.now(timezone.utc)
+    device = db.scalar(select(MobilePushDevice).where(
+        MobilePushDevice.user_id == user.id, MobilePushDevice.session_id == session.id))
+    if not device or utc(device.expires_at) <= now:
+        return {'items': []}
+    jobs = db.scalars(select(MobilePushJob).join(Notification,
+        Notification.id == MobilePushJob.notification_id).where(
+        MobilePushJob.device_id == device.id,
+        MobilePushJob.status.in_(('attempting', 'accepted')),
+        MobilePushJob.created_at >= now - QUEUE_TTL,
+        Notification.user_id == user.id, Notification.in_app_visible.is_(True),
+        Notification.read_at.is_(None), Notification.kind == 'new_mail'
+    ).order_by(MobilePushJob.created_at.desc(), MobilePushJob.id.desc()).limit(10)).all()
+    from app.services.notifications import new_mail_copy
+    from app.routes.notifications import visible
+    items = []
+    for job in jobs:
+        note = db.get(Notification, job.notification_id)
+        if not note or note.user_id != user.id or note.read_at or not visible(db, user, note):
+            continue
+        box = db.get(Mailbox, note.mailbox_id) if note.mailbox_id else None
+        msg = db.get(Message, note.message_id) if note.message_id else None
+        if not box or not msg or msg.mailbox_id != box.id:
+            continue
+        if not device_allowed(db, device, user, box, note.kind, msg, now):
+            continue
+        title, body = new_mail_copy(msg, user.locale)
+        items.append({'id': note.id, 'title': title, 'body': body})
+    return {'items': items}
 
 
 def unique_registration_fields(pairs):

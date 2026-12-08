@@ -69,3 +69,6 @@ Modifica, eliminazione, allegati e invio serializzano le operazioni sulla riga d
 ### Prestazioni query — qualificazione privata di sviluppo (05/12/2026)
 
 Lista PEC, riepilogo caselle e statistiche disattivano il JIT PostgreSQL soltanto nella transazione corrente. La pagina ordinata seleziona prima le chiavi ID/data autorizzate e poi carica i messaggi nella stessa istruzione SQL; conteggio esatto, filtri, cursore/offset e ACL restano invariati. Le statistiche PostgreSQL calcolano gli aggregati giornalieri e per casella con grouping sets; SQLite mantiene le aggregazioni separate. Nessuna impostazione globale del database, dipendenza, migrazione, endpoint, stringa GUI o modifica ai permessi. I due casi di regressione per modalità devono superare SQLite e PostgreSQL isolato con TLS verificato. Ripetere il benchmark con 500.000 messaggi e gli stessi criteri di correttezza e p95; accettazione delle prestazioni non ancora attestata. Nessuna pubblicazione o installazione in produzione approvata.
+
+
+Notifiche nuova PEC: email localizzata con mittente/oggetto, preview Android autenticata `GET /api/v1/mobile/notification-previews` (nessun metadato PEC nel gateway). Vedere [Notifiche](notifications.md) e [Mobile](mobile.md); client Android e QA runtime ancora pendenti.

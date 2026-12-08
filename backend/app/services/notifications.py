@@ -68,3 +68,42 @@ def create_notifications(db, box, kind, *, message: Message | None = None,
             enqueue_notification(db, user, box, kind, notification)
             enqueue_push(db,notification,push_subs)
             enqueue_mobile_push(db,notification,mobile_devices)
+
+
+def new_mail_copy(message, locale):
+    """Render only an authorized notification's headers, never its body.
+
+    Prefer the existing display semantics for the embedded PEC original.
+    The persisted encrypted transport headers are the fallback when the
+    original is unavailable. Neither representation is sent to the relay.
+    """
+    from email.utils import getaddresses
+    from unicodedata import category
+    from app.services.storage import resolve_eml
+    from app.services.mime import parse_exact, _nested_original
+
+    def clean(value, limit):
+        return ' '.join(''.join(' ' if category(c) in ('Cc', 'Cf') else c
+                               for c in str(value or '')).split())[:limit]
+
+    sender, subject = message.sender, message.subject
+    if message.raw_path:
+        try:
+            original = _nested_original(parse_exact(resolve_eml(message.raw_path).read_bytes()))
+            if original is not None:
+                sender = str(original.get('From', ''))
+                subject = str(original.get('Subject', ''))
+        except (OSError, ValueError, TypeError):
+            # A notification is not an archive integrity attestation.
+            pass
+    addresses = [addr for _, addr in getaddresses([clean(sender, 998)])
+                 if addr and '@' in addr and not any(c.isspace() for c in addr)]
+    address = clean(addresses[0], 320) if len(addresses) == 1 else ''
+    english = locale == 'en'
+    address = address or ('unknown sender' if english else 'mittente sconosciuto')
+    subject = clean(subject, 1000) or ('No subject' if english else 'Nessun oggetto')
+    if english:
+        return (f'Xtrapec - New PEC from {address}',
+                f'Hello, you received a new PEC from {address} with the subject "{subject}"')
+    return (f'Xtrapec - Nuova PEC da {address}',
+            f'Ciao, hai ricevuto una nuova PEC da {address} avente per oggetto "{subject}"')

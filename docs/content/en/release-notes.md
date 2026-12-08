@@ -179,3 +179,6 @@ Private build qualification: stage only source-manifest-verified test fixtures u
 ### PostgreSQL QA temporary filesystem (2026-12-05)
 
 Private qualification: provide a bounded, non-executable ephemeral `/tmp` to the read-only PostgreSQL query-contract QA container so pytest file-descriptor capture and synthetic storage fixtures can run. Keep the root filesystem and test mounts read-only, non-root execution, capability restrictions and verified TLS unchanged. No application, schema, dependency, UI, production or release change. Both mode-specific PostgreSQL tests and all remaining release gates must still pass.
+
+
+New PEC notifications: localized sender/subject email and authenticated Android previews `GET /api/v1/mobile/notification-previews` (no PEC metadata in gateway). See [Notifications](notifications.md) and [Mobile](mobile.md); Android client and runtime QA remain pending.
