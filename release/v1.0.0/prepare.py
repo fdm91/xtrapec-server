@@ -85,6 +85,13 @@ def read_status(path, commit):
     return values
 
 
+def verify_regressions(directory):
+    for name, result in (('alpine-regression.log', r'^582 passed, 6 skipped'),
+                         ('gateway-alpine-regression.log', r'^18 passed')):
+        need(re.search(result + r'(?:, [0-9]+ warnings?)? in [0-9.]+s(?: \([0-9]+:[0-5][0-9]:[0-5][0-9]\))?$',
+                       (directory / name).read_text(), re.M), 'regression summary mismatch: ' + name)
+
+
 def verify_candidate(directory, commit):
     need(REV.fullmatch(commit), 'invalid source revision')
     manifest_hash = verify_inventory(directory)
@@ -92,10 +99,7 @@ def verify_candidate(directory, commit):
     need(json_file(directory / 'candidate-identity.json') == {'revision': commit, 'version': VERSION}, 'wrong candidate identity')
     need(json_file(directory / 'health.json') == {'status': 'ok', 'version': VERSION}, 'wrong health version')
     need((directory / 'schema.txt').read_text().strip() == SCHEMA, 'wrong schema')
-    for name, result in (('alpine-regression.log', r'^580 passed, 6 skipped'),
-                         ('gateway-alpine-regression.log', r'^18 passed')):
-        need(re.search(result + r'(?:, [0-9]+ warnings?)? in [0-9.]+s$',
-                       (directory / name).read_text(), re.M), 'regression summary mismatch: ' + name)
+    verify_regressions(directory)
     sys.path.insert(0, str(ROOT / 'scripts'))
     import candidate_security as security
     summary = security.summarize(directory)

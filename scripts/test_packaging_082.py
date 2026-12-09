@@ -140,7 +140,7 @@ class PackagingTests(unittest.TestCase):
         self.assertIn('candidate_security.py record-image',s)
         self.assertIn('candidate_security.py verify-archive "$out/images.tar.gz"',s)
         self.assertIn('candidate_security.py verify-archive "$out/gateway-image.tar.gz"',s)
-        self.assertIn('^580 passed, 6 skipped',s)
+        self.assertIn('^582 passed, 6 skipped',s)
         self.assertIn('compose logs --no-color --tail 120 api migrate web',s)
         self.assertIn('compose-failure.log',s)
         self.assertNotIn('::add-mask::',s)

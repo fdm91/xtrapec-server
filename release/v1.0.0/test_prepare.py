@@ -97,6 +97,27 @@ class PrepareTests(unittest.TestCase):
         f.write_text(f.read_text().replace('version=1.0.0', 'version=0.8.3'))
         with self.assertRaises(ValueError): p.read_status(f, REV)
 
+    def test_regression_summary_with_optional_elapsed_time(self):
+        backend = self.root / 'alpine-regression.log'
+        gateway = self.root / 'gateway-alpine-regression.log'
+        gateway.write_text('18 passed in 1.25s\n')
+        for summary in ('582 passed, 6 skipped in 4.00s',
+                        '582 passed, 6 skipped, 25 warnings in 193.21s (0:03:13)'):
+            backend.write_text(summary + '\n')
+            p.verify_regressions(self.root)
+        for summary in ('580 passed, 6 skipped in 4.00s',
+                        '582 passed, 7 skipped in 4.00s',
+                        '1 failed, 582 passed, 6 skipped in 4.00s',
+                        '582 passed, 6 skipped in 193.21s (0:99:13)',
+                        '582 passed, 6 skipped in 4.00s extra'):
+            backend.write_text(summary + '\n')
+            with self.assertRaises(ValueError):
+                p.verify_regressions(self.root)
+        backend.write_text('582 passed, 6 skipped in 4.00s\n')
+        gateway.write_text('17 passed in 1.25s\n')
+        with self.assertRaises(ValueError):
+            p.verify_regressions(self.root)
+
     def test_stage_manifest_digest(self):
         stage, ids = self.metadata()
         self.assertEqual(p.stage_digest(stage, 'api', ids['api']), 'sha256:' + p.file_sha(stage / 'api.manifest.json'))

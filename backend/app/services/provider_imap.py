@@ -68,7 +68,14 @@ def _ok(response, error):
 
 
 def capabilities(connection):
-    raw = _one_bytes(_ok(connection.capability(), 'CapabilityUnavailable'), 'CapabilityUnavailable')
+    # imaplib can return the buffered LOGIN CAPABILITY together with the
+    # explicit reply. Accept only bounded, byte-identical complete responses.
+    replies = _ok(connection.capability(), 'CapabilityUnavailable')
+    if (not isinstance(replies, (tuple, list)) or not 1 <= len(replies) <= 8
+            or not all(isinstance(item, bytes) for item in replies)
+            or any(item != replies[0] for item in replies[1:])):
+        raise ProviderBlocked('CapabilityUnavailable')
+    raw = replies[0]
     if not re.fullmatch(rb'[!-~]+(?: [!-~]+)*', raw):
         raise ProviderBlocked('CapabilityUnavailable')
     caps = set(raw.upper().split())
@@ -173,6 +180,9 @@ def verify_remote(connection, validity, uid, local, expected_digest, maximum):
     size, date, flags = _metadata(connection, uid, maximum)
     if size != len(local) or not compare_digest(_body(connection, uid, size), local):
         raise ProviderBlocked('RemoteCopyMismatch')
+    # Recent is server-owned and can disappear on reselect without any
+    # message change. Bind the proof to all other flags, unchanged.
+    flags = tuple(flag for flag in flags if flag.upper() != r'\RECENT')
     return RemoteProof(validity, uid, size, date, flags, expected_digest)
 
 

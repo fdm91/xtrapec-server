@@ -44,7 +44,7 @@ common=$(layers "$deps")
 [[ -n "$common" && $(layers "$candidate") == "$common,"* && $(layers "$qa") == "$common,"* ]]
 docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint sh "$candidate" -ec 'test "$(id -u):$(id -g)" = 10001:10001; test -z "$(command -v gcc || true)"; test -z "$(command -v pg_config || true)"; apk info -v | grep -Fx libpq-18.7-r0; cat /app/psycopg-wheel.sha256 /app/psycopg-pg-config.txt; openssl version' > "$out/psycopg-runtime.txt"
 # Reuse the exact candidate QA and PostgreSQL images, not additional builds.
-grep -Eq '^580 passed, 6 skipped(, [0-9]+ warnings?)? in [0-9.]+s' "$out/alpine-regression.log"
+grep -Eq '^582 passed, 6 skipped(, [0-9]+ warnings?)? in [0-9.]+s' "$out/alpine-regression.log"
 docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint sh "$candidate" -ec 'apk info -v | LC_ALL=C sort' > "$out/locked-patched-api-apk-inventory.txt"
 # Only the six exact official OpenSSL/BusyBox packages and supplemental SQLite may differ from the frozen libpq inventory.
 grep -Fxq 'sqlite-libs-3.54.1-r0' "$out/locked-patched-api-apk-inventory.txt"

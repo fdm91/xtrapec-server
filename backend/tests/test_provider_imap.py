@@ -225,3 +225,64 @@ def test_local_verified_copy_requires_committed_size_hash():
     assert verified_local(RAW,len(RAW),DIGEST,MAXIMUM)==RAW
     for raw,size,digest in ((RAW,len(RAW)+1,DIGEST),(RAW,len(RAW),None),(RAW,len(RAW),'0'*64),(b'',0,DIGEST)):
         with pytest.raises(ProviderBlocked):verified_local(raw,size,digest,MAXIMUM)
+
+
+def test_capability_duplicate_replies_only_if_identical():
+    p = Provider()
+    caps = (b'IMAP4rev1 LITERAL+ SASL-IR LOGIN-REFERRALS ID ENABLE IDLE SORT SORT=DISPLAY '
+            b'THREAD=REFERENCES THREAD=REFS THREAD=ORDEREDSUBJECT MULTIAPPEND URL-PARTIAL '
+            b'CATENATE UNSELECT CHILDREN NAMESPACE UIDPLUS LIST-EXTENDED I18NLEVEL=1 '
+            b'CONDSTORE QRESYNC ESEARCH ESORT SEARCHRES WITHIN CONTEXT=SEARCH LIST-STATUS '
+            b'BINARY MOVE SNIPPET=FUZZY NOTIFY SPECIAL-USE QUOTA ACL RIGHTS=texk')
+    for payload in ([caps], [caps, caps], [caps] * 8):
+        p.capability = lambda: ('OK', payload)
+        assert capabilities(p) == set(caps.upper().split())
+    for payload in ([caps, b'IMAP4rev1 QUOTA'], [caps, None], [caps, caps + b' '],
+                    [caps] * 9, [], [b'IMAP4rev1  UIDPLUS'] * 2):
+        p.capability = lambda: ('OK', payload)
+        with pytest.raises(ProviderBlocked, match='CapabilityUnavailable'):
+            delete(p)
+        assert writes(p) == []
+    p.capability = lambda: ('NO', [caps, caps])
+    with pytest.raises(ProviderBlocked, match='CapabilityUnavailable'):
+        delete(p)
+    p.capability = lambda: ('OK', [b'IMAP4rev1 QUOTA'] * 2)
+    with pytest.raises(ProviderBlocked, match='UidPlusRequired'):
+        delete(p)
+    assert writes(p) == []
+
+
+def test_recent_is_transient_but_persistent_proofs_still_block():
+    def run(flag_after, *, initial=r'\Seen \Recent', changed_validity=False):
+        p = Provider()
+        original_uid = p.uid
+        active_flags = [initial]
+        def uid(command, *args):
+            status, data = original_uid(command, *args)
+            if command == 'FETCH' and 'RFC822.SIZE' in args[1]:
+                data = [item.replace(b'FLAGS (\\Seen)',
+                         ('FLAGS (' + active_flags[0] + ')').encode()) for item in data]
+            return status, data
+        p.uid = uid
+        def before_write(proof):
+            assert writes(p) == []
+            active_flags[0] = flag_after
+            if changed_validity:
+                p.validity = 100
+        return p, lambda: delete(p, callback=before_write)
+    for first, second in [(r'\Seen \Recent', r'\Seen'),
+                          (r'\Seen', r'\Seen \Recent')]:
+        p, action = run(second, initial=first)
+        proof = action()
+        assert proof.flags == (r'\Seen',)
+        assert p.messages == {8:b'Other message'} and p.marked == {8}
+        assert writes(p) == [('STORE','7','+FLAGS.SILENT',r'(\Deleted)'),('EXPUNGE','7')]
+    for flag in ('', r'\Seen \Flagged', r'\Seen \Deleted', r'\Seen custom'):
+        p, action = run(flag)
+        with pytest.raises(ProviderUncertain, match='DeleteOutcomeUncertain'):
+            action()
+        assert writes(p) == [] and p.messages == {7:RAW,8:b'Other message'}
+    p, action = run(r'\Seen', changed_validity=True)
+    with pytest.raises(ProviderUncertain, match='DeleteOutcomeUncertain'):
+        action()
+    assert writes(p) == []
