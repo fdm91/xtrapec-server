@@ -3,8 +3,10 @@ import sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from candidate_security import require, read_json, BLOCKING, SEVERITIES, MANDATORY
+from native_candidate_083.rclone_input import verify_candidate as verify_rclone
 
 def verify(out):
+    verify_rclone(out)
     require((out / "native-pass.txt").read_text().strip() == "PASS", "native runtime gate absent")
     for component in ("api","web","postgres","gateway"):
         doc=read_json(out / f"{component}-sbom.cdx.json")

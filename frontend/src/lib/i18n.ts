@@ -1,3 +1,4 @@
+// IT/EN review: rclone security dependency refresh and private input verification; no UI or error string changes.
 // IT/EN review: IMAP proof interoperability and private regression verifier only; all UI/error strings unchanged.
 // IT/EN review: durable inactive provider journal and additive schema, no new exposed labels/errors.
 // IT/EN review: inactive IMAP protocol/recovery primitives; no new UI or API error strings exposed.

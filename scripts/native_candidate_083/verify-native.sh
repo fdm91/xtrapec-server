@@ -83,6 +83,8 @@ x=json.load(open(sys.argv[1]))
 if x["cryptography_native_sha256"] != sys.argv[2] or x["mapped_sha256"].get("/usr/lib/libssl.so.3") != sys.argv[3] or x["mapped_sha256"].get("/usr/lib/libcrypto.so.3") != sys.argv[4]:
     raise ValueError("combined gRPC TLS mapped unexpected libraries")
 PY
+docker run "${isolation[@]}" --pull never --user 10001:10001 --entrypoint sha256sum "$api" /usr/local/bin/rclone /usr/local/share/licenses/rclone/LICENSE > "$out/runtime-rclone.sha256"
+python3 scripts/native_candidate_083/rclone_input.py check-payload "$out/runtime-rclone.sha256"
 docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user 10001:10001 --tmpfs /tmp:rw,noexec,nosuid,nodev,size=33554432,mode=1777 --mount "type=bind,src=$fixtures/backend/rclone-build/smoke.sh,dst=/smoke.sh,readonly" --entrypoint /bin/sh "$api" /smoke.sh > "$out/runtime-rclone-smoke.txt" 2>&1
 test -n "${XTRAPEC_CANDIDATE_DEPS:?}"
 bash scripts/native_candidate_083/verify-postgres.sh "$api" "$out" "$bundle" "$qa" "$XTRAPEC_CANDIDATE_DEPS" "$pg"

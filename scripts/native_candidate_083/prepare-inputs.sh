@@ -21,7 +21,6 @@ retrieve(){
   printf '%s  %s\n' "$digest" "$target" | sha256sum -c -
 }
 retrieve 15360376456 native-input-lock-46384007280.zip 80a343975462eb10f893a3a66d858893f2d21583afb0636bbcbd2afada455f5a
-retrieve 15314219590 rclone-qualified.zip c8553fc8a427a66216a6fd77680c2ffdaebadfb425d235e5d6ee242727faf478
 retrieve 15386397344 grpc-frozen-46426879274-1.zip 20db1ec4f7eae25d03b6196f36343e59d56e6caf7ef7df4b404f783d44801789
 python3 "$S/local_combined_inputs.py" gateway "$RUNNER_TEMP" "$inputs/grpc-frozen-46426879274-1.zip" vendor
 mkdir "$ctx/native" "$ctx/recipes"
@@ -33,7 +32,7 @@ python3 scripts/native_candidate_083/vendor_inputs.py prepare "$vendor_archive" 
 python3 scripts/native_candidate_083/vendor_inputs.py stage-sqlite "$inputs/sqlite-libs-3.54.1-r0.apk" "$ctx/crypto"
 cp -a "$RUNNER_TEMP/grpc-source-wheel" "$ctx/crypto/grpc"
 python3 backend/psycopg-build/locked_inputs.py prepare "$inputs/native-input-lock-46384007280.zip" "$ctx/native/out"
-python3 scripts/native_crypto_083/prepare-locked-api.py "$inputs/rclone-qualified.zip" "$ctx/rclone" "$ctx/rclone-evidence"
+python3 scripts/native_candidate_083/rclone_input.py stage "$inputs/rclone-input-go1.27.5.zip" "$ctx/rclone" "$ctx/rclone-evidence"
 for component in api web postgres gateway; do
   case "$component" in api) dir=backend;; web) dir=frontend;; postgres) dir=postgres;; gateway) dir=push-gateway;; esac
   args=()
@@ -43,4 +42,4 @@ for component in api web postgres gateway; do
   python3 scripts/native_candidate_083/vendor_inputs.py recipe "$component" "$ctx/recipes/$component/Dockerfile"
 done
 (cd "$ctx/recipes"; sha256sum -- */Dockerfile > SHA256SUMS)
-echo 'PASS: frozen official vendor APKs and wheels plus exact supplemental SQLite APK; retained gRPC, libpq and rclone; effective recipes generated'
+echo 'PASS: frozen official vendor APKs and wheels plus exact supplemental SQLite APK; retained gRPC and libpq, qualified rclone Go 1.27.5 input; effective recipes generated'

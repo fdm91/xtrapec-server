@@ -17,11 +17,14 @@ class Verify(unittest.TestCase):
     def test_duplicate(self):
         with self.assertRaises(ValueError): legacy_imports('github.com/rclone/rclone\ngithub.com/rclone/rclone\n')
     def fixture(self):
-        return '\n'.join(['rclone: go1.27.4','\tpath\tgithub.com/rclone/rclone','\tmod\tgithub.com/rclone/rclone\tv1.76.0+dirty','\tdep\tgolang.org/x/crypto\tv0.58.0',*[f'\tdep\tgo.opentelemetry.io/otel{s}\tv1.47.0' for s in ('','/metric','/trace')], '\tbuild\tGOOS=linux','\tbuild\tGOARCH=amd64','\tbuild\tCGO_ENABLED=0',f'\tbuild\tvcs.revision={BASE}','\tbuild\tvcs.modified=true'])
+        return '\n'.join(['rclone: go1.27.5','\tpath\tgithub.com/rclone/rclone','\tmod\tgithub.com/rclone/rclone\tv1.76.0+dirty','\tdep\tgolang.org/x/crypto\tv0.60.0','\tdep\tgolang.org/x/net\tv0.64.0',*[f'\tdep\tgo.opentelemetry.io/otel{s}\tv1.47.0' for s in ('','/metric','/trace')], '\tbuild\tGOOS=linux','\tbuild\tGOARCH=amd64','\tbuild\tCGO_ENABLED=0',f'\tbuild\tvcs.revision={BASE}','\tbuild\tvcs.modified=true'])
     def test_buildinfo_good(self):
         self.assertEqual(len(buildinfo(self.fixture(),'full')),3)
     def test_old_go(self):
-        with self.assertRaises(ValueError): buildinfo(self.fixture().replace('go1.27.4','go1.27.3'),'full')
+        with self.assertRaises(ValueError): buildinfo(self.fixture().replace('go1.27.5','go1.27.4'),'full')
+    def test_old_security_modules(self):
+        for new, old in (('v0.60.0','v0.59.0'),('v0.64.0','v0.62.0')):
+            with self.assertRaises(ValueError): buildinfo(self.fixture().replace(new,old),'full')
     def test_old_otel(self):
         with self.assertRaises(ValueError): buildinfo(self.fixture().replace('v1.47.0','v1.45.0',1),'full')
     def test_wrong_commit(self):

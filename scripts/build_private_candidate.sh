@@ -143,6 +143,7 @@ cp "$ctx/crypto/sqlite/SHA256SUMS" "$out/sqlite-apk.sha256"
 cp "$ctx/crypto/sqlite/installed.sha256" "$out/sqlite-payload.sha256"
 cp "$ctx/crypto/wheel-native.sha256" "$out/vendor-cryptography-native.sha256"
 cp "$ctx/rclone-evidence/rclone-reuse.txt" "$out/"
+cp scripts/native_candidate_083/rclone-input-lock.json "$out/"
 cp backend/psycopg-build/locked-inputs.json "$out/libpq-input-lock.json"
 # Refuse any occupied host smoke port before Compose starts.
 python3 - <<'PY'
@@ -246,7 +247,7 @@ for component in api web postgres gateway; do
   case "$component" in api) image=$api;; web) image=$web;; postgres) image=$pg;; gateway) image=$gateway;; esac
   docker save -o "$work/image.tar" "$image"
   python3 scripts/candidate_security.py record-image "$work/image.tar" "$image" "$component" "$out" "$GITHUB_SHA" "$version"
-  "$scanner" image --input "$work/image.tar" --scanners vuln,secret --ignorefile /dev/null --format json --output "$out/$component-scan.json" --exit-code 0 --timeout 10m
+  "$scanner" image --input "$work/image.tar" --scanners vuln,secret --list-all-pkgs --ignorefile /dev/null --format json --output "$out/$component-scan.json" --exit-code 0 --timeout 10m
   "$scanner" image --input "$work/image.tar" --format cyclonedx --output "$out/$component-sbom.cdx.json" --timeout 10m
   rm "$work/image.tar"
 done

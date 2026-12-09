@@ -92,3 +92,7 @@ La versione 0.8.3 richiede lo schema PostgreSQL `037_mobile_push` per l'avvio. I
 ## Revisione pre-stable: input non fidati
 
 Il parser di daticert.xml rifiuta DTD ed entità dichiarate a livello XML indipendentemente dalla codifica, mantenendo il limite di 256 kB; non modifica gli EML originali. La corrispondenza tra ricevuta firmata ed evidenza attesa richiede riferimenti e destinatario non ambigui: valori assenti non sono attestazioni valide. La registrazione push Android rifiuta campi JSON duplicati e strutture malformate prima di contattare il gateway. Nessuna modifica alle dipendenze, alla migrazione o al contratto dei client validi.
+
+## Aggiornamento rclone — candidata 1.0.0
+
+Aggiornamento sicurezza rclone 1.0.0: rclone 1.76.0 (`v1.76.0-xtrapec.lab3`) usa Go 1.27.5, x/net 0.64.0 e x/crypto 0.60.0 per correggere CVE-2026-97044, 97047, 97048, 97049, 97050 e 97053. La qualifica privata del solo input ha verificato il delta esatto dei moduli, govulncheck sul sorgente e sul binario, Trivy e smoke isolato. Restano invariati i provider, il formato backup, le API, lo schema, la configurazione e le stringhe IT/EN. La build finale deve verificare il binario e la licenza installati, inventario Go, SBOM, scansioni complete e i percorsi backup/restore interessati. Conservare il precedente input e le evidenze; non distribuire candidate private. Licenze e sorgenti corrispondenti del nuovo input, inclusa la ricompilazione/ricombinazione ove richiesta, restano da riconciliare prima della pubblicazione.

@@ -30,7 +30,7 @@ def legacy_imports(graph):
 
 def buildinfo(text, scope):
     lines = text.splitlines()
-    if not lines or not lines[0].endswith(': go1.27.4'):
+    if not lines or not lines[0].endswith(': go1.27.5'):
         raise ValueError('wrong Go version')
     values, mods, main, path = {}, {}, None, None
     for line in lines[1:]:
@@ -63,6 +63,8 @@ def buildinfo(text, scope):
             raise ValueError('wrong build setting: ' + key)
     if not mods or 'golang.org/x/crypto' not in mods:
         raise ValueError('missing runtime module inventory')
+    if mods.get('golang.org/x/crypto') != 'v0.60.0' or (scope == 'full' and mods.get('golang.org/x/net') != 'v0.64.0'):
+        raise ValueError('unexpected linked rclone security module version')
     if scope == 'full' and not OTEL.issubset(mods):
         raise ValueError('missing expected full-build OTel modules')
     for name in OTEL.intersection(mods):

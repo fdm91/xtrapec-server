@@ -49,6 +49,8 @@ bash scripts/security_runtime_083/local-guard.sh
 sha256sum -c SOURCE_SHA256SUMS.txt >/dev/null
 for s in scripts/native_candidate_083/*.sh scripts/build_private_candidate.sh; do bash -n "$s"; done
 python3 -m unittest discover -s scripts/native_candidate_083 -p 'test_*.py'
+python3 -m unittest discover -s backend/rclone-build -p 'test_*.py'
+python3 -m unittest discover -s scripts -p 'test_candidate_security.py'
 bash scripts/native_candidate_083/prepare-inputs.sh
 if [ "$mode" = preflight ]; then
   echo 'PASS: original input bytes and effective candidate recipes; no image build'
