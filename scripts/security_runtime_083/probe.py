@@ -3,6 +3,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import re
 import ssl
 import sys
 import warnings
@@ -14,6 +15,15 @@ from cryptography.hazmat.backends.openssl.backend import backend
 from cryptography.hazmat.bindings import _rust
 from cryptography.fernet import Fernet
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+def verify_rclone(path, expected):
+    if not re.fullmatch(r"[a-f0-9]{64}", expected):
+        raise ValueError("invalid expected rclone SHA256")
+    with open(path, "rb") as binary:
+        actual = hashlib.file_digest(binary, "sha256").hexdigest()
+    if actual != expected:
+        raise ValueError(f"rclone SHA256 mismatch: expected {expected}, got {actual}")
+
 
 mode,component,expected_native,expected_ssl,expected_crypto,*grpc_arg=sys.argv[1:]
 expected_grpc=grpc_arg[0] if grpc_arg else "26b89830f5462c5eee2f138ef027fd7e3f8b9f7f647499974e1ff67774de21cd"
@@ -38,7 +48,9 @@ if component=="api":
     assert psycopg.__version__=="3.3.2" and psycopg.pq.__impl__=="c"
     assert psycopg.pq.__build_version__==psycopg.pq.version()==180007
     assert importlib.util.find_spec("psycopg_binary") is None
-    assert hashlib.sha256(Path("/usr/local/bin/rclone").read_bytes()).hexdigest()=="b351a16b90585397af16ef5373b252d1c04c62078f112eaa22ffda2e8fcb82ad"
+    # Historical callers retain their original pin; current candidate supplies its locked hash.
+    expected_rclone = os.environ.get("LAB_RCLONE_SHA256", "b351a16b90585397af16ef5373b252d1c04c62078f112eaa22ffda2e8fcb82ad")
+    verify_rclone(Path("/usr/local/bin/rclone"), expected_rclone)
     print("psycopg",psycopg.__version__,"libpq",psycopg.pq.version())
 elif component=="gateway":
     import grpc

@@ -9,6 +9,8 @@ G="$PWD/scripts/security_cumulative_082"
 fixtures="$RUNNER_TEMP/xtrapec-candidate-work/qa-fixtures"
 test "${XTRAPEC_QA_FIXTURES:-}" = "$fixtures"
 native=$(cat "$bundle/wheel-native.sha256")
+rclone_sha=$(python3 -c 'from scripts.native_candidate_083.rclone_input import load_lock; print(load_lock()["binary_sha256"])')
+[[ "$rclone_sha" =~ ^[a-f0-9]{64}$ ]]
 test "$(wc -l < "$bundle/sqlite/installed.sha256")" -eq 1
 read -r sqlite_sha sqlite_path < "$bundle/sqlite/installed.sha256"
 [[ "$sqlite_sha" =~ ^[a-f0-9]{64}$ && "$sqlite_path" =~ ^/usr/lib/libsqlite3\.so\.[0-9]+(\.[0-9]+)*$ ]]
@@ -63,7 +65,7 @@ PY
       echo 'STOP: legacy negative control unexpectedly passed' >&2; exit 1
     fi
     grep -Fxq 'FAIL: legacy cipher unavailable' "$out/$component-legacy-negative.txt"
-    docker run -i "${isolation[@]}" -e LAB_OPENSSL_PREFIX=/usr/lib/ --entrypoint python "$tag" - vendor "$component" "$native" "$libssl" "$libcrypto" "${grpc_args[@]}" < "$S/probe.py" > "$out/$component-crypto-probe.txt" 2>&1
+    docker run -i "${isolation[@]}" -e LAB_OPENSSL_PREFIX=/usr/lib/ -e "LAB_RCLONE_SHA256=$rclone_sha" --entrypoint python "$tag" - vendor "$component" "$native" "$libssl" "$libcrypto" "${grpc_args[@]}" < "$S/probe.py" > "$out/$component-crypto-probe.txt" 2>&1
     cli=/usr/bin/openssl; cliargs=()
   else
     hostargs=()

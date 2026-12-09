@@ -89,6 +89,42 @@ class NativeCandidateTests(unittest.TestCase):
             self.assertIn(marker,result)
         self.assertLess(result.index("libssl3-3.5.9-r9000.apk"),result.index("FROM dependencies AS qa"))
         self.assertNotIn("LD_LIBRARY_PATH=",result)
+    def test_candidate_crypto_probe_uses_qualified_rclone_lock(self):
+        import ast
+        import hashlib
+        import re
+        probe = (S / "probe.py").read_text()
+        tree = ast.parse(probe)
+        helper, = [node for node in tree.body if isinstance(node, ast.FunctionDef)
+                   and node.name == "verify_rclone"]
+        scope = {"hashlib": hashlib, "re": re}
+        exec(compile(ast.Module(body=[helper], type_ignores=[]), "probe.py", "exec"), scope)
+        verify = scope["verify_rclone"]
+        lock = json.loads((ROOT / "scripts/native_candidate_083/rclone-input-lock.json").read_text())
+        expected = lock["binary_sha256"]
+        self.assertRegex(expected, r"^[a-f0-9]{64}$")
+        self.assertNotEqual(expected, "b351a16b90585397af16ef5373b252d1c04c62078f112eaa22ffda2e8fcb82ad")
+        script = (ROOT / "scripts/native_candidate_083/verify-native.sh").read_text()
+        assignment, = [line for line in script.splitlines() if line.startswith("rclone_sha=$(")]
+        result = subprocess.run(["bash", "-euo", "pipefail", "-c", assignment + '\nprintf "%s" "$rclone_sha"'],
+                                cwd=ROOT, capture_output=True, text=True, check=True,
+                                env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+        self.assertEqual(result.stdout, expected)
+        self.assertIn('-e "LAB_RCLONE_SHA256=$rclone_sha"', script)
+        self.assertIn('verify_rclone(Path("/usr/local/bin/rclone"), expected_rclone)', probe)
+        self.assertIn('os.environ.get("LAB_RCLONE_SHA256",', probe)
+        with tempfile.TemporaryDirectory() as d:
+            binary = Path(d) / "rclone"
+            binary.write_bytes(b"synthetic qualified binary")
+            good = hashlib.sha256(binary.read_bytes()).hexdigest()
+            verify(binary, good)
+            for bad in (expected, "b351a16b90585397af16ef5373b252d1c04c62078f112eaa22ffda2e8fcb82ad", "", "g" * 64, good.upper()):
+                with self.subTest(bad=bad), self.assertRaises(ValueError):
+                    verify(binary, bad)
+            binary.write_bytes(b"altered")
+            with self.assertRaisesRegex(ValueError, "SHA256 mismatch"):
+                verify(binary, good)
+
     def test_gateway_only_patched_wheel(self):
         result=recipe.transform((ROOT/"push-gateway/Dockerfile").read_text(),"gateway","apk","combined-local")
         lock=json.loads((S/"local-combined-lock.json").read_text())["artifacts"]["grpc"]
