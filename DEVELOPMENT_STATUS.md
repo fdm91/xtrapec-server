@@ -1,5 +1,12 @@
 # XtraPEC — stato di sviluppo / Development status
 
+## 1.0.0 — release QA regression (2026-12-09)
+
+QA della release: allineato il test di regressione della versione OpenAPI e health alla 1.0.0. Restano obbligatori i controlli sulla versione esatta della candidata in configurazione applicativa, OpenAPI e health. Nessuna modifica a runtime, schema, dipendenze o GUI; qualificazione completa ancora pendente.
+
+Release QA: align the OpenAPI and health version regression with 1.0.0. The assertions still require the exact candidate version across application settings, OpenAPI and health. No runtime, schema, dependency or UI change; full qualification remains pending.
+
+
 ## 1.0.0 — private version alignment / allineamento versione
 
 IT: candidata privata 1.0.0 basata sulla qualificata 0.8.3; backend, frontend, versione visualizzata, tag di sviluppo, schema compatibilità e runner allineati. Nessuna nuova funzionalità o modifica delle dipendenze/schema. Restano obbligatori 580 PASS backend, sei skip PG recuperati sul laboratorio PostgreSQL, tutti gli altri gate nativi e scansioni/SBOM, QA, benchmark, DR, licenze, docs e publisher. Non rinominare gli artefatti 0.8.3; la nuova build non è ancora qualificata. Pubblicazione BLOCKED.

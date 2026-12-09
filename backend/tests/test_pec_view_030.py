@@ -159,9 +159,9 @@ def test_opaque_nested_attachments_downloadable(db_env):
     assert c.get(f'/api/v1/messages/{m.id}/eml').content==raw
 
 
-def test_beta_openapi_version_matches_health_metadata():
+def test_release_openapi_version_matches_health_metadata():
     from app.config import get_settings
-    assert app.version == get_settings().app_version == '0.8.3'
+    assert app.version == get_settings().app_version == '1.0.0'
     assert app.openapi()['info']['version'] == app.version
     response = TestClient(app).get('/api/health')
     assert response.status_code == 200, response.text

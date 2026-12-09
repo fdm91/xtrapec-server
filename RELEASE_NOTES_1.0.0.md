@@ -2,6 +2,8 @@
 
 **Stato: candidata privata, non pubblicata.** Linux AMD64, PostgreSQL 17, schema `038_provider_retention`. Il codice funzionale deriva dalla candidata 0.8.3; la 1.0.0 richiede nuova qualificazione legata al commit e alle immagini esatte.
 
+QA della release: allineato il test di regressione della versione OpenAPI e health alla 1.0.0. Restano obbligatori i controlli sulla versione esatta della candidata in configurazione applicativa, OpenAPI e health. Nessuna modifica a runtime, schema, dipendenze o GUI; qualificazione completa ancora pendente.
+
 ## Funzionalità e compatibilità
 
 - Modalità Personal con gestione semplificata ed Enterprise con utenti, gruppi, assegnazioni e ACL per casella.
@@ -23,6 +25,8 @@ Qualificazione 1.0.0, collaudo Enterprise, benchmark, DR, verifica di sicurezza 
 # 1.0.0 — first stable in preparation
 
 **Status: private candidate, unpublished.** Linux AMD64, PostgreSQL 17, schema `038_provider_retention`. Functional source derives from the 0.8.3 candidate; 1.0.0 requires new qualification bound to its exact commit and images.
+
+Release QA: align the OpenAPI and health version regression with 1.0.0. The assertions still require the exact candidate version across application settings, OpenAPI and health. No runtime, schema, dependency or UI change; full qualification remains pending.
 
 ## Features and compatibility
 

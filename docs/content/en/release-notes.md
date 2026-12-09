@@ -2,6 +2,8 @@
 
 **Status: private candidate, unpublished.** Linux AMD64, PostgreSQL 17, schema `038_provider_retention`. Functional source derives from the 0.8.3 candidate; 1.0.0 requires new qualification bound to its exact commit and images.
 
+Release QA: align the OpenAPI and health version regression with 1.0.0. The assertions still require the exact candidate version across application settings, OpenAPI and health. No runtime, schema, dependency or UI change; full qualification remains pending.
+
 ## Features and compatibility
 
 - Simplified Personal mode and Enterprise users, groups, assignments and mailbox ACLs.
