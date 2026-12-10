@@ -7,7 +7,9 @@ Dalla sezione di personalizzazione amministrativa imposta logo, palette e preset
 ## Approfondimento
 
 
-In Amministrazione > Personalizzazione, subito sopra Preferenze, l'admin può caricare/ripristinare un logo sidebar (PNG/JPEG/WebP, 1 MiB, 1600×600, statico). Il footer resta XtraPEC con versione e Developed by FDM91.
+In Amministrazione > Personalizzazione, subito sopra Preferenze, l'admin può caricare/ripristinare un logo sidebar (PNG/JPEG/WebP, 1 MiB, 1600×600, statico). Il footer resta xtraPEC con versione e attribuzione ufficiale.
+
+Il footer condiviso mostra la versione applicativa 1.0.0 anche prima del login e durante l’MFA; dopo l’accesso completo il controllo versione apre le informazioni sulla release. Il collegamento testuale **Developed by FDM91** punta al [profilo GitHub ufficiale](https://github.com/fdm91), apre una nuova scheda e rimane indipendente dalla personalizzazione amministrativa.
 
 Card e filtri avanzati adottano padding e gap condivisi; il selettore colore delle etichette è compatto. Il logo sidebar può essere personalizzato dall'admin; l'attribuzione ufficiale resta nel footer a destra.
 

@@ -7,7 +7,9 @@ In administrative personalization configure available logo, palette and presets.
 ## Further reference
 
 
-Administration > Personalization (directly above Preferences): admins may upload/reset the sidebar logo, static PNG/JPEG/WebP up to 1 MiB and 1600×600. The footer remains official XtraPEC attribution.
+Administration > Personalization (directly above Preferences): admins may upload/reset the sidebar logo, static PNG/JPEG/WebP up to 1 MiB and 1600×600. The footer retains official xtraPEC attribution.
+
+The shared footer shows application version 1.0.0 before sign-in and during MFA; after completed sign-in the version control opens release information. The **Developed by FDM91** text links to the [official GitHub profile](https://github.com/fdm91), opens a new tab and remains independent of administrative personalization.
 
 Cards and advanced filters use shared spacing; label color controls are compact. The sidebar logo may be customized by an administrator; copyright, version, Developed by FDM91 and original logo remain grouped on the right.
 

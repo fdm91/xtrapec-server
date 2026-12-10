@@ -256,7 +256,7 @@ input.ui-color-input[type=color] {width:34px;min-width:34px;max-width:34px;heigh
 .search-box input:focus,.search-box input:focus-visible {outline:none;box-shadow:none;border:0;}
 .mailbox-card.mailbox-disabled,.mailbox-card.mailbox-disabled.selected-card {border-color:var(--ui-status-warning);}
 .mailbox-card.mailbox-disabled .sync-indicator {color:var(--ui-status-warning);}
-.app-footer .footer-donation {color:var(--muted);text-decoration:underline;text-underline-offset:2px;white-space:nowrap;}
+.app-footer .footer-attribution,.app-footer .footer-donation {color:var(--muted);text-decoration:underline;text-underline-offset:2px;white-space:nowrap;}
 .ui-notification-list {display:grid;gap:var(--ui-space-1);}
 .ui-notification-row {display:flex;align-items:center;gap:var(--ui-space-1);min-width:0;border-top:1px solid var(--line);border-radius:var(--ui-radius-sm);}
 .ui-notification-row.unread {background:var(--surface-soft);}
