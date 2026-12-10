@@ -51,7 +51,7 @@ class LocalProfileTests(unittest.TestCase):
         build = (ROOT / "scripts/build_private_candidate.sh").read_text()
         for marker in ('flock -n 9', '8388608', '52428800', 'GradleDaemon', 'SOURCE_SHA256SUMS.txt'):
             self.assertIn(marker, local)
-        for marker in ('1473774976:true', 'name=rootless', 'server-docker', 'xtrapec-server/docker.sock',
+        for marker in ('1473774976:149594646:true', 'name=rootless', 'server-docker', 'xtrapec-server/docker.sock',
                        '/run/user/1000/docker.sock', 'docker.service', '8589934592', 'cpu.max',
                        'buildx inspect default', 'test ! -S /var/run/docker.sock'):
             self.assertIn(marker, guard)

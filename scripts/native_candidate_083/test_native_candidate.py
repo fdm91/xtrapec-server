@@ -121,7 +121,7 @@ class NativeCandidateTests(unittest.TestCase):
                     env=dict(os.environ,branch=branch),capture_output=True,text=True)
                 self.assertEqual(result.returncode==0,ok,(relative,branch))
         guard=(ROOT/"scripts/security_runtime_083/local-guard.sh").read_text()
-        for check in ('test -z "$status"', 'refs/heads/$branch', '1473774976:true',
+        for check in ('test -z "$status"', 'refs/heads/$branch', '1473774976:149594646:true',
                       '$(git rev-parse HEAD)', 'name=rootless', 'server-docker'):
             self.assertIn(check,guard)
 
