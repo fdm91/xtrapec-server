@@ -58,7 +58,7 @@ SMOKE_EXPECTED = set(["scripts/build_private_candidate.sh","scripts/native_candi
 eligible = (
     os.environ.get("GITHUB_EVENT_NAME") == "push"
     and os.environ.get("GITHUB_REF") == "refs/heads/release-integration-083"
-    and os.environ.get("GITHUB_REPOSITORY") == "fdm91github/xtrapec"
+    and os.environ.get("GITHUB_REPOSITORY") == "fdm91/xtrapec"
     and os.environ.get("REPO_ID") == "1473774976"
     and os.environ.get("PRIVATE_REPO") == "true"
     and os.environ.get("BEFORE") in (PARENT, RETRY_PARENT, ARCHIVE_PARENT, SMOKE_PARENT)

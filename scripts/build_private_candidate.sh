@@ -13,7 +13,7 @@ if [[ "${1:-}" == --local-native && "$#" = 1 ]]; then
   (cd "$ctx/recipes"; sha256sum -c SHA256SUMS)
 else
   # The hosted publisher-facing path remains explicitly blocked.
-  [[ ${GITHUB_ACTIONS:-} == true && ${RUNNER_ENVIRONMENT:-} == github-hosted && ${GITHUB_REPOSITORY:-} == fdm91github/xtrapec && ${GITHUB_REF:-} == refs/heads/develop && $(uname -m) == x86_64 ]] || { echo 'BLOCKED: disposable GitHub AMD64 runner required'; exit 3; }
+  [[ ${GITHUB_ACTIONS:-} == true && ${RUNNER_ENVIRONMENT:-} == github-hosted && ${GITHUB_REPOSITORY:-} == fdm91/xtrapec && ${GITHUB_REF:-} == refs/heads/develop && $(uname -m) == x86_64 ]] || { echo 'BLOCKED: disposable GitHub AMD64 runner required'; exit 3; }
   echo "BLOCKED: system and embedded OpenSSL remediation not complete" >&2
   exit 3
 fi
