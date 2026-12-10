@@ -116,7 +116,7 @@ class ReleaseRedirect(HTTPRedirectHandler):
 
 def get_manifest(version):
     if version_key(version) is None:raise ValueError('invalid version')
-    url=f'https://github.com/fdm91github/xtrapec/releases/download/v{version}/upgrade-manifest.json'
+    url=f'https://github.com/fdm91/xtrapec/releases/download/v{version}/upgrade-manifest.json'
     opener=build_opener(ProxyHandler({}),ReleaseRedirect())
     with opener.open(Request(url,headers={'Accept':'application/json','User-Agent':'XtraPEC-update-check'}),timeout=5) as response:
         body=response.read(262145)
@@ -129,7 +129,7 @@ def checked_release(namespace,installed,arch,channel):
     target=result.get('latest_version')
     result['upgrade']={'state':'not_required','steps':[]}
     if result['state']=='available':
-        result['release_url']=f'https://github.com/fdm91github/xtrapec/releases/tag/v{target}'
+        result['release_url']=f'https://github.com/fdm91/xtrapec/releases/tag/v{target}'
         result['dockerhub_url']=f'https://hub.docker.com/r/{namespace}/xtrapec-api/tags'
         try:
             result['upgrade']=plan(get_manifest(target),installed,target,arch,namespace,result['digests'],{'0.8.3':'037_mobile_push','0.8.2':'036_rule_run_reports'}.get(installed,'024_storage_monitor'))

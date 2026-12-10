@@ -30,7 +30,7 @@ def main():
     if (os.environ.get("GITHUB_EVENT_NAME") == "push" and
             os.environ.get("GITHUB_REF") == "refs/heads/release-integration-083" and
             os.environ.get("BEFORE") == PARENT and os.environ.get("PRIVATE_REPO") == "true" and
-            os.environ.get("GITHUB_REPOSITORY") == "fdm91github/xtrapec"):
+            os.environ.get("GITHUB_REPOSITORY") == "fdm91/xtrapec"):
         changed = subprocess.check_output(["git", "diff", "--name-only", PARENT, "HEAD"], text=True).splitlines()
         focused = set(changed) == EXPECTED
     with Path(os.environ["GITHUB_OUTPUT"]).open("a") as out:

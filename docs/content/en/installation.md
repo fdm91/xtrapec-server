@@ -225,9 +225,9 @@ Before image publication a maintainer can build the candidate from an authorized
 
 ```bash
 sha256sum -c SOURCE_SHA256SUMS.txt
-gh workflow run ci.yaml -R fdm91github/xtrapec --ref develop
+gh workflow run ci.yaml -R fdm91/xtrapec --ref develop
 # After CI succeeds on the exact commit:
-gh workflow run candidate.yaml -R fdm91github/xtrapec --ref develop
+gh workflow run candidate.yaml -R fdm91/xtrapec --ref develop
 ```
 
 The hosted runner uses the exact CI-approved commit, pinned base references, separate Alpine test target and runtime images, isolated PostgreSQL and HTTP smoke, raw Trivy scans and SBOM. It retains the exact three tested images only when the automated gates pass. A private candidate archive is not an approved registry release; separate review, staging, full QA, DR and HTTPS documentation approval remain mandatory. Do not build on existing production hosts.

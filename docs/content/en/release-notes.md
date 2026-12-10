@@ -1,5 +1,7 @@
 # 0.8.3 — Android push foundation (candidate)
 
+> Source maintenance (2026-12-10): repository and update-check links use `fdm91/xtrapec`. No new published version or change to qualified artifacts.
+
 **Status:** private development branch; no publication or deployment. Additive migration 036 → 037, no PEC content changes. Android delivery is independent from the local Web Push/VAPID administrator toggle; no Firebase Project ID or key needs to be configured by individual installations. User preferences and Android notification consent remain mandatory. Real delivery is not operational yet: official gateway, contract-2 Android client, Firebase project and end-to-end QA are blocking prerequisites.
 
 ## Backend

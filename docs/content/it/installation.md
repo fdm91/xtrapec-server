@@ -225,9 +225,9 @@ Prima della pubblicazione delle immagini, un manutentore può compilare la candi
 
 ```bash
 sha256sum -c SOURCE_SHA256SUMS.txt
-gh workflow run ci.yaml -R fdm91github/xtrapec --ref develop
+gh workflow run ci.yaml -R fdm91/xtrapec --ref develop
 # Dopo CI verde sul commit esatto:
-gh workflow run candidate.yaml -R fdm91github/xtrapec --ref develop
+gh workflow run candidate.yaml -R fdm91/xtrapec --ref develop
 ```
 
 Il runner GitHub usa il commit esatto con CI superata, basi pin, target Alpine di test separato dalle immagini runtime, smoke isolato PostgreSQL e HTTP, scansioni Trivy raw e SBOM. Conserva le tre immagini esatte solo a gate automatici superati. Un archivio candidato privato non è una release approvata: revisione, staging, QA completa, DR e documentazione HTTPS approvata rimangono obbligatori. Non compilare sugli host di produzione.

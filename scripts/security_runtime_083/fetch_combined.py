@@ -11,7 +11,7 @@ import zipfile
 from pathlib import Path, PurePosixPath
 
 LOCK=Path(__file__).with_name("combined-lock.json")
-API="https://api.github.com/repos/fdm91github/xtrapec"
+API="https://api.github.com/repos/fdm91/xtrapec"
 
 def require(ok,message):
     if not ok:
@@ -112,7 +112,7 @@ def download(spec,path,token):
     verify_zip(path,spec)
 
 def main(component,temp):
-    require(os.environ.get("GITHUB_ACTIONS")=="true" and os.environ.get("GITHUB_REPOSITORY")=="fdm91github/xtrapec" and os.environ.get("GITHUB_REF")=="refs/heads/release-openssl-runtime-083","private lab only")
+    require(os.environ.get("GITHUB_ACTIONS")=="true" and os.environ.get("GITHUB_REPOSITORY")=="fdm91/xtrapec" and os.environ.get("GITHUB_REF")=="refs/heads/release-openssl-runtime-083","private lab only")
     require(component in ("api","gateway","web","postgres"),"unknown component")
     lock=json.loads(LOCK.read_text())
     token=os.environ["QA_ARTIFACT_TOKEN"]

@@ -49,7 +49,7 @@ def test_manifest_missing_is_not_current(monkeypatch):
     monkeypatch.setattr(release_info,'check',lambda *a,**kw:{'state':'available','latest_version':TARGET,'digests':{'api':D('a'),'web':D('b')}})
     def unavailable(*_):raise OSError('synthetic')
     monkeypatch.setattr(release_info,'get_manifest',unavailable)
-    r=release_info.checked_release('official',BASE,'amd64','latest');assert r['state']=='available' and r['upgrade']['state']=='unverified' and r['release_url'].endswith('v'+TARGET)
+    r=release_info.checked_release('official',BASE,'amd64','latest');assert r['state']=='available' and r['upgrade']['state']=='unverified' and r['release_url']=='https://github.com/fdm91/xtrapec/releases/tag/v'+TARGET
 
 def test_manifest_matching_current(monkeypatch):
     monkeypatch.setattr(release_info,'check',lambda *a,**kw:{'state':'available','latest_version':TARGET,'digests':{'api':D('a'),'web':D('b')}})
@@ -84,3 +84,18 @@ def test_stable_only_excludes_rc():
 def test_explicit_future_major_transition():
     m=data();m['releases'][MID]['postgres_major']=18;m['releases'][TARGET]['postgres_major']=18;m['tested_edges'][1]['source_postgres_major']=18
     r=solve(m);assert r['state']=='checkpoint' and r['steps'][0]['postgres_major_change'] and not r['steps'][1]['postgres_major_change']
+
+
+def test_manifest_canonical_url(monkeypatch):
+    import json
+    class Response:
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def read(self, size): return json.dumps({'format':1}).encode()
+    class Opener:
+        def open(self, request, timeout):
+            assert request.full_url == 'https://github.com/fdm91/xtrapec/releases/download/v1.0.0/upgrade-manifest.json'
+            assert timeout == 5
+            return Response()
+    monkeypatch.setattr(release_info, 'build_opener', lambda *args: Opener())
+    assert release_info.get_manifest('1.0.0') == {'format':1}

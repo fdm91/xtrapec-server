@@ -1,3 +1,4 @@
+// IT/EN review 2026-12-10: repository URLs use the canonical fdm91 owner; no localized strings added or changed.
 // IT/EN review: new PEC copy localized server-side; authenticated Android preview uses existing session errors. No new web labels.
 // IT/EN review: private PostgreSQL QA temporary filesystem only; UI/error strings unchanged.
 // IT/EN review: private test fixture staging and TLS lab socket guard only; UI/error strings unchanged.

@@ -60,11 +60,11 @@ class TestKit(unittest.TestCase):
             self.assertEqual(call.call_count,1)
     def test_existing_repo_untouched(self):
         import subprocess
-        with patch('releasectl.shutil.which',return_value='gh'),patch('releasectl.run',side_effect=[subprocess.CompletedProcess([],0,'fdm91github\n',''),subprocess.CompletedProcess([],0,'{}','')]) as call:
+        with patch('releasectl.shutil.which',return_value='gh'),patch('releasectl.run',side_effect=[subprocess.CompletedProcess([],0,'fdm91\n',''),subprocess.CompletedProcess([],0,'{}','')]) as call:
             r.bootstrap_private(); self.assertEqual(call.call_count,2)
     def test_gh_network_error_blocks(self):
         import subprocess
-        with patch('releasectl.shutil.which',return_value='gh'),patch('releasectl.run',side_effect=[subprocess.CompletedProcess([],0,'fdm91github\n',''),subprocess.CompletedProcess([],1,'','timeout')]) as call:
+        with patch('releasectl.shutil.which',return_value='gh'),patch('releasectl.run',side_effect=[subprocess.CompletedProcess([],0,'fdm91\n',''),subprocess.CompletedProcess([],1,'','timeout')]) as call:
             with self.assertRaises(r.Blocked): r.bootstrap_private()
             self.assertEqual(call.call_count,2)
 if __name__=='__main__': unittest.main(verbosity=2)

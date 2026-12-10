@@ -35,7 +35,7 @@ XtraPEC usa Docker Compose, non un container monolitico. `fdm91/xtrapec` è il n
 
 ### Installazione — Docker Compose
 
-Dopo la pubblicazione, scaricare gli asset della versione approvata (Compose integrato, esempio ambiente, manifest e checksum) da [GitHub Releases](https://github.com/fdm91github/xtrapec/releases) o dai link ufficiali della versione su [docs.xtrapec.it](https://docs.xtrapec.it/). Verificare checksum e digest, creare una directory/progetto nuovi. Salvare il Compose integrato come `compose.yaml` e l'esempio come `.env.example`. Non usare i template interni delle candidate.
+Dopo la pubblicazione, scaricare gli asset della versione approvata (Compose integrato, esempio ambiente, manifest e checksum) da [GitHub Releases](https://github.com/fdm91/xtrapec/releases) o dai link ufficiali della versione su [docs.xtrapec.it](https://docs.xtrapec.it/). Verificare checksum e digest, creare una directory/progetto nuovi. Salvare il Compose integrato come `compose.yaml` e l'esempio come `.env.example`. Non usare i template interni delle candidate.
 
 ```bash
 umask 077
@@ -98,7 +98,7 @@ XtraPEC uses Docker Compose, not a monolithic container. `fdm91/xtrapec` is the 
 
 ### Installation — Docker Compose
 
-After publication, download the approved version's integrated Compose, environment example, manifest and checksums from [GitHub Releases](https://github.com/fdm91github/xtrapec/releases) or the official versioned [documentation](https://docs.xtrapec.it/). Verify checksums and digests, create a new directory/project, and save the integrated Compose as `compose.yaml` and the example as `.env.example`. Do not use internal candidate templates.
+After publication, download the approved version's integrated Compose, environment example, manifest and checksums from [GitHub Releases](https://github.com/fdm91/xtrapec/releases) or the official versioned [documentation](https://docs.xtrapec.it/). Verify checksums and digests, create a new directory/project, and save the integrated Compose as `compose.yaml` and the example as `.env.example`. Do not use internal candidate templates.
 
 ```bash
 umask 077

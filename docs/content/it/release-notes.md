@@ -1,5 +1,7 @@
 # 0.8.3 — predisposizione notifiche Android (candidata)
 
+> Manutenzione dei sorgenti (2026-12-10): i collegamenti al repository e alla verifica degli aggiornamenti usano `fdm91/xtrapec`. Nessuna nuova versione pubblicata o modifica agli artefatti qualificati.
+
 **Stato:** branch di sviluppo privato, nessuna pubblicazione o deploy. Migrazione additiva 036 → 037, nessuna modifica alle PEC. Il canale Android non dipende dall'interruttore amministrativo Web Push/VAPID; nessun Project ID o chiave Firebase da configurare nelle singole installazioni. Le preferenze personali e il consenso Android rimangono vincolanti. Il recapito reale non è ancora operativo: gateway ufficiale, nuovo client Android contract 2, progetto Firebase e QA end-to-end sono prerequisiti bloccanti.
 
 ## Backend

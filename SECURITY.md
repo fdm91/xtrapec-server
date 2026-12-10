@@ -4,7 +4,7 @@
 
 ## Reporting a vulnerability
 
-XtraPEC handles sensitive certified email. Please report suspected security flaws privately using the repository's **Security > Advisories > Report a vulnerability** feature, once private vulnerability reporting is enabled on the official GitHub repository. Do not post exploit details, credentials, production logs, PEC messages or backups in a public issue. The planned repository is [github.com/fdm91github/xtrapec](https://github.com/fdm91github/xtrapec); it is not public yet. Private reporting must be enabled and verified before publication.
+XtraPEC handles sensitive certified email. Please report suspected security flaws privately using the repository's **Security > Advisories > Report a vulnerability** feature, once private vulnerability reporting is enabled on the official GitHub repository. Do not post exploit details, credentials, production logs, PEC messages or backups in a public issue. The planned repository is [github.com/fdm91/xtrapec](https://github.com/fdm91/xtrapec); it is not public yet. Private reporting must be enabled and verified before publication.
 
 Include the affected version or commit, deployment topology, affected component, sanitized reproduction with synthetic data, impact, and proposed mitigation if known. Never test against an installation without its owner's permission. Share only the minimum necessary information. The maintainer aims to acknowledge reports within 7 calendar days and coordinate disclosure and remediation according to severity and available resources; these are targets, not a commercial SLA. Do not publish a working exploit before a coordinated fix or agreed disclosure date. A public advisory will identify affected versions, mitigation, and a fixed version when available.
 
@@ -25,7 +25,7 @@ In scope: API authentication/authorization, CSRF/session/MFA/passkey handling, m
 
 ## Italiano — segnalazione delle vulnerabilità
 
-XtraPEC gestisce comunicazioni certificate sensibili. Segnalare le vulnerabilità tramite il canale privato GitHub, da attivare prima della pubblicazione. Il repository ufficiale previsto è [github.com/fdm91github/xtrapec](https://github.com/fdm91github/xtrapec), non ancora pubblicato. Quando sarà disponibile, sarà possibile usare **Security > Advisories > Report a vulnerability**, dopo l'attivazione e la verifica del canale privato.
+XtraPEC gestisce comunicazioni certificate sensibili. Segnalare le vulnerabilità tramite il canale privato GitHub, da attivare prima della pubblicazione. Il repository ufficiale previsto è [github.com/fdm91/xtrapec](https://github.com/fdm91/xtrapec), non ancora pubblicato. Quando sarà disponibile, sarà possibile usare **Security > Advisories > Report a vulnerability**, dopo l'attivazione e la verifica del canale privato.
 
 Non pubblicare dettagli tecnici sensibili, password, token, log di produzione, PEC o backup. Indicare versione o commit, architettura, componente interessato, riproduzione con dati sintetici, impatto e possibile mitigazione. Non effettuare test su installazioni senza autorizzazione del titolare. L'obiettivo di presa in carico è entro sette giorni di calendario, senza SLA commerciale. Correzione e divulgazione saranno coordinate in base alla gravità e alle risorse disponibili.
 
