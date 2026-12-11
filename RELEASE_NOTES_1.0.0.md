@@ -56,3 +56,8 @@ No public upgrade path is certified for the first public release yet. Use only t
 
 1.0.0 qualification, Enterprise acceptance, benchmark, DR, security and license review, corresponding-source delivery, live HTTPS documentation and registry digests remain outstanding. No claim of release availability or regulatory compliance. Action history and reply/forward audit improvements are scheduled after 1.0.0.
 
+## Repository canonico / Canonical repository
+
+IT: i link di release, il manifest di aggiornamento e le tappe di upgrade puntano al nuovo repository `fdm91/xtrapec-server`. Nessuna dipendenza dal redirect del repository storico privato. La modifica richiede nuova qualificazione del delta API, provenienza e asset documentali prima della pubblicazione; nessuna modifica a schema, dipendenze o comportamento del controllo aggiornamenti.
+
+EN: release links, update manifest retrieval and upgrade steps use the new `fdm91/xtrapec-server` repository. No reliance on redirects from the historical private repository. Qualify the exact API delta, provenance and documentation assets before publication; no schema, dependency or update-check behavior change.
