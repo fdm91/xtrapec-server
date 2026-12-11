@@ -209,7 +209,7 @@ def write_kit(output, status, inventory_hash, identities, stage):
             'offline_staging_metadata': 'MATCHED_NOT_REMOTE_VERIFIED',
             'immutable_docker_destinations': {f'fdm91/xtrapec-{p}:{VERSION}': digests[p] for p in PARTS},
             'api_alias_destination': {'fdm91/xtrapec:' + VERSION: digests['api']},
-            'github_tag': 'v' + VERSION, 'github_repository': 'fdm91/xtrapec',
+            'github_tag': 'v' + VERSION, 'github_repository': 'fdm91/xtrapec-server',
             'remaining': ['protected publisher and independent approvals', 'public source snapshot review',
                           'full QA and measured DR', 'license/source delivery', 'approved HTTPS docs',
                           'remote staging digest/config/layer and fresh-pull smoke verification',

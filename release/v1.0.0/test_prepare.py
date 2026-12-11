@@ -180,6 +180,7 @@ class PrepareTests(unittest.TestCase):
             self.assertEqual(len(list(output.glob('*.yaml'))), 8)
             self.assertEqual(len(list(output.glob('.env*.example'))), 4)
             self.assertEqual(p.json_file(output / 'promotion-plan.json')['public_release'], 'BLOCKED')
+            self.assertEqual(p.json_file(output / 'promotion-plan.json')['github_repository'], 'fdm91/xtrapec-server')
             self.assertEqual(len((output / 'SHA256SUMS.txt').read_text().splitlines()), 14)
             p.verify_inventory(output)
             with self.assertRaises(FileExistsError): p.write_kit(output, {'commit': REV, 'run': 'synthetic'}, 'a' * 64, ids, stage)

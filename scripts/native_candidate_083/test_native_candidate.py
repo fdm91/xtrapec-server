@@ -153,16 +153,21 @@ class NativeCandidateTests(unittest.TestCase):
                          "scripts/security_runtime_083/local-guard.sh"):
             script=(ROOT/relative).read_text()
             guard=next(line for line in script.splitlines() if line.startswith('case "$branch" in'))
-            for branch,ok in (("develop",True),("release-integration-083",True),
-                              ("security/vendor-runtime",True),("feature/provider-retention",True),("release/1.0.0",True),("release/1.0.1",False),("stable",False),
+            for branch,ok in (("develop",True),("release-integration-083",False),
+                              ("security/vendor-runtime",False),("feature/provider-retention",False),("release/1.0.0",True),("fix/1.0.0-repository-urls",True),("release/1.0.1",False),("stable",False),
                               ("main",False),("",False),("unknown",False)):
                 result=subprocess.run(["bash","-ec",guard],
                     env=dict(os.environ,branch=branch),capture_output=True,text=True)
                 self.assertEqual(result.returncode==0,ok,(relative,branch))
         guard=(ROOT/"scripts/security_runtime_083/local-guard.sh").read_text()
-        for check in ('test -z "$status"', 'refs/heads/$branch', '1473774976:true',
+        for check in ('test -z "$status"', 'refs/heads/$branch', '1492693106:true', '149594646:fdm91/xtrapec-server',
+                      'https://github.com/fdm91/xtrapec-server.git',
                       '$(git rev-parse HEAD)', 'name=rootless', 'server-docker'):
             self.assertIn(check,guard)
+        inputs=(ROOT/"scripts/native_candidate_083/prepare-inputs.sh").read_text()
+        self.assertNotIn('gh api',inputs)
+        self.assertIn('restore exact original',inputs)
+        self.assertIn('sha256sum -c -',inputs)
 
     def test_current_native_regression_baseline(self):
         build=(ROOT/"scripts/build_private_candidate.sh").read_text()

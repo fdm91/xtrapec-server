@@ -8,14 +8,11 @@ inputs="$root/server-inputs"
 ctx="$RUNNER_TEMP/candidate-contexts"
 mkdir "$ctx"
 retrieve(){
-  local id=$1 name=$2 digest=$3 target="$inputs/$2" tmp
+  local id=$1 name=$2 digest=$3 target="$inputs/$2"
+  # Historical Actions artifact IDs are provenance only; consume the exact retained local bytes.
   if [ ! -e "$target" ]; then
-    tmp=$(mktemp "$inputs/.candidate-download.XXXXXXXX")
-    if ! gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$tmp"; then
-      rm -f "$tmp"; echo "STOP: restore exact original $name from private Drive" >&2; return 1
-    fi
-    if ! printf '%s  %s\n' "$digest" "$tmp" | sha256sum -c -; then rm -f "$tmp"; return 1; fi
-    mv -n "$tmp" "$target"
+    echo "STOP: restore exact original $name (historical artifact $id) from private archive" >&2
+    return 1
   fi
   test -f "$target" && test ! -L "$target"
   printf '%s  %s\n' "$digest" "$target" | sha256sum -c -
