@@ -15,7 +15,7 @@ Aggiornamento sicurezza rclone 1.0.0: rclone 1.76.0 (`v1.76.0-xtrapec.lab3`) usa
 - Modalità Personal con gestione semplificata ed Enterprise con utenti, gruppi, assegnazioni e ACL per casella.
 - Motivi Aurora, Bubbles, Eclipse e Nessun motivo; temi chiaro, scuro e sistema; interfaccia IT/EN.
 - Archivio PEC originale, sincronizzazione IMAP, invio SMTP, ricevute, ricerca, bozze, allegati e audit.
-- MFA e passkey, notifiche email localizzate, Web Push e gateway Android contract 2. Le anteprime Android richiedono l'integrazione del client; alcune passkey Bitwarden su Android richiedono verifica di interoperabilità.
+- MFA e passkey, notifiche email localizzate, Web Push e notifiche interne. Push native Android disabilitate nella 1.0.0; gateway opzionale self-hosted pianificato per la 1.1.0. Alcune passkey Bitwarden su Android richiedono verifica di interoperabilità.
 - Retention e ripristino sul provider disattivati per impostazione predefinita. Non attivarli senza verifica provider, vault indipendente e ripristino completo verificato. Nessuna cancellazione automatica delle PEC locali.
 
 ## Installazione e aggiornamento
@@ -29,6 +29,8 @@ Qualificazione 1.0.0, collaudo Enterprise, benchmark, DR, verifica di sicurezza 
 ---
 
 # 0.8.3 — predisposizione notifiche Android (candidata)
+
+**Storico:** il prototipo di servizio centrale descritto nelle note 0.8.3 non è supportato dalla 1.0.0.
 
 **Stato:** branch di sviluppo privato, nessuna pubblicazione o deploy. Migrazione additiva 036 → 037, nessuna modifica alle PEC. Il canale Android non dipende dall'interruttore amministrativo Web Push/VAPID; nessun Project ID o chiave Firebase da configurare nelle singole installazioni. Le preferenze personali e il consenso Android rimangono vincolanti. Il recapito reale non è ancora operativo: gateway ufficiale, nuovo client Android contract 2, progetto Firebase e QA end-to-end sono prerequisiti bloccanti.
 

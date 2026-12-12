@@ -61,7 +61,7 @@ def require_session(db,request,user):
 @router.get('/push-status')
 def push_status(request:Request,user:User=Depends(current_user),db:OrmSession=Depends(get_db)):
     require_session(db,request,user)
-    db.rollback()  # Never keep a database transaction open during status I/O.
+    db.rollback()  # Release the session read transaction before checking readiness.
     return {'contract':relay.CONTRACT,'push':relay.ready()}
 
 
@@ -76,6 +76,8 @@ def notification_previews(request: Request, response: Response,
     """
     response.headers['Cache-Control'] = 'private, no-store'
     session = require_session(db, request, user)
+    if not relay.enabled():
+        return {'items': []}
     now = datetime.now(timezone.utc)
     device = db.scalar(select(MobilePushDevice).where(
         MobilePushDevice.user_id == user.id, MobilePushDevice.session_id == session.id))
@@ -140,6 +142,8 @@ async def grant_input(request:Request):
 def register(request:Request,user:User=Depends(current_user),db:OrmSession=Depends(get_db),
              credentials=Depends(grant_input)):
     session=require_session(db,request,user)
+    if not relay.enabled():
+        raise HTTPException(503,'Servizio push Android non disponibile')
     uid,sid=user.id,session.id
     grant,binding=credentials
     db.rollback()  # No local transaction or row locks during gateway I/O.

@@ -23,6 +23,8 @@ CSRF = 'synthetic-csrf-only'
 
 @pytest.fixture
 def env(monkeypatch):
+    # Exercise the dormant protocol only with synthetic test transport.
+    monkeypatch.setattr(relay,'ORIGIN','https://gateway.example.invalid')
     engine=create_engine('sqlite+pysqlite://',connect_args={'check_same_thread':False},poolclass=StaticPool)
     @event.listens_for(engine,'connect')
     def fk(conn,_):conn.execute('PRAGMA foreign_keys=ON')
@@ -57,13 +59,21 @@ def register(client,grant=GRANT,binding=BINDING):
         cookies={'mp_session':COOKIE},json={'contract':2,'grant':grant,'binding':binding})
 
 
-def test_legacy_and_unauthenticated_never_send_or_verify(env):
+def test_legacy_and_unauthenticated_never_send_or_verify(env,monkeypatch):
+    monkeypatch.setattr(relay,'ORIGIN',None)
+    monkeypatch.setattr(relay,'_status_until',float('inf'))
+    monkeypatch.setattr(relay,'_status_value',True)
     db,u,other,box,msg,s,acl,c,verify,delivery=env
     assert c.get('/api/v1/mobile/capabilities').json()=={'contract':1,'passkey':False,'push':False,'push_contract':2}
     assert c.put('/api/v1/mobile/devices/current',json={'contract':2,'grant':GRANT,'binding':BINDING}).status_code==401
     assert c.put('/api/v1/mobile/devices/current',cookies={'mp_session':COOKIE},json={'contract':2,'grant':GRANT,'binding':BINDING}).status_code==403
     response=c.put('/api/v1/mobile/devices/current',cookies={'mp_session':COOKIE},headers={'X-CSRF-Token':CSRF},json={'token':GRANT})
     assert response.status_code==422 and GRANT not in response.text
+    assert c.get('/api/v1/mobile/push-status').status_code==401
+    assert c.get('/api/v1/mobile/push-status',cookies={'mp_session':COOKIE}).json()=={'contract':2,'push':False}
+    response=register(c)
+    assert response.status_code==503 and GRANT not in response.text
+    assert db.scalar(select(MobilePushDevice)) is None
     verify.assert_not_called();delivery.assert_not_called()
 
 
@@ -84,7 +94,7 @@ def test_registration_idempotent_encrypted_and_does_not_log_grant(env):
     delivery.assert_not_called()
 
 
-def test_eligible_notification_single_generic_delivery_and_dedup(env):
+def test_eligible_notification_single_generic_delivery_and_dedup(env,monkeypatch):
     db,u,other,box,msg,s,acl,c,verify,delivery=env
     assert register(c).status_code==200
     create_notifications(db,box,'new_mail',message=msg);db.commit()
@@ -108,6 +118,11 @@ def test_eligible_notification_single_generic_delivery_and_dedup(env):
         'body':'Ciao, hai ricevuto una nuova PEC da sender@example.invalid avente per oggetto "private synthetic title"'}]}
     acl.can_read=False;db.commit()
     assert c.get(preview,cookies=cookies).json()=={'items':[]}
+    acl.can_read=True;db.commit()
+    monkeypatch.setattr(relay,'ORIGIN',None)
+    result=c.get(preview,cookies=cookies)
+    assert result.status_code==200 and result.headers['cache-control']=='private, no-store'
+    assert result.json()=={'items':[]}
 
 
 @pytest.mark.parametrize('change',['acl','assignment','read','preference','expiry','preview','password','mfa'])
@@ -130,10 +145,27 @@ def test_worker_rechecks_current_authority(env,change):
     assert db.scalar(select(MobilePushJob)).status=='suppressed'
 
 
-def test_unregister_cascades_and_revocation_does_not_resend(env):
+def test_unregister_cascades_and_revocation_does_not_resend(env,monkeypatch):
     db,u,other,box,msg,s,acl,c,verify,delivery=env
     assert register(c).status_code==200
     create_notifications(db,box,'new_mail',message=msg);db.commit()
+    # Simulate the upgrade from an earlier private candidate with a registered
+    # device and a pending job. In-app notifications must continue to be created.
+    monkeypatch.setattr(relay,'ORIGIN',None)
+    device=db.scalar(select(MobilePushDevice))
+    assert device is not None and db.scalar(select(MobilePushJob)).status=='pending'
+    create_notifications(db,box,'sync_error');db.commit()
+    notification=db.scalar(select(Notification).where(Notification.kind=='sync_error',Notification.user_id==u.id))
+    assert notification is not None and notification.in_app_visible
+    assert push.eligible_devices(db,u,box,'new_mail',msg)==[]
+    push.enqueue_mobile_push(db,notification,[device]);db.commit()
+    assert len(list(db.scalars(select(MobilePushJob))))==1
+    decrypt=Mock(side_effect=AssertionError('disabled push must not decrypt grants'))
+    monkeypatch.setattr(push,'decrypt_secret',decrypt)
+    assert push.process_mobile_push(db)==0
+    assert db.scalar(select(MobilePushJob)).status=='suppressed'
+    decrypt.assert_not_called();delivery.assert_not_called()
+    assert db.get(Notification,notification.id) is not None
     response=c.delete('/api/v1/mobile/devices/current',cookies={'mp_session':COOKIE},headers={'X-CSRF-Token':CSRF})
     assert response.status_code==200
     assert db.scalar(select(MobilePushDevice)) is None and db.scalar(select(MobilePushJob)) is None
@@ -170,6 +202,15 @@ def test_logout_fk_and_expired_queue(env):
 
 
 def test_gateway_request_fixed_origin_no_mail_content(monkeypatch):
+    assert relay.ORIGIN is None and not relay.enabled()
+    blocked=Mock(side_effect=AssertionError('disabled relay must not open a session'))
+    monkeypatch.setattr(relay.requests,'Session',blocked)
+    assert relay.ready() is False
+    with pytest.raises(relay.RelayUnavailable):relay._request('status')
+    with pytest.raises(relay.RelayUnavailable):relay.verify_grant(GRANT,BINDING)
+    assert relay.deliver(GRANT,BINDING)==relay.Outcome.UNKNOWN
+    blocked.assert_not_called()
+    monkeypatch.setattr(relay,'ORIGIN','https://gateway.example.invalid')
     mock=MagicMock()
     session=mock.__enter__.return_value
     response=session.request.return_value.__enter__.return_value
@@ -178,7 +219,7 @@ def test_gateway_request_fixed_origin_no_mail_content(monkeypatch):
     monkeypatch.setattr(relay.requests,'Session',lambda:mock)
     assert relay.deliver(GRANT,BINDING)==relay.Outcome.ACCEPTED
     args,kw=session.request.call_args
-    assert args==('POST','https://push.xtrapec.it/v1/deliver')
+    assert args==('POST','https://gateway.example.invalid/v1/deliver')
     assert kw['json']=={'contract':2,'binding':BINDING}
     assert kw['headers']['Authorization']=='Bearer '+GRANT
     assert kw['verify'] is True and kw['allow_redirects'] is False
@@ -194,6 +235,7 @@ def test_gateway_request_fixed_origin_no_mail_content(monkeypatch):
 
 
 def test_grant_expiry_and_legacy_backup_schema(monkeypatch):
+    monkeypatch.setattr(relay,'ORIGIN','https://gateway.example.invalid')
     assert SCHEMA=='038_provider_retention'
     assert {'036_rule_run_reports','037_mobile_push'}<=READABLE_SCHEMAS
     assert {'036_rule_run_reports','037_mobile_push'}<=ENCRYPTED_SCHEMAS
@@ -219,6 +261,7 @@ def test_registration_rejects_duplicate_fields_and_deep_json(env):
 
 
 def test_relay_stream_failure_is_unknown_not_worker_exception(monkeypatch):
+    monkeypatch.setattr(relay,'ORIGIN','https://gateway.example.invalid')
     from urllib3.exceptions import ProtocolError
     mock=MagicMock()
     session=mock.__enter__.return_value

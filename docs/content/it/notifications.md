@@ -1,5 +1,7 @@
 # Notifiche, SMTP e Graph
 
+**XtraPEC 1.0.0:** le notifiche push native Android sono indisponibili. Non installare né configurare un gateway; non viene effettuata alcuna richiesta al relay centrale. La configurazione opzionale self-hosted è pianificata per la 1.1.0. Web Push del browser, notifiche interne, email e passkey non dipendono da questo canale. I riferimenti al contract 2 e alle candidate 0.8.3 qui sotto sono storici, non istruzioni di attivazione per la 1.0.0.
+
 ## Configurare le notifiche di sistema
 
 In Amministrazione abilita il canale desiderato, non confonderlo con SMTP della casella PEC. Configura mittente autorizzato, provider, TLS, server/porta e credenziali o tenant/client/secret secondo l'integrazione effettivamente disponibile. Con Microsoft 365 usa un'app dedicata, permessi minimi e autorizzazione al mittente; non assegnare permessi globali senza limitare le mailbox accessibili. Verifica scadenza secret/certificato e ruota con procedura approvata. Esegui un invio di test a un destinatario controllato, controllando coda, log e consegna. Salva soltanto dopo verifica. Non usare account SMTP PEC per avvisi generici.

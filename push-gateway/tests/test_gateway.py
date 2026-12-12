@@ -234,6 +234,8 @@ def test_gateway_respects_backend_adapter_contract(env,monkeypatch):
         if operation=='status':r=c.get('/v1/status')
         else:r=call(c,{'verify':'/v1/grants/verify','deliver':'/v1/deliver'}[operation],g,b)
         return r.status_code,r.json()
+    assert relay.ORIGIN is None and relay.ready() is False
+    monkeypatch.setattr(relay,'ORIGIN','https://gateway.example.invalid')
     monkeypatch.setattr(relay,'_request',transport)
     assert relay.ready()
     assert int(relay.verify_grant(grant,binding).timestamp())==expiry

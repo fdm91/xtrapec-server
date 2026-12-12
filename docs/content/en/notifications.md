@@ -1,5 +1,7 @@
 # Notifications, SMTP and Graph
 
+**XtraPEC 1.0.0:** native Android push is unavailable. Do not install or configure a gateway; the central relay is not contacted. Optional self-hosted configuration is planned for 1.1.0. Browser Web Push, in-app notifications, email and passkeys do not depend on this channel. References to contract 2 and the 0.8.3 candidates below are historical, not activation instructions for 1.0.0.
+
 ## Configure system notifications
 
 In Administration enable the intended channel, distinct from the mailbox PEC SMTP. Set authorized sender, provider, TLS, host/port and credentials or tenant/client/secret according to supported integration. For Microsoft 365 use a dedicated app, least privilege and sender authorization; avoid tenant-wide mailbox access. Check secret/certificate expiry and rotate with approved procedure. Send a test to a controlled recipient and check queue, logs and delivery. Save after verification. Do not use PEC SMTP for ordinary alerts.

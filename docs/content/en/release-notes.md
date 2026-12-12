@@ -15,7 +15,7 @@ rclone 1.0.0 security update: rclone 1.76.0 (`v1.76.0-xtrapec.lab3`) uses Go 1.2
 - Simplified Personal mode and Enterprise users, groups, assignments and mailbox ACLs.
 - Aurora, Bubbles, Eclipse and no motif; light, dark and system themes; Italian and English UI.
 - Original PEC archive, IMAP synchronization, SMTP sending, receipts, search, drafts, attachments and audit.
-- MFA and passkeys, localized email notifications, Web Push and Android contract-2 gateway. Android previews require client integration; interoperability with some Bitwarden Android passkeys remains under review.
+- MFA and passkeys, localized email notifications, browser Web Push and in-app notifications. Native Android push is disabled in 1.0.0; an optional self-hosted gateway is planned for 1.1.0. Interoperability with some Bitwarden Android passkeys remains under review.
 - Provider retention and restoration are disabled by default. Do not enable them without provider acceptance, an independent recovery vault and a verified complete restore. No automatic deletion of local PEC.
 
 ## Installation and upgrades
@@ -29,6 +29,8 @@ No public upgrade path is certified for the first public release yet. Use only t
 ---
 
 # 0.8.3 — Android push foundation (candidate)
+
+**Historical:** the central-service prototype described in the 0.8.3 notes is not supported by 1.0.0.
 
 **Status:** private development branch; no publication or deployment. Additive migration 036 → 037, no PEC content changes. Android delivery is independent from the local Web Push/VAPID administrator toggle; no Firebase Project ID or key needs to be configured by individual installations. User preferences and Android notification consent remain mandatory. Real delivery is not operational yet: official gateway, contract-2 Android client, Firebase project and end-to-end QA are blocking prerequisites.
 

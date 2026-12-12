@@ -15,7 +15,7 @@ Aggiornamento sicurezza rclone 1.0.0: rclone 1.76.0 (`v1.76.0-xtrapec.lab3`) usa
 - Modalità Personal con gestione semplificata ed Enterprise con utenti, gruppi, assegnazioni e ACL per casella.
 - Motivi Aurora, Bubbles, Eclipse e Nessun motivo; temi chiaro, scuro e sistema; interfaccia IT/EN.
 - Archivio PEC originale, sincronizzazione IMAP, invio SMTP, ricevute, ricerca, bozze, allegati e audit.
-- MFA e passkey, notifiche email localizzate, Web Push e gateway Android contract 2. Le anteprime Android richiedono l'integrazione del client; alcune passkey Bitwarden su Android richiedono verifica di interoperabilità.
+- MFA e passkey, notifiche email localizzate, Web Push e notifiche interne. Push native Android disabilitate nella 1.0.0; gateway opzionale self-hosted pianificato per la 1.1.0. Alcune passkey Bitwarden su Android richiedono verifica di interoperabilità.
 - Retention e ripristino sul provider disattivati per impostazione predefinita. Non attivarli senza verifica provider, vault indipendente e ripristino completo verificato. Nessuna cancellazione automatica delle PEC locali.
 
 ## Installazione e aggiornamento
@@ -45,7 +45,7 @@ rclone 1.0.0 security update: rclone 1.76.0 (`v1.76.0-xtrapec.lab3`) uses Go 1.2
 - Simplified Personal mode and Enterprise users, groups, assignments and mailbox ACLs.
 - Aurora, Bubbles, Eclipse and no motif; light, dark and system themes; Italian and English UI.
 - Original PEC archive, IMAP synchronization, SMTP sending, receipts, search, drafts, attachments and audit.
-- MFA and passkeys, localized email notifications, Web Push and Android contract-2 gateway. Android previews require client integration; interoperability with some Bitwarden Android passkeys remains under review.
+- MFA and passkeys, localized email notifications, browser Web Push and in-app notifications. Native Android push is disabled in 1.0.0; an optional self-hosted gateway is planned for 1.1.0. Interoperability with some Bitwarden Android passkeys remains under review.
 - Provider retention and restoration are disabled by default. Do not enable them without provider acceptance, an independent recovery vault and a verified complete restore. No automatic deletion of local PEC.
 
 ## Installation and upgrades
