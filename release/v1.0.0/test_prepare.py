@@ -180,7 +180,14 @@ class PrepareTests(unittest.TestCase):
             self.assertEqual(len(list(output.glob('*.yaml'))), 8)
             self.assertEqual(len(list(output.glob('.env*.example'))), 4)
             self.assertEqual(p.json_file(output / 'promotion-plan.json')['public_release'], 'BLOCKED')
-            self.assertEqual(p.json_file(output / 'promotion-plan.json')['github_repository'], 'fdm91/xtrapec-server')
+            plan = p.json_file(output / 'promotion-plan.json')
+            self.assertEqual(plan['github_repository'], 'fdm91/xtrapec-server')
+            self.assertEqual(plan['immutable_docker_destinations'], {
+                'fdm91/xtrapec-' + part + ':1.0.0':
+                    'sha256:' + hashlib.sha256((stage / f'{part}.manifest.json').read_bytes()).hexdigest()
+                for part in p.PARTS
+            })
+            self.assertNotIn('api_alias_destination', plan)
             self.assertEqual(len((output / 'SHA256SUMS.txt').read_text().splitlines()), 14)
             p.verify_inventory(output)
             with self.assertRaises(FileExistsError): p.write_kit(output, {'commit': REV, 'run': 'synthetic'}, 'a' * 64, ids, stage)

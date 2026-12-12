@@ -69,7 +69,7 @@ class BundleTests(unittest.TestCase):
                          'docs_commit':'b'*40,'docs_tree':'c'*40,'docs_public_manifest_sha256':'d'*64,
                          'public_key':self.pub.name,'spki_sha256':p.sha(p.openssl(['pkey','-pubin','-outform','DER'],self.pub.read_bytes()))}
         self.trust_path=self.trust/'trust.json';dump(self.trust_path,self.trust_data)
-        self.m={'purpose':'xtrapec-release-publication-v3','version':'1.0.0','repository':p.REPO,
+        self.m={'purpose':'xtrapec-release-publication-v4','version':'1.0.0','repository':p.REPO,
                 'repository_id':p.REPO_ID,'owner_id':p.OWNER,'source_commit':p.SOURCE,'source_tree':p.SOURCE_TREE,
                 'integration_commit':p.INTEGRATION,'integration_tree':p.INTEGRATION_TREE,'images':p.IMAGES.copy(),
                 **p.PINS,**{k:self.trust_data[k] for k in ('controller_commit','docs_commit','docs_tree','docs_public_manifest_sha256')},
@@ -117,6 +117,32 @@ class BundleTests(unittest.TestCase):
     def test_wrong_image(self):
         self.m['images']['fdm91/xtrapec-api:1.0.0']='sha256:'+'f'*64
         with self.assertRaises(ValueError):self.verify()
+
+    def test_exact_three_component_destinations(self):
+        self.assertEqual(p.IMAGES, {
+            'fdm91/xtrapec-api:1.0.0': p.DIGESTS['api'],
+            'fdm91/xtrapec-web:1.0.0': p.DIGESTS['web'],
+            'fdm91/xtrapec-postgres:1.0.0': p.DIGESTS['postgres'],
+        })
+        self.verify()
+
+    def test_retired_monolithic_destination_even_if_signed(self):
+        self.m['images']['fdm91/xtrapec:1.0.0'] = p.DIGESTS['api']
+        with self.assertRaises(ValueError): self.verify()
+
+    def test_missing_component_even_if_signed(self):
+        for name in p.IMAGES:
+            self.m['images'] = p.IMAGES.copy()
+            del self.m['images'][name]
+            with self.subTest(name=name), self.assertRaises(ValueError): self.verify()
+
+    def test_floating_channel_not_an_exact_destination(self):
+        self.m['images']['fdm91/xtrapec-api:stable'] = p.DIGESTS['api']
+        with self.assertRaises(ValueError): self.verify()
+
+    def test_legacy_manifest_contract_even_if_signed(self):
+        self.m['purpose'] = 'xtrapec-release-publication-v3'
+        with self.assertRaises(ValueError): self.verify()
 
     def test_wrong_controller(self):
         with self.assertRaises(ValueError):self.verify(controller='b'*40)

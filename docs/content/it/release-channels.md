@@ -11,6 +11,8 @@
 
 Questi sono i canali previsti per la distribuzione, non la prova che esistano già immagini. Versione esatta immutabile; alpha/beta/rc mai in produzione. `latest` e `stable` indicheranno l'ultima stable approvata. Il Compose produttivo deve usare **digest** esatti dal manifest pubblicato e verificato, non alias mobili. Le build QA locali non sono release GitHub.
 
+Per la prima release pubblica 1.0.0 sono previsti esattamente tre repository Docker Hub: `fdm91/xtrapec-api` (API, migrator e worker), `fdm91/xtrapec-web` (interfaccia web) e `fdm91/xtrapec-postgres` (PostgreSQL integrato). Non è previsto un quarto repository o un'immagine monolitica. Il tag esatto di ciascun componente deve rimanere immutabile e corrispondere al digest approvato. Gli alias `stable` e `latest` devono puntare, per ogni componente, allo stesso manifest della release stabile verificata e possono essere aggiornati soltanto dopo la pubblicazione e la verifica della release. La disponibilità dei tag non è ancora attestata. Per PostgreSQL esterno seguire la variante del Compose approvato; non sostituire arbitrariamente l'immagine del database integrato. Questa decisione di distribuzione non modifica le versioni storiche né costituisce un'autorizzazione al rilascio.
+
 ## Installare una versione approvata
 
 1. Apri release GitHub della versione scelta (repository indicato dal progetto solo quando pubblicato) e il manuale esatto. Verifica compatibilità piattaforma e percorso migrazione. Scarica manifest e checksum; verifica eventuale firma/attestazione se distribuita.
