@@ -2,7 +2,7 @@ name: XtraPEC CI — tests, bilingual strings, documentation
 on:
   workflow_dispatch:
   pull_request:
-    branches: [develop, stable]
+    branches: [develop, stable, 'release/**', 'fix/1.0.0-repository-urls']
   push:
     branches: [develop, stable, release-integration-083]
 permissions:
@@ -346,5 +346,49 @@ jobs:
           path: ${{ runner.temp }}/push-evidence/
           retention-days: 7
           if-no-files-found: warn
+
+  public-ci-gate:
+    name: public-ci-gate
+    if: ${{ always() }}
+    needs: [scope, backend, frontend, docs-and-compose, locked-api-integration, rclone-integration, push-gateway]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require ordinary CI and prevent private-job execution
+        env:
+          REPO_ID: ${{ github.event.repository.id }}
+          OWNER_ID: ${{ github.event.repository.owner.id }}
+          PRIVATE_REPO: ${{ github.event.repository.private }}
+          SCOPE_RESULT: ${{ needs.scope.result }}
+          BACKEND_RESULT: ${{ needs.backend.result }}
+          FRONTEND_RESULT: ${{ needs.frontend.result }}
+          DOCS_RESULT: ${{ needs.docs-and-compose.result }}
+          LOCKED_API_RESULT: ${{ needs.locked-api-integration.result }}
+          RCLONE_RESULT: ${{ needs.rclone-integration.result }}
+          GATEWAY_RESULT: ${{ needs.push-gateway.result }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REPOSITORY" != fdm91/xtrapec-server || "$REPO_ID" != 1492693106 || "$OWNER_ID" != 149594646 || "$PRIVATE_REPO" != false ]]; then
+            echo '::error::Unexpected repository identity or visibility'
+            exit 1
+          fi
+          case "$GITHUB_EVENT_NAME" in
+            pull_request|push|workflow_dispatch) ;;
+            *) echo '::error::Unexpected workflow event'; exit 1 ;;
+          esac
+          for key in SCOPE_RESULT BACKEND_RESULT FRONTEND_RESULT DOCS_RESULT; do
+            if [[ "${!key}" != success ]]; then
+              printf '::error::%s must succeed; got %s\n' "$key" "${!key}"
+              exit 1
+            fi
+          done
+          for key in LOCKED_API_RESULT RCLONE_RESULT GATEWAY_RESULT; do
+            if [[ "${!key}" != skipped ]]; then
+              printf '::error::%s must be skipped in public CI; got %s\n' "$key" "${!key}"
+              exit 1
+            fi
+          done
+          printf '%s\n' 'PASS_PUBLIC_CI_ONLY; release authorization remains separate'
 
 # CI checks do not replace full digest-bound QA or authorize publication.
