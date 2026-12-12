@@ -1,11 +1,60 @@
-name: XtraPEC release guard
+name: xtraPEC release qualification
 on:
+  workflow_dispatch:
   push:
     tags: ['v*']
-permissions:
-  contents: read
+permissions: {}
+concurrency:
+  group: xtrapec-release-production
+  cancel-in-progress: false
 jobs:
   guard:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    timeout-minutes: 2
     steps:
-      - run: echo 'Tag event never builds or publishes images. Use the approved digest-bound scripts/release.sh workflow.'
+      - run: echo 'Tag event never builds or publishes images. Publication remains blocked.'
+  boundary:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Require exact maintainer, repository and protected stable ref
+        env:
+          REPO_ID: ${{ github.event.repository.id }}
+          OWNER_ID: ${{ github.event.repository.owner.id }}
+          ACTOR_ID: ${{ github.actor_id }}
+          REF_PROTECTED: ${{ github.ref_protected }}
+          PUBLIC_REPO: ${{ !github.event.repository.private }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = fdm91/xtrapec-server
+          test "$REPO_ID" = 1492693106
+          test "$OWNER_ID" = 149594646
+          test "$ACTOR_ID" = 149594646
+          test "$GITHUB_ACTOR" = fdm91
+          test "$GITHUB_TRIGGERING_ACTOR" = fdm91
+          test "$GITHUB_REF" = refs/heads/stable
+          test "$REF_PROTECTED" = true
+          test "$PUBLIC_REPO" = true
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          echo 'PASS_BOUNDARY; no credentials or writes'
+  qualify:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/stable' && github.event.repository.id == 1492693106 && github.actor_id == '149594646'
+    needs: boundary
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    environment: release-production
+    permissions:
+      contents: read
+      actions: read
+      deployments: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check frozen source ancestry and protected read-only boundary
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 release/publisher/publisher.py qualify
