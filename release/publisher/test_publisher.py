@@ -179,7 +179,7 @@ class ProtectionTests(unittest.TestCase):
             rules[i]={'id':i,'enforcement':'active','target':'tag','bypass_actors':[], 'conditions':{'ref_name':{'include':sorted(refs),'exclude':[]}},'rules':[{'type':t} for t in sorted(types)]}
         rules[p.BRANCH_RULE]={'id':p.BRANCH_RULE,'enforcement':'active','target':'branch','bypass_actors':[], 'conditions':{'ref_name':{'include':sorted(p.BRANCHES),'exclude':[]}},'rules':[{'type':'deletion'},{'type':'non_fast_forward'},{'type':'pull_request','parameters':{'required_approving_review_count':0,'require_last_push_approval':False,'required_review_thread_resolution':True,'allowed_merge_methods':['merge']}},{'type':'required_status_checks','parameters':{'strict_required_status_checks_policy':True,'do_not_enforce_on_create':False,'required_status_checks':[{'context':n,'integration_id':i} for n,i in sorted(p.CHECKS)]}}]}
         self.rules=rules
-        self.env={'name':p.ENVIRONMENT,'can_admins_bypass':False,'protection_rules':[{'type':'required_reviewers','prevent_self_review':False,'reviewers':[{'type':'User','reviewer':{'id':p.OWNER}}]}],'deployment_branch_policy':{'protected_branches':False,'custom_branch_policies':True}}
+        self.env={'id':p.ENVIRONMENT_ID,'name':p.ENVIRONMENT,'can_admins_bypass':False,'protection_rules':[{'type':'required_reviewers','prevent_self_review':False,'reviewers':[{'type':'User','reviewer':{'id':p.OWNER}}]}],'deployment_branch_policy':{'protected_branches':False,'custom_branch_policies':True}}
         self.policies={'total_count':1,'branch_policies':[{'name':'stable','type':'branch'}]}
     def get(self,path):
         if 'branch-policies' in path:return self.policies
@@ -193,6 +193,29 @@ class ProtectionTests(unittest.TestCase):
     def test_bypass(self):
         self.rules[p.BRANCH_RULE]['bypass_actors']=[{'actor_id':1}]
         with self.assertRaises(ValueError):p.check_rules(self.get)
+    def test_missing_bypass_is_deferred_only_in_hosted_probe(self):
+        del self.rules[29362341]['bypass_actors']
+        with self.assertRaises(ValueError):p.check_rules(self.get)
+        deferred=[];p.check_rules(self.get,deferred)
+        self.assertEqual(deferred,['ruleset/29362341/bypass_actors'])
+    def test_visible_bad_bypass_never_deferred(self):
+        for value in (None, {}, [{'actor_id':1}]):
+            with self.subTest(value=value):
+                self.rules[29362341]['bypass_actors']=value
+                with self.assertRaises(ValueError):p.check_rules(self.get,[])
+    def test_hidden_environment_flag_requires_admin(self):
+        del self.env['can_admins_bypass']
+        with self.assertRaises(ValueError):p.check_environment(self.get)
+        deferred=[];p.check_environment(self.get,deferred)
+        self.assertEqual(deferred,['environment/can_admins_bypass'])
+    def test_visible_admin_bypass_never_deferred(self):
+        for value in (True, None, 0):
+            with self.subTest(value=value):
+                self.env['can_admins_bypass']=value
+                with self.assertRaises(ValueError):p.check_environment(self.get,[])
+    def test_wrong_environment_identity(self):
+        self.env['id']=1
+        with self.assertRaises(ValueError):p.check_environment(self.get,[])
     def test_wrong_source_app(self):
         self.rules[p.BRANCH_RULE]['rules'][-1]['parameters']['required_status_checks'][0]['integration_id']=1
         with self.assertRaises(ValueError):p.check_rules(self.get)
@@ -216,12 +239,20 @@ class QualificationTests(ProtectionTests):
         self.eventfile=Path(self.tmp.name)/'event.json'
         self.context, event=sample_context();dump(self.eventfile,event)
         self.context['GITHUB_EVENT_PATH']=str(self.eventfile)
+        self.context['GITHUB_RUN_ID']='2'
+        self.protected_run={'id':2,'head_sha':REV,'head_branch':'stable','workflow_id':p.WORKFLOW_ID,'path':'.github/workflows/release.yaml','event':'workflow_dispatch','run_attempt':1,'repository':{'id':p.REPO_ID},'head_repository':{'id':p.REPO_ID},'actor':{'id':p.OWNER},'triggering_actor':{'id':p.OWNER},'status':'in_progress','conclusion':None}
+        self.history=[{'state':'approved','user':{'id':p.OWNER,'login':'fdm91'},'environments':[{'id':p.ENVIRONMENT_ID,'name':p.ENVIRONMENT,'can_admins_bypass':False}]}]
+        self.protected_jobs=[{'name':n,'conclusion':c,'status':'completed'} for n,c in {'boundary':'success','guard':'skipped','qualify':'success'}.items()]
         self.branch={'protected':True,'commit':{'sha':REV}}
         self.tags=[];self.releases=[]
         self.run={'id':1,'head_sha':REV,'event':'push','path':'.github/workflows/ci.yaml','status':'completed','conclusion':'success','repository':{'id':p.REPO_ID}}
         self.jobs=[{'name':n,'conclusion':c,'status':'completed'} for n,c in ({k:'success' for k in ('scope','backend','frontend','docs-and-compose','public-ci-gate')}|{k:'skipped' for k in ('locked-api-integration','rclone-integration','push-gateway')}).items()]
         self.clean=True
     def get(self,path):
+        if path=='user':return {'id':p.OWNER,'login':'fdm91'}
+        if path==p.BASE+'/actions/runs/2':return self.protected_run
+        if path==p.BASE+'/actions/runs/2/approvals':return self.history
+        if path==p.BASE+'/actions/runs/2/jobs?per_page=100':return {'total_count':len(self.protected_jobs),'jobs':self.protected_jobs}
         if path==p.BASE:return {'id':p.REPO_ID,'owner':{'id':p.OWNER},'private':False}
         if path.endswith('/branches/stable'):return self.branch
         if path.endswith('/tags?per_page=100'):return self.tags
@@ -241,7 +272,52 @@ class QualificationTests(ProtectionTests):
         with patch.object(p,'git',self.git),patch.dict(p.PINS,{'source_manifest_sha256':p.sha(b'synthetic manifest')}):
             return p.qualify(self.context,self.get)
     def test_exact_qualification_scope(self):
-        r=self.qualify();self.assertEqual(r['status'],'PASS_PROTECTED_READ_ONLY_PROBE');self.assertEqual(r['public_release'],'BLOCKED')
+        r=self.qualify();self.assertEqual(r['status'],'PASS_HOSTED_READ_ONLY_PROBE');self.assertEqual(r['public_release'],'BLOCKED');self.assertEqual(r['admin_readback'],'REQUIRED')
+    def test_hosted_hidden_fields_do_not_clear_release(self):
+        for r in self.rules.values():del r['bypass_actors']
+        del self.env['can_admins_bypass']
+        r=self.qualify();self.assertEqual(len(r['deferred_admin_fields']),5)
+        self.assertEqual(r['admin_readback'],'REQUIRED');self.assertEqual(r['protected_publisher'],'NOT_QUALIFIED')
+    def test_missing_other_schema_is_blocking_and_diagnostic(self):
+        del self.rules[29362341]['conditions']
+        with self.assertRaisesRegex(ValueError,'rulesets: required schema field missing'):self.qualify()
+    def test_run_identity_mismatch(self):
+        for key,value in [('workflow_id',1),('head_sha','b'*40),('run_attempt',2),('head_branch','develop'),('actor',{'id':1})]:
+            old=self.protected_run[key];self.protected_run[key]=value
+            with self.subTest(key=key),self.assertRaises(ValueError):self.qualify()
+            self.protected_run[key]=old
+    def test_missing_or_rejected_approval(self):
+        old=self.history;self.history=[]
+        with self.assertRaises(ValueError):self.qualify()
+        self.history=old;self.history[0]['state']='rejected'
+        with self.assertRaises(ValueError):self.qualify()
+    def test_wrong_approval(self):
+        self.history[0]['user']['id']=1
+        with self.assertRaises(ValueError):self.qualify()
+    def test_wrong_approved_environment(self):
+        self.history[0]['environments'][0]['id']=1
+        with self.assertRaises(ValueError):self.qualify()
+    def test_approval_admin_bypass(self):
+        self.history[0]['environments'][0]['can_admins_bypass']=True
+        with self.assertRaises(ValueError):self.qualify()
+    def admin(self):
+        with patch.dict(p.os.environ,{},clear=True):return p.admin_check(2,REV,self.get)
+    def test_admin_requires_completed_run(self):
+        with self.assertRaises(ValueError):self.admin()
+    def test_admin_success_is_readback_only(self):
+        self.protected_run.update(status='completed',conclusion='success')
+        r=self.admin();self.assertEqual(r['status'],'PASS_ADMIN_READBACK_ONLY');self.assertEqual(r['public_release'],'BLOCKED')
+    def test_admin_cannot_accept_hidden_fields(self):
+        self.protected_run.update(status='completed',conclusion='success')
+        del self.rules[29362341]['bypass_actors']
+        with self.assertRaises(ValueError):self.admin()
+    def test_admin_requires_successful_qualify(self):
+        self.protected_run.update(status='completed',conclusion='success')
+        self.protected_jobs[-1]['conclusion']='skipped'
+        with self.assertRaises(ValueError):self.admin()
+    def test_admin_never_in_actions(self):
+        with patch.dict(p.os.environ,{'GITHUB_ACTIONS':'true'}):
+            with self.assertRaises(ValueError):p.admin_check(2,REV,self.get)
     def test_stable_moved(self):
         self.branch['commit']['sha']='b'*40
         with self.assertRaises(ValueError):self.qualify()
