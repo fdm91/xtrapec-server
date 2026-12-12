@@ -25,13 +25,15 @@ La documentazione completa, versionata, di installazione, amministrazione, utili
 
 ### Immagini e versioni
 
-| Riferimento richiesto (previsto) | Significato |
+| Repository previsto | Componente |
 |---|---|
-| `fdm91/xtrapec:latest` | Ultima stable approvata. |
-| `fdm91/xtrapec:stable` | Identico digest di latest per piattaforma. |
-| `fdm91/xtrapec:X.X.X` | Versione esatta immutabile; sostituire X.X.X con una versione realmente pubblicata. |
+| `fdm91/xtrapec-api` | API, migrator e worker. |
+| `fdm91/xtrapec-web` | Interfaccia web. |
+| `fdm91/xtrapec-postgres` | PostgreSQL integrato. |
 
-XtraPEC usa Docker Compose, non un container monolitico. `fdm91/xtrapec` è il nome richiesto per un alias API pubblico da implementare e verificare nel publisher. Il contratto attuale prevede `fdm91/xtrapec-api` (API, migrator e worker), `fdm91/xtrapec-web` (interfaccia) e `fdm91/xtrapec-postgres` (database integrato). Nessun alias viene dichiarato disponibile prima del readback del registry. Per installare, usare il Compose della release approvata, che contiene i digest esatti di tutte le immagini, non sostituire arbitrariamente i riferimenti con un singolo tag. Il gateway centrale non fa parte dello stack installato dagli utenti.
+Per ogni repository, il tag di versione esatto è immutabile; `stable` e `latest` sono alias aggiornabili solo dopo la verifica della release pubblica. Nessun repository monolitico o alias API separato.
+
+XtraPEC usa Docker Compose, non un container monolitico. Il publisher usa esclusivamente i tre repository di componente indicati sopra. Nessun alias viene dichiarato disponibile prima del readback del registry. Per installare, usare il Compose della release approvata, che contiene i digest esatti di tutte le immagini, non sostituire arbitrariamente i riferimenti con un singolo tag. Il gateway centrale non fa parte dello stack installato dagli utenti.
 
 ### Installazione — Docker Compose
 
@@ -88,13 +90,15 @@ Complete versioned installation, administration, user, configuration, API, secur
 
 ### Images and versions
 
-| Requested reference (planned) | Meaning |
+| Planned repository | Component |
 |---|---|
-| `fdm91/xtrapec:latest` | Latest approved stable. |
-| `fdm91/xtrapec:stable` | Same platform digest as latest. |
-| `fdm91/xtrapec:X.X.X` | Immutable exact version; replace X.X.X with an actually published version. |
+| `fdm91/xtrapec-api` | API, migrator and worker. |
+| `fdm91/xtrapec-web` | Web interface. |
+| `fdm91/xtrapec-postgres` | Integrated PostgreSQL. |
 
-XtraPEC uses Docker Compose, not a monolithic container. `fdm91/xtrapec` is the requested public API alias to implement and verify in the publisher. The current contract uses `fdm91/xtrapec-api` (API, migrator and worker), `fdm91/xtrapec-web` (UI) and `fdm91/xtrapec-postgres` (integrated database). No alias is claimed available before registry readback. Install with the approved release Compose and exact digests for every image, not by replacing all references with one tag. The central push gateway is not part of customer installations.
+Each repository uses immutable exact-version tags; `stable` and `latest` are movable aliases updated only after public release verification. There is no monolithic repository or separate API alias.
+
+XtraPEC uses Docker Compose, not a monolithic container. The publisher uses only the three component repositories listed above. No alias is claimed available before registry readback. Install with the approved release Compose and exact digests for every image, not by replacing all references with one tag. The central push gateway is not part of customer installations.
 
 ### Installation — Docker Compose
 

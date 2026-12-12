@@ -36,7 +36,7 @@ DIGESTS = {
     'postgres': 'sha256:d9bc2134f2e5c77a8ced71880078d33846319904e02301c2e7f8d3c98931d696',
 }
 IMAGES = {f'fdm91/xtrapec-{p}:1.0.0': d for p, d in DIGESTS.items()}
-IMAGES['fdm91/xtrapec:1.0.0'] = DIGESTS['api']
+# Only the three component repositories are publication destinations.
 GATES = {'full_qa', 'security_review', 'measured_dr', 'provider_acceptance',
          'license_source_delivery', 'public_source_review', 'docs_approval',
          'docs_https', 'protected_execution', 'exclusive_writer',
@@ -125,7 +125,7 @@ def verify_bundle(root, trust_path, expected_sha, controller, now=None):
     m = strict_json(raw)
     keys = {'purpose', 'version', 'repository', 'repository_id', 'owner_id', 'source_commit', 'source_tree', 'integration_commit', 'integration_tree', 'controller_commit', 'docs_commit', 'docs_tree', 'docs_public_manifest_sha256', 'images', 'issued_at', 'expires_at', 'gates', 'assets', *PINS}
     need(set(m) == keys, 'manifest fields')
-    fixed = {'purpose': 'xtrapec-release-publication-v3', 'version': '1.0.0', 'repository': REPO,
+    fixed = {'purpose': 'xtrapec-release-publication-v4', 'version': '1.0.0', 'repository': REPO,
              'repository_id': REPO_ID, 'owner_id': OWNER, 'source_commit': SOURCE, 'source_tree': SOURCE_TREE,
              'integration_commit': INTEGRATION, 'integration_tree': INTEGRATION_TREE, 'images': IMAGES, **PINS}
     need(all(m[k] == v for k, v in fixed.items()), 'frozen release identity mismatch')
