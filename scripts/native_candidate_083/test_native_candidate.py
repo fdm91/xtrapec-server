@@ -185,6 +185,18 @@ class NativeCandidateTests(unittest.TestCase):
         self.assertIn("pg-provider-restore.log",pg)
         self.assertIn("-rs",build)
         self.assertIn("-v -rs",pg)
+        # Private evidence must never be collected by these jobs in a public repo.
+        for path, job in ((".github/workflows/ci.yaml", "push-gateway"),
+                          (".github/workflows/candidate.yaml", "candidate")):
+            workflow=(ROOT/path).read_text()
+            block=workflow.split("  " + job + ":\n", 1)[1]
+            condition=next(line.strip() for line in block.splitlines() if line.startswith("    if: "))
+            for marker in ("github.event.repository.private == true",
+                           "github.event.repository.id == 1492693106",
+                           "github.event.repository.owner.id == 149594646",
+                           "github.repository == 'fdm91/xtrapec-server'"):
+                self.assertIn(marker,condition)
+        self.assertIn("BLOCKED: system and embedded OpenSSL remediation not complete",build)
 
     def test_readonly_pytest_has_bounded_tmpfs(self):
         commands = []

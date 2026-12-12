@@ -266,7 +266,8 @@ jobs:
 
   push-gateway:
     needs: scope
-    if: needs.scope.outputs.focused != 'true' && needs.scope.outputs.local_native != 'true'
+    # Retain prototype qualification only in the canonical private repository.
+    if: github.event.repository.private == true && github.event.repository.id == 1492693106 && github.event.repository.owner.id == 149594646 && github.repository == 'fdm91/xtrapec-server' && needs.scope.outputs.focused != 'true' && needs.scope.outputs.local_native != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
