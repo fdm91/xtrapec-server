@@ -51,6 +51,8 @@ BRANCH_RULE = 29362349
 BRANCHES = {'refs/heads/develop', 'refs/heads/stable', 'refs/heads/release/*', 'refs/heads/release/**/*', 'refs/heads/fix/1.0.0-repository-urls'}
 CHECKS = {('public-ci-gate', 15368), ('GitGuardian Security Checks', 46505)}
 ENVIRONMENT = 'release-production'
+ENVIRONMENT_ID = 30521161405
+WORKFLOW_ID = 451210839
 BASE = 'repos/' + REPO
 
 
@@ -188,56 +190,111 @@ def git(*args):
     return r.stdout
 
 
-def api(path):
+def api(path, *, administrator=False):
     # Only authenticated GETs to the canonical repository; suppress raw errors.
-    need(path == BASE or path.startswith(BASE + '/'), 'unexpected API destination')
+    need(path == BASE or path.startswith(BASE + '/') or (administrator and path == 'user'), 'unexpected API destination')
     env = dict(os.environ)
     env.pop('GH_DEBUG', None)
     env.update(GH_PROMPT_DISABLED='1', GH_PAGER='cat')
-    need(bool(env.get('GH_TOKEN')), 'read-only job token missing')
-    r = subprocess.run(['gh', 'api', '--hostname', 'github.com', '--method', 'GET', '-H', 'Accept: application/vnd.github+json', path], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60, env=env)
+    if not administrator:
+        need(bool(env.get('GH_TOKEN')), 'read-only job token missing')
+    r = subprocess.run(['gh', 'api', '--hostname', 'github.com', '--method', 'GET', '-H', 'Accept: application/vnd.github+json', '-H', 'X-GitHub-Api-Version: 2026-03-10', path], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60, env=env)
     if r.returncode != 0:
         status = re.search(rb'HTTP ([1-5][0-9]{2})', r.stderr)
-        raise ValueError('required readback failed (HTTP ' + (status.group(1).decode() if status else 'unknown') + ')')
+        raise ValueError('required GET failed (HTTP ' + (status.group(1).decode() if status else 'unknown') + ')')
     return strict_json(r.stdout)
 
 
-def check_rules(get):
+def admin_field(row, key, expected, label, deferred):
+    # GitHub hides bypass_actors from callers without ruleset write access.
+    # Only the read-only probe may record an unavailable administrative field.
+    # Missing, null and non-empty are deliberately different cases.
+    if key not in row:
+        need(deferred is not None, label + ': administrative field unavailable')
+        deferred.append(label)
+    else:
+        need(type(row[key]) is type(expected) and row[key] == expected, label + ': unexpected administrative value')
+
+
+def schema_phase(label, func, *args, **kwargs):
+    # Only controlled messages and phase names are printed; never raw API data.
+    try:
+        return func(*args, **kwargs)
+    except KeyError:
+        raise ValueError(label + ': required schema field missing') from None
+    except (ValueError, TypeError, OSError, subprocess.SubprocessError) as exc:
+        detail = str(exc) if type(exc) is ValueError else type(exc).__name__
+        raise ValueError(label + ': ' + detail) from None
+
+
+def check_rules(get, deferred=None):
     rows = get(BASE+'/rulesets?per_page=100')
     need(len(rows) == 4 and {r['id'] for r in rows} == {BRANCH_RULE, *TAG_RULES} and all(r['enforcement'] == 'active' for r in rows), 'ruleset inventory mismatch')
     for ident, (types, includes) in TAG_RULES.items():
         r = get(BASE+'/rulesets/'+str(ident))
-        need(r['id'] == ident and r['enforcement'] == 'active' and r['target'] == 'tag' and r['bypass_actors'] == [] and set(r['conditions']['ref_name']['include']) == includes and r['conditions']['ref_name']['exclude'] == [] and {x['type'] for x in r['rules']} == types, 'tag hold mismatch')
+        admin_field(r, 'bypass_actors', [], 'ruleset/'+str(ident)+'/bypass_actors', deferred)
+        need(r['id'] == ident and r['enforcement'] == 'active' and r['target'] == 'tag' and set(r['conditions']['ref_name']['include']) == includes and r['conditions']['ref_name']['exclude'] == [] and {x['type'] for x in r['rules']} == types, 'tag hold mismatch')
     r = get(BASE+'/rulesets/'+str(BRANCH_RULE))
-    need(r['id'] == BRANCH_RULE and r['enforcement'] == 'active' and r['target'] == 'branch' and r['bypass_actors'] == [] and set(r['conditions']['ref_name']['include']) == BRANCHES and r['conditions']['ref_name']['exclude'] == [], 'branch scope mismatch')
+    admin_field(r, 'bypass_actors', [], 'ruleset/'+str(BRANCH_RULE)+'/bypass_actors', deferred)
+    need(r['id'] == BRANCH_RULE and r['enforcement'] == 'active' and r['target'] == 'branch' and set(r['conditions']['ref_name']['include']) == BRANCHES and r['conditions']['ref_name']['exclude'] == [], 'branch scope mismatch')
     rules = {x['type']: x.get('parameters', {}) for x in r['rules']}
     need(set(rules) == {'deletion', 'non_fast_forward', 'pull_request', 'required_status_checks'}, 'branch protections mismatch')
     p, c = rules['pull_request'], rules['required_status_checks']
     need(p['required_approving_review_count'] == 0 and p['require_last_push_approval'] is False and p['required_review_thread_resolution'] is True and p['allowed_merge_methods'] == ['merge'] and c['strict_required_status_checks_policy'] is True and c['do_not_enforce_on_create'] is False and {(x['context'], x['integration_id']) for x in c['required_status_checks']} == CHECKS, 'required checks mismatch')
 
 
-def check_environment(get):
+def check_environment(get, deferred=None):
     e = get(BASE+'/environments/'+ENVIRONMENT)
     p = get(BASE+'/environments/'+ENVIRONMENT+'/deployment-branch-policies?per_page=100')
     rules = [r for r in e['protection_rules'] if r['type'] == 'required_reviewers']
-    need(e['name'] == ENVIRONMENT and e['can_admins_bypass'] is False and len(rules) == 1, 'environment protection mismatch')
+    admin_field(e, 'can_admins_bypass', False, 'environment/can_admins_bypass', deferred)
+    need(e['id'] == ENVIRONMENT_ID and e['name'] == ENVIRONMENT and len(rules) == 1, 'environment protection mismatch')
     need(rules[0]['prevent_self_review'] is False and [(r['type'], r['reviewer']['id']) for r in rules[0]['reviewers']] == [('User', OWNER)], 'environment reviewer mismatch')
     need(e['deployment_branch_policy'] == {'protected_branches': False, 'custom_branch_policies': True} and p['total_count'] == 1 and len(p['branch_policies']) == 1 and p['branch_policies'][0]['name'] == 'stable' and p['branch_policies'][0]['type'] == 'branch', 'environment scope mismatch')
 
 
-def qualify(env=os.environ, get=api):
-    rev = context(env, strict_json(read(Path(env['GITHUB_EVENT_PATH']), 4*1024**2)))
+def check_checkout(rev):
     need(git('rev-parse', 'HEAD').decode().strip() == rev and not git('status', '--porcelain'), 'checkout drift')
     for commit, tree in ((SOURCE, SOURCE_TREE), (INTEGRATION, INTEGRATION_TREE)):
         git('merge-base', '--is-ancestor', commit, rev)
         need(git('rev-parse', commit+'^{tree}').decode().strip() == tree, 'historical source tree mismatch')
     need(sha(git('show', SOURCE+':SOURCE_SHA256SUMS.txt')) == PINS['source_manifest_sha256'], 'frozen source checksum mismatch')
+
+
+def check_remote(get, rev):
     r = get(BASE)
     need(r['id'] == REPO_ID and r['owner']['id'] == OWNER and r['private'] is False, 'remote repository identity')
     b = get(BASE+'/branches/stable')
     need(b['protected'] is True and b['commit']['sha'] == rev, 'stable moved or unprotected')
-    check_rules(get)
-    check_environment(get)
+
+
+def check_approval(get, run_id, rev, deferred=None, completed=False):
+    need(type(run_id) is int and run_id > 0 and hex_value(rev, 40), 'invalid run identity')
+    r = get(BASE+'/actions/runs/'+str(run_id))
+    need(r['id'] == run_id and r['head_sha'] == rev and r['head_branch'] == 'stable'
+         and r['workflow_id'] == WORKFLOW_ID and r['path'] == '.github/workflows/release.yaml'
+         and r['event'] == 'workflow_dispatch' and r['run_attempt'] == 1
+         and r['repository']['id'] == REPO_ID and r['head_repository']['id'] == REPO_ID
+         and r['actor']['id'] == OWNER and r['triggering_actor']['id'] == OWNER, 'protected run identity mismatch')
+    if completed:
+        need(r['status'] == 'completed' and r['conclusion'] == 'success', 'protected run has not passed')
+        jobs = get(BASE+'/actions/runs/'+str(run_id)+'/jobs?per_page=100')
+        observed = {j['name']: j['conclusion'] for j in jobs['jobs'] if j['status'] == 'completed'}
+        need(jobs['total_count'] == len(jobs['jobs']) == len(observed) == 3
+             and observed == {'boundary':'success','guard':'skipped','qualify':'success'}, 'protected job evidence mismatch')
+    else:
+        need(r['status'] in ('in_progress','waiting') and r['conclusion'] is None, 'protected run not active')
+    history = get(BASE+'/actions/runs/'+str(run_id)+'/approvals')
+    need(isinstance(history, list) and len(history) == 1, 'unexpected review history')
+    a = history[0]
+    need(a['state'] == 'approved' and a['user']['id'] == OWNER and a['user']['login'] == 'fdm91'
+         and len(a['environments']) == 1, 'missing exact maintainer approval')
+    e = a['environments'][0]
+    need(e['id'] == ENVIRONMENT_ID and e['name'] == ENVIRONMENT, 'wrong approved environment')
+    admin_field(e, 'can_admins_bypass', False, 'approval/can_admins_bypass', deferred)
+
+
+def check_ci(get, rev):
     runs = get(BASE+'/actions/runs?head_sha='+rev+'&event=push&status=success&per_page=100')['workflow_runs']
     verified = [r for r in runs if r['head_sha'] == rev and r['event'] == 'push' and r['path'] == '.github/workflows/ci.yaml' and r['status'] == 'completed' and r['conclusion'] == 'success' and r['repository']['id'] == REPO_ID]
     need(len(verified) > 0, 'exact stable post-merge CI not passed')
@@ -247,17 +304,60 @@ def qualify(env=os.environ, get=api):
     private = {'locked-api-integration', 'rclone-integration', 'push-gateway'}
     observed = {j['name']: j['conclusion'] for j in jobs['jobs'] if j['status'] == 'completed'}
     need(jobs['total_count'] == len(jobs['jobs']) == len(observed) == 8 and observed == ({k:'success' for k in required} | {k:'skipped' for k in private}), 'exact stable CI job evidence mismatch')
+    return run['id']
+
+
+def check_holds(get, rev):
     need(get(BASE+'/tags?per_page=100') == [] and get(BASE+'/releases?per_page=100') == [], 'existing tag/release; review before continuing')
     need(get(BASE+'/branches/stable')['commit']['sha'] == rev, 'stable moved during readback')
-    return {'status': 'PASS_PROTECTED_READ_ONLY_PROBE', 'controller_commit': rev,
-            'image_source_commit': SOURCE, 'integration_commit': INTEGRATION, 'stable_ci_run': run['id'],
+
+
+def qualify(env=os.environ, get=api):
+    rev = schema_phase('workflow context', lambda: context(env, strict_json(read(Path(env['GITHUB_EVENT_PATH']), 4*1024**2))))
+    raw_id = env.get('GITHUB_RUN_ID', '')
+    need(re.fullmatch(r'[1-9][0-9]{0,19}', raw_id) is not None, 'invalid workflow run ID')
+    run_id = int(raw_id)
+    deferred = []
+    schema_phase('checkout and frozen source', check_checkout, rev)
+    schema_phase('repository and stable ref', check_remote, get, rev)
+    schema_phase('rulesets', check_rules, get, deferred)
+    schema_phase('environment', check_environment, get, deferred)
+    schema_phase('protected approval', check_approval, get, run_id, rev, deferred)
+    ci_run = schema_phase('post-merge CI', check_ci, get, rev)
+    schema_phase('tag holds and final ref', check_holds, get, rev)
+    return {'status': 'PASS_HOSTED_READ_ONLY_PROBE', 'controller_commit': rev,
+            'image_source_commit': SOURCE, 'integration_commit': INTEGRATION, 'stable_ci_run': ci_run,
+            'protected_run_id': run_id, 'admin_readback': 'REQUIRED', 'deferred_admin_fields': sorted(deferred),
             'registry_copy': 'NOT_RUN', 'public_release': 'BLOCKED', 'protected_publisher': 'NOT_QUALIFIED'}
+
+
+def admin_api(path):
+    return api(path, administrator=True)
+
+
+def admin_check(run_id, rev, get=admin_api):
+    # Never supply an administrator token to Actions. This command is for the
+    # maintainer's authenticated local CLI only and performs GETs exclusively.
+    need(not os.environ.get('GITHUB_ACTIONS'), 'administrative readback must be local')
+    user = schema_phase('maintainer identity', get, 'user')
+    need(user['id'] == OWNER and user['login'] == 'fdm91', 'wrong maintainer identity')
+    schema_phase('repository and stable ref', check_remote, get, rev)
+    schema_phase('rulesets (full administrative readback)', check_rules, get)
+    schema_phase('environment (full administrative readback)', check_environment, get)
+    schema_phase('completed protected approval', check_approval, get, run_id, rev, completed=True)
+    ci_run = schema_phase('post-merge CI', check_ci, get, rev)
+    schema_phase('tag holds and final ref', check_holds, get, rev)
+    return {'status': 'PASS_ADMIN_READBACK_ONLY', 'controller_commit': rev, 'protected_run_id': run_id,
+            'stable_ci_run': ci_run, 'public_release': 'BLOCKED', 'protected_publisher': 'NOT_QUALIFIED'}
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest='operation', required=True)
     sub.add_parser('qualify')
+    admin = sub.add_parser('admin-check')
+    admin.add_argument('--run-id', required=True, type=int)
+    admin.add_argument('--controller', required=True)
     v = sub.add_parser('verify')
     v.add_argument('--bundle', required=True, type=Path)
     v.add_argument('--trust', required=True, type=Path)
@@ -266,6 +366,8 @@ def main():
     a = p.parse_args()
     if a.operation == 'qualify':
         result = qualify()
+    elif a.operation == 'admin-check':
+        result = admin_check(a.run_id, a.controller)
     else:
         result = verify_bundle(a.bundle, a.trust, a.manifest_sha256, a.controller)
     print(json.dumps(result, sort_keys=True))
