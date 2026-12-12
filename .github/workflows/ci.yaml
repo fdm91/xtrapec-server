@@ -2,7 +2,7 @@ name: XtraPEC CI — tests, bilingual strings, documentation
 on:
   workflow_dispatch:
   pull_request:
-    branches: [develop, stable]
+    branches: [develop, stable, 'release/**', 'fix/1.0.0-repository-urls']
   push:
     branches: [develop, stable, release-integration-083]
 permissions:
@@ -15,7 +15,7 @@ jobs:
       focused: ${{ steps.scope.outputs.focused }}
       local_native: ${{ steps.scope.outputs.local_native }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
           fetch-depth: 2
@@ -25,6 +25,11 @@ jobs:
           PRIVATE_REPO: ${{ github.event.repository.private }}
           REPO_ID: ${{ github.event.repository.id }}
         run: |
+          if [ "$PRIVATE_REPO" != true ] || [ "$REPO_ID" != 1473774976 ]; then
+            echo focused=false >> "$GITHUB_OUTPUT"
+            echo local_native=false >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if [ -f scripts/native_crypto_083/scope-locked-api.py ]; then
             python3 scripts/native_crypto_083/scope-locked-api.py
           else
@@ -37,14 +42,14 @@ jobs:
           fi
   locked-api-integration:
     needs: scope
-    if: needs.scope.outputs.focused == 'true' && github.event.repository.private == true && github.event.repository.id == 1473774976 && github.ref == 'refs/heads/release-integration-083'
+    if: github.event.repository.private == true && github.event.repository.id == 1473774976 && github.event.repository.owner.id == 149594646 && github.repository == 'fdm91/xtrapec' && github.event_name != 'pull_request' && needs.scope.outputs.focused == 'true' && github.ref == 'refs/heads/release-integration-083'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
       contents: read
       actions: read
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
       - name: Validate source and locked input regressions
@@ -79,11 +84,11 @@ jobs:
           if-no-files-found: warn
   rclone-integration:
     needs: scope
-    if: needs.scope.outputs.focused != 'true' && needs.scope.outputs.local_native != 'true' && github.ref == 'refs/heads/release-integration-083' && github.event.repository.private == true
+    if: github.event.repository.private == true && github.event.repository.id == 1473774976 && github.event.repository.owner.id == 149594646 && github.repository == 'fdm91/xtrapec' && github.event_name != 'pull_request' && needs.scope.outputs.focused != 'true' && needs.scope.outputs.local_native != 'true' && github.ref == 'refs/heads/release-integration-083'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
       - name: Test build provenance and build integrated rclone source stage
@@ -126,10 +131,11 @@ jobs:
           --health-cmd "pg_isready -U xtrapec -d xtrapec"
           --health-interval 5s --health-timeout 5s --health-retries 12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
+          persist-credentials: false
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: '3.13'
       - name: Install backend dependencies
@@ -176,10 +182,11 @@ jobs:
       # Root-level CJS checks and Python-launched Node tests use the locked frontend dependencies.
       NODE_PATH: ${{ github.workspace }}/frontend/node_modules
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
+          persist-credentials: false
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
       - name: Install pinned frontend dependencies
@@ -204,7 +211,7 @@ jobs:
           node scripts/test_sidebar_search_040rc4.cjs
           node scripts/test_rules_081.cjs
           node scripts/test_assignment_rejection_082.cjs
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: '3.13'
       - name: Chromium computed-style regression
@@ -228,8 +235,10 @@ jobs:
   docs-and-compose:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: '3.13'
       - run: pip install 'mkdocs-material>=9,<10'
@@ -266,14 +275,14 @@ jobs:
 
   push-gateway:
     needs: scope
-    if: needs.scope.outputs.focused != 'true' && needs.scope.outputs.local_native != 'true'
+    if: github.event.repository.private == true && github.event.repository.id == 1473774976 && github.event.repository.owner.id == 149594646 && github.repository == 'fdm91/xtrapec' && github.event_name != 'pull_request' && needs.scope.outputs.focused != 'true' && needs.scope.outputs.local_native != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: '3.13'
       - name: Install gateway test dependencies
@@ -337,5 +346,49 @@ jobs:
           path: ${{ runner.temp }}/push-evidence/
           retention-days: 7
           if-no-files-found: warn
+
+  public-ci-gate:
+    name: public-ci-gate
+    if: ${{ always() }}
+    needs: [scope, backend, frontend, docs-and-compose, locked-api-integration, rclone-integration, push-gateway]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require ordinary CI and prevent private-job execution
+        env:
+          REPO_ID: ${{ github.event.repository.id }}
+          OWNER_ID: ${{ github.event.repository.owner.id }}
+          PRIVATE_REPO: ${{ github.event.repository.private }}
+          SCOPE_RESULT: ${{ needs.scope.result }}
+          BACKEND_RESULT: ${{ needs.backend.result }}
+          FRONTEND_RESULT: ${{ needs.frontend.result }}
+          DOCS_RESULT: ${{ needs.docs-and-compose.result }}
+          LOCKED_API_RESULT: ${{ needs.locked-api-integration.result }}
+          RCLONE_RESULT: ${{ needs.rclone-integration.result }}
+          GATEWAY_RESULT: ${{ needs.push-gateway.result }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REPOSITORY" != fdm91/xtrapec-server || "$REPO_ID" != 1492693106 || "$OWNER_ID" != 149594646 || "$PRIVATE_REPO" != false ]]; then
+            echo '::error::Unexpected repository identity or visibility'
+            exit 1
+          fi
+          case "$GITHUB_EVENT_NAME" in
+            pull_request|push|workflow_dispatch) ;;
+            *) echo '::error::Unexpected workflow event'; exit 1 ;;
+          esac
+          for key in SCOPE_RESULT BACKEND_RESULT FRONTEND_RESULT DOCS_RESULT; do
+            if [[ "${!key}" != success ]]; then
+              printf '::error::%s must succeed; got %s\n' "$key" "${!key}"
+              exit 1
+            fi
+          done
+          for key in LOCKED_API_RESULT RCLONE_RESULT GATEWAY_RESULT; do
+            if [[ "${!key}" != skipped ]]; then
+              printf '::error::%s must be skipped in public CI; got %s\n' "$key" "${!key}"
+              exit 1
+            fi
+          done
+          printf '%s\n' 'PASS_PUBLIC_CI_ONLY; release authorization remains separate'
 
 # CI checks do not replace full digest-bound QA or authorize publication.
