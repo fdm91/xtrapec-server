@@ -183,7 +183,9 @@ class PrepareTests(unittest.TestCase):
             plan = p.json_file(output / 'promotion-plan.json')
             self.assertEqual(plan['github_repository'], 'fdm91/xtrapec-server')
             self.assertEqual(plan['immutable_docker_destinations'], {
-                'fdm91/xtrapec-' + part + ':1.0.0': DIGESTS[part] for part in p.PARTS
+                'fdm91/xtrapec-' + part + ':1.0.0':
+                    'sha256:' + hashlib.sha256((stage / f'{part}.manifest.json').read_bytes()).hexdigest()
+                for part in p.PARTS
             })
             self.assertNotIn('api_alias_destination', plan)
             self.assertEqual(len((output / 'SHA256SUMS.txt').read_text().splitlines()), 14)
