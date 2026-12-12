@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, Response
 from pydantic import EmailStr
 from starlette.background import BackgroundTask
-from sqlalchemy import Text, and_, or_, select, func
+from sqlalchemy import Text, and_, or_, select, func, true
 from sqlalchemy.orm import Session as OrmSession, defer
 from app.database import get_db
 from app.dependencies import current_user, mailbox_permissions, need_mailbox, extra_permission, may_claim_unassigned
@@ -76,6 +76,8 @@ def may_view_message(db,user,msg):
 def statistics(user:User=Depends(current_user),db:OrmSession=Depends(get_db),from_date:str|None=None,to_date:str|None=None):
     from datetime import timedelta,date,time
     from app.services.installation import hidden_dashboard
+    if db.get_bind().dialect.name == 'postgresql':
+        db.connection().exec_driver_sql('SET LOCAL jit = off')
     today=datetime.now(timezone.utc).date()
     try:
         end=date.fromisoformat(to_date) if to_date else today
@@ -88,14 +90,44 @@ def statistics(user:User=Depends(current_user),db:OrmSession=Depends(get_db),fro
     q=_visibility_query(db,user).where(Message.received_at>=start,Message.received_at<stop,~Message.id.in_(select(PecReceipt.receipt_message_id)))
     if user.role=='admin':q=q.where(~Message.mailbox_id.in_(hidden_dashboard(user)))
     day=func.date(func.timezone('UTC',Message.received_at)) if db.bind.dialect.name=='postgresql' else func.date(Message.received_at)
-    rows=db.execute(q.with_only_columns(day,Message.direction,func.count()).group_by(day,Message.direction)).all()
+    if db.get_bind().dialect.name == 'postgresql':
+        from sqlalchemy import tuple_
+        # One authorized scan; grouping sets retain the original independent totals.
+        # mailbox_id is non-null on stored messages; a NULL here identifies day grouping.
+        result=db.execute(q.with_only_columns(day,Message.mailbox_id,Message.direction,func.count())
+            .group_by(func.grouping_sets(tuple_(day,Message.direction),tuple_(Message.mailbox_id,Message.direction)))).all()
+        rows=[(d,direction,n) for d,box_id,direction,n in result if box_id is None]
+        grouped=[(box_id,direction,n) for d,box_id,direction,n in result if box_id is not None]
+    else:
+        rows=db.execute(q.with_only_columns(day,Message.direction,func.count()).group_by(day,Message.direction)).all()
+        grouped=db.execute(q.with_only_columns(Message.mailbox_id,Message.direction,func.count()).group_by(Message.mailbox_id,Message.direction)).all()
     data={(str(d),direction):int(n) for d,direction,n in rows}
-    grouped=db.execute(q.with_only_columns(Message.mailbox_id,Message.direction,func.count()).group_by(Message.mailbox_id,Message.direction)).all()
     counts={}
     for box_id,direction,n in grouped:
         counts.setdefault(box_id,{'received':0,'sent':0})['received' if direction=='inbound' else 'sent']=int(n)
     names=dict(db.execute(select(Mailbox.id,Mailbox.name).where(Mailbox.id.in_(counts))).all())
     return {'days':[{'day':(begin+timedelta(days=i)).isoformat(),'received':data.get(((begin+timedelta(days=i)).isoformat(),'inbound'),0),'sent':data.get(((begin+timedelta(days=i)).isoformat(),'outbound'),0)} for i in range(span)],'mailboxes':[{'id':k,'name':names.get(k,k),**v} for k,v in counts.items()]}
+
+
+# Deep offset: reuse one exact ACL/filter scan for total and page keys.
+# Avoid this materialization for the usual first page and keyset traversal.
+DEEP_OFFSET_THRESHOLD = 10000
+
+
+def _deep_offset_page(db, query, limit, offset):
+    keys = (query.with_only_columns(Message.id, Message.received_at, maintain_column_froms=True)
+            .cte('authorized_keys').prefix_with('MATERIALIZED', dialect='postgresql'))
+    total = select(func.count().label('total')).select_from(keys).subquery()
+    page = (select(keys.c.id, keys.c.received_at)
+            .order_by(keys.c.received_at.desc(), keys.c.id.desc())
+            .limit(limit + 1).offset(offset).subquery())
+    # The total aggregate returns exactly one row even when no page exists.
+    # LEFT JOIN therefore preserves the exact total beyond the last page.
+    rows = db.execute(select(Message, total.c.total).select_from(total)
+        .outerjoin(page, true()).outerjoin(Message, Message.id == page.c.id)
+        .options(defer(Message.body_text), defer(Message.raw_path))
+        .order_by(page.c.received_at.desc(), page.c.id.desc())).all()
+    return rows[0][1], [message for message, _ in rows if message is not None]
 
 
 @router.get('')
@@ -109,6 +141,8 @@ def list_messages(mailbox_id: str | None = None, direction: str | None = None,
                   source: str | None = None, contact_email: EmailStr | None = None, dashboard: bool = False,
                   search_mode: str | None = None, cursor: str | None = None,
                   user: User = Depends(current_user), db: OrmSession = Depends(get_db)):
+    if db.get_bind().dialect.name == 'postgresql':
+        db.connection().exec_driver_sql('SET LOCAL jit = off')
     limit = min(max(limit, 1), 250)
     offset = min(max(offset, 0), 1000000)
     query = _visibility_query(db, user)
@@ -125,6 +159,8 @@ def list_messages(mailbox_id: str | None = None, direction: str | None = None,
     if direction in {'inbound', 'outbound'}:
         query = query.where(Message.direction == direction)
     if state == 'unassigned':
+        from app.services.installation import require_enterprise
+        require_enterprise(db)
         from app.services.assignments import unassigned_predicate, managed_controlled_scope
         query = query.where(Message.direction == 'inbound', Message.workflow_state == 'unmanaged',
                             Message.mailbox_id.in_(managed_controlled_scope(db,user)), unassigned_predicate(),
@@ -181,14 +217,21 @@ def list_messages(mailbox_id: str | None = None, direction: str | None = None,
     if any((sender and sender.strip(),recipient and recipient.strip(),subject and subject.strip(),query_text)):
         query=query.where(bounded_matches(db,query,Message,[Message.sender,Message.recipients,Message.subject,Message.body_text],lambda a,b,c,d:
             (not sender or contains(a,sender[:150])) and (not recipient or contains(b,recipient[:150])) and (not subject or contains(c,subject[:150])) and (not query_text or any(contains(x,query_text) for x in (a,b,c,d)))))
-    count = db.scalar(query.with_only_columns(func.count(),maintain_column_froms=True))
-    if cursor:
-        from app.services.search import cursor_predicate
-        try: query=query.where(cursor_predicate(cursor))
-        except ValueError: raise HTTPException(422,'Cursore non valido')
-        offset=0
-    messages = list(db.scalars(query.options(defer(Message.body_text),defer(Message.raw_path))
-        .order_by(Message.received_at.desc(),Message.id.desc()).limit(limit+1).offset(offset)))
+    if db.get_bind().dialect.name == 'postgresql' and not cursor and offset >= DEEP_OFFSET_THRESHOLD:
+        count, messages = _deep_offset_page(db, query, limit, offset)
+    else:
+        count = db.scalar(query.with_only_columns(func.count(),maintain_column_froms=True))
+        if cursor:
+            from app.services.search import cursor_predicate
+            try: query=query.where(cursor_predicate(cursor))
+            except ValueError: raise HTTPException(422,'Cursore non valido')
+            offset=0
+        # Late materialization: authorize and page narrow keys first, in the same SQL statement.
+        page = (query.with_only_columns(Message.id, Message.received_at, maintain_column_froms=True)
+            .order_by(Message.received_at.desc(), Message.id.desc()).limit(limit+1).offset(offset).subquery())
+        messages = list(db.scalars(select(Message).join(page, Message.id == page.c.id)
+            .options(defer(Message.body_text), defer(Message.raw_path))
+            .order_by(page.c.received_at.desc(), page.c.id.desc())))
     from app.services.search import encode_cursor
     next_cursor=encode_cursor(messages[limit-1]) if len(messages)>limit else None
     messages=messages[:limit]
@@ -458,6 +501,8 @@ class AssignmentRejectionIn(BaseModel):
 
 @router.post('/{message_id}/reject-assignment')
 def reject_assignment(message_id:str,payload:AssignmentRejectionIn,request:Request,user:User=Depends(current_user),db:OrmSession=Depends(get_db)):
+    from app.services.installation import require_enterprise
+    require_enterprise(db)
     from app.services.assignments import rejection_metadata,assignment_metadata,replace_assignments
     from app.services.reply_leases import locked_message,active_lease
     from app.models import MessageReplyLease
@@ -503,6 +548,13 @@ def require_message_write(db: OrmSession, user: User, msg: Message):
     return box
 
 
+def require_managed_confirmation(db, state, confirmed, note):
+    """Personal workflow requires no operator attestation; all other modes fail closed."""
+    from app.services.installation import mode
+    if state == 'managed' and mode(db) != 'private' and (not confirmed or not (note or '').strip()):
+        raise HTTPException(422, 'Conferma e nota operatore obbligatorie')
+
+
 def apply_message_state(db, msg, user, request, state, note=None):
     old = msg.workflow_state
     msg.workflow_state = state
@@ -516,7 +568,9 @@ def manage_after_reply(message_id:str,request:Request,user:User=Depends(current_
     if not msg:raise HTTPException(404,'Messaggio non trovato')
     require_message_write(db,user,msg)
     if msg.direction!='inbound' or not msg.replied_at or msg.workflow_state!='unmanaged':raise HTTPException(409,'Stato PEC cambiato: ricaricare il messaggio')
-    apply_message_state(db,msg,user,request,'managed','Conferma gestione dopo risposta SMTP')
+    from app.services.installation import mode
+    note = None if mode(db) == 'private' else 'Conferma gestione dopo risposta SMTP'
+    apply_message_state(db,msg,user,request,'managed',note)
     db.commit()
     return {'ok':True}
 
@@ -529,8 +583,7 @@ def set_state(message_id: str, payload: StateIn, request: Request,
     require_message_write(db, user, msg)
     if msg.direction != 'inbound':
         raise HTTPException(409, 'Lo stato operativo e previsto solo per le PEC ricevute')
-    if payload.state == 'managed' and (not payload.confirmed or not (payload.note or '').strip()):
-        raise HTTPException(422, 'Conferma e nota operatore obbligatorie')
+    require_managed_confirmation(db, payload.state, payload.confirmed, payload.note)
     apply_message_state(db, msg, user, request, payload.state, payload.note)
     db.commit()
     return current_message_outputs(db,[msg])[0]
@@ -557,6 +610,8 @@ def message_history(message_id: str, limit: int = 100, offset: int = 0,
 @router.post('/batch/actions')
 def batch_actions(payload: BatchActionIn, request: Request,
                   user: User = Depends(current_user), db: OrmSession = Depends(get_db)):
+    # Validate mode-specific policy before locking or mutating any message.
+    require_managed_confirmation(db, payload.action, payload.confirmed, payload.note)
     # Permission, receipt and label checks complete BEFORE the first write.
     locked = {m.id:m for m in db.scalars(select(Message).where(Message.id.in_(payload.message_ids)).order_by(Message.id).with_for_update().execution_options(populate_existing=True))}
     messages = [locked.get(mid) for mid in payload.message_ids]

@@ -192,7 +192,12 @@ def process_outbox(db, *, limit=20):
             if recovery:item.body=''
             db.commit()
             continue
-        body=item.body
+        subject, body = item.subject, item.body
+        if item.kind == 'new_mail':
+            # Render after the current ACL, recipient and channel preference checks.
+            # Do not persist the expanded notification or send it to the push relay.
+            from app.services.notifications import new_mail_copy
+            subject, body = new_mail_copy(msg, user.locale)
         if recovery:
             # Keep only ciphertext before claiming; clear the persistent code before SMTP.
             item.body=''
@@ -200,7 +205,7 @@ def process_outbox(db, *, limit=20):
         item.attempted_at = datetime.now(timezone.utc)
         db.commit()  # Unknown SMTP outcome MUST NOT cause an automatic retry.
         try:
-            send_email(config, item.to_address, item.subject, decrypt_secret(body) if recovery else body)
+            send_email(config, item.to_address, subject, decrypt_secret(body) if recovery else body)
             item.status = 'sent'
             sent += 1
         except Exception as exc:

@@ -1,5 +1,0 @@
-# XtraPEC 0.4.0-rc.2 — development / sviluppo
-
-IT: include RC1, composer testo/HTML con formattazione e anteprima sicura con firma, MIME alternativo, salvataggio e ripresa bozze HTML; assegnazione anche della posta inviata importata nelle caselle controllate; nuove PEC condivise con tutti i gruppi autorizzati del mittente, altrimenti private; risposte e inoltri limitati allo scope originale. Ricevute seguono ACL dell'invio, revoca membership rispettata. Migrazione additiva 026, nessuna nuova configurazione obbligatoria. Non distribuire: QA Docker/PG reale/SPA/PST e sicurezza pendenti. Design v2.15. Guide IT/EN nel portale sorgente.
-
-EN: includes RC1, plain/HTML source composer with formatting and secure preview with selected signature, alternative MIME and HTML draft roundtrip; assign imported controlled sent mail; ordinary new sends shared with eligible sender groups or private otherwise; replies/forwards limited to original scope. Receipts follow sent ACL; membership revocation honored. Additive migration 026; no new required configuration. Do not deploy: real Docker/PG/SPA/PST and security pending. Design v2.15. Bilingual guides in source docs.

@@ -122,6 +122,11 @@ export const searchSections:SearchSection[] = [
   },
   {
     "page": "customization",
+    "section": "Tema personale",
+    "labels": ["Grafica delle schede"]
+  },
+  {
+    "page": "customization",
     "section": "Tema della piattaforma",
     "labels": [],
     "adminOnly": true
@@ -154,6 +159,12 @@ export const searchSections:SearchSection[] = [
     "labels": [
       "Ruoli predefiniti e personalizzati"
     ]
+  },
+  {
+    "page": "mailboxes",
+    "section": "Conservazione PEC sul provider",
+    "adminOnly": true,
+    "labels": ["Cancella PEC dal server", "Giorni di conservazione sul server", "Ripristina PEC sul server", "Registro operazioni provider"]
   },
   {
     "page": "mailboxes",

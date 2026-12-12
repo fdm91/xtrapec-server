@@ -191,3 +191,46 @@ def test_mailbox_create_policy_validation():
                                   'initial_sync_cutoff_date': '2026-11-20'})
     assert MailboxIn.model_validate({**base, 'initial_sync_policy': 'until_date',
                                      'initial_sync_cutoff_date': '2026-11-20'}).initial_sync_cutoff_date == date(2026, 11, 20)
+
+
+
+@pytest.mark.parametrize('fault', ['metadata', 'body', 'truncated', 'search'])
+def test_incomplete_imap_response_retains_cursor_and_retries(db, fault):
+    class Incomplete(FakeImap):
+        def uid(self, command, *args):
+            status, data = super().uid(command, *args)
+            if command == 'search':
+                return (status, [None]) if fault == 'search' else (status, data)
+            if fault == 'metadata' and 'RFC822.SIZE' in args[1]:
+                return 'OK', [None]
+            if 'BODY.PEEK[]' in args[1]:
+                if fault == 'body':
+                    return 'OK', [None]
+                if fault == 'truncated':
+                    return 'OK', [(data[0][0], data[0][1][:-1]), b')']
+            return status, data
+
+    box = box_for(db, 'all')
+    source = {1: messages()[1], 2: messages()[2]}
+    with pytest.raises(RuntimeError, match='IMAP'):
+        run_sync(db, box, Incomplete(source, uidnext=3))
+    assert box.next_uid == 1
+    assert box.initial_sync_completed_at is None
+    assert db.query(Message).count() == 0
+    assert run_sync(db, box, FakeImap(source, uidnext=3)) == 2
+    assert {row.imap_uid for row in db.scalars(select(Message))} == {1, 2}
+
+
+def test_confirmed_expunge_during_body_fetch(db):
+    class Expunging(FakeImap):
+        def uid(self, command, *args):
+            if command == 'fetch' and args[0] == '1' and 'BODY.PEEK[]' in args[1]:
+                self.messages.pop(1)
+                return 'OK', [None]
+            return super().uid(command, *args)
+
+    box = box_for(db, 'all')
+    assert run_sync(db, box, Expunging({1: messages()[1], 2: messages()[2]}, uidnext=3)) == 1
+    assert {row.imap_uid for row in db.scalars(select(Message))} == {2}
+    assert box.next_uid == 3
+    assert box.initial_sync_completed_at is not None

@@ -9,8 +9,10 @@ concurrency:
   cancel-in-progress: false
 jobs:
   candidate:
+    # The hosted builder remains explicitly blocked in build_private_candidate.sh.
+    if: github.event.repository.private == true && github.event.repository.id == 1492693106 && github.event.repository.owner.id == 149594646 && github.repository == 'fdm91/xtrapec-server' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: Private repository and exact CI gate
         env:
@@ -20,15 +22,16 @@ jobs:
           set -euo pipefail
           test "$PRIVATE_REPO" = true
           test "$GITHUB_REF" = refs/heads/develop
-          test "$GITHUB_REPOSITORY" = fdm91github/xtrapec
+          test "$GITHUB_REPOSITORY" = fdm91/xtrapec-server
           test "$(gh run list -R "$GITHUB_REPOSITORY" --workflow ci.yaml --branch develop --commit "$GITHUB_SHA" --limit 20 --json conclusion,status --jq '[.[] | select(.status == "completed" and .conclusion == "success")] | length')" -ge 1
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - name: Build and smoke exact images in isolated runner
+      - name: Build, test, scan and archive exact images in isolated runner
         run: bash scripts/build_private_candidate.sh
       - name: Save candidate images and evidence privately
-        uses: actions/upload-artifact@v4
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: xtrapec-candidate-${{ github.sha }}-${{ github.run_id }}
           path: ${{ runner.temp }}/xtrapec-candidate/

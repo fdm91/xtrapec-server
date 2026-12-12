@@ -25,3 +25,63 @@ In enterprise mode a rejected assignment remains unmanaged and unassigned. In In
 
 ## Verification and upgrade
 Use synthetic data to check rejection, administrator/direct and group manager access, operator/Read Only denial, reassignment/clear, retention, IT/EN list and detail, hover/focus/tap and inert text. Retain 0.8.1 images and coherent backup; no DB, network, environment or key changes. Build and test from the separate new SOURCE; do not update Portainer or publish until required gates pass. Application rollback to 0.8.1 does not require schema downgrade if configuration/data remain compatible; evaluate backup and subsequent writes on incident. No Personal, website, demo or NPM changes. Publication and production remain blocked until all gates, including reviewed HTTPS documentation bound to exact commit/digests.
+
+## Preparazione della prima pubblicazione / First publication preparation
+
+IT: CI avviabile anche manualmente; il test isolato PWA ora verifica il testo generico IT/EN, la riservatezza del payload e il fallback. Nessuna modifica funzionale, di schema o di dipendenze.
+
+EN: CI can also be dispatched manually; the isolated PWA test now verifies generic IT/EN copy, payload privacy and fallback. No functional, schema or dependency changes.
+
+IT: corretto il percorso delle dipendenze TypeScript nei controlli CI dalla root, con verifica della versione del lockfile. Nessuna dipendenza aggiunta o modificata.
+
+EN: fixed TypeScript dependency resolution for root-level CI checks, with lockfile version verification. No added or changed dependencies.
+
+IT: smoke PostgreSQL CI con chiave temporanea valida per la migrazione 032; nessuna modifica alle migrazioni o alle protezioni crittografiche.
+
+EN: PostgreSQL CI smoke uses a valid ephemeral key for migration 032; migration chain and cryptographic protections unchanged.
+
+IT: controllo CI del footer basato sulla geometria effettiva e prova negativa, indipendente da `flex-end`/`flow-end`. CSS e runtime invariati.
+
+EN: CI footer check uses rendered geometry and a negative control, independently of `flex-end`/`flow-end`. CSS and runtime unchanged.
+
+IT: il test PWA reale usa un profilo Chromium temporaneo non in incognito e non ignora errori CDP. Nessuna modifica al service worker o al prodotto.
+
+EN: real PWA testing uses a disposable non-incognito Chromium profile and does not ignore CDP errors. Service worker and product unchanged.
+
+## Candidate container packaging / Packaging candidato
+
+IT: API Python 3.13 Alpine, UID/GID 10001 invariati, installer assente nel runtime; Web Nginx non-root, porta interna 8080 (host 8088 invariata); PostgreSQL 17 come postgres, senza gosu. Usare solo profili Compose corrispondenti alle immagini. Verificare volumi, permessi, backup/restore e proxy su clone; nessun chown automatico da root o pubblicazione anticipata. Schema 036 invariato.
+
+EN: Alpine Python 3.13 API, unchanged UID/GID 10001 and no runtime installer; unprivileged Nginx on internal 8080 (host default 8088 unchanged); PostgreSQL 17 runs as postgres without gosu. Use matching Compose and images, test volume permissions, recovery and proxy on an isolated clone. Schema 036 unchanged. No public or production approval.
+
+## Chiarimento legale (documentazione, 03/12/2026)
+
+Precisati l'indipendenza del progetto, l'assenza di affiliazione con marchi terzi, la fornitura senza garanzie nei limiti di legge e la distinzione tra licenza MIT del codice originale e licenze dei componenti terzi. Nessuna modifica funzionale, di schema, di dipendenze o di licenza; verifica delle condizioni di redistribuzione ancora necessaria prima della pubblicazione.
+
+## Legal clarification (documentation, 2026-12-03)
+
+Clarified project independence, no affiliation with third-party marks, provision without warranties within applicable legal limits, and the distinction between the MIT license of original code and third-party component licenses. No functional, schema, dependency or license change; redistribution compliance must still be verified before publication.
+
+## Raccolta licenze (documentazione, 03/12/2026)
+
+Predisposti testi upstream e avvisi preliminari in `LICENSES/` e `THIRD_PARTY_NOTICES.md` per la futura 0.8.3; licenza MIT originale invariata. Restano da verificare i testi delle dipendenze transitive e gli obblighi di redistribuzione e sorgenti corrispondenti. Nessuna modifica runtime o autorizzazione al rilascio.
+
+## License collection (documentation, 2026-12-03)
+
+Prepared upstream texts and preliminary notices in `LICENSES/` and `THIRD_PARTY_NOTICES.md` for the planned 0.8.3 release; original MIT license unchanged. Transitive dependency license texts, redistribution and corresponding-source duties remain to be verified. No runtime change or release approval.
+
+### Raccolta per 0.8.3 (03/12/2026)
+
+Acquisiti i testi root dei 238 moduli Go, le licenze dei sei pacchetti npm runtime e gli avvisi installati Python/Nginx. La raccolta versionata conserva 328 testi distinti e inventari con mapping a componenti/versioni. Il modulo LGPL-3.0 `cloudsoda/sddl` incorporato staticamente in rclone richiede sorgenti e istruzioni di ricompilazione/ricombinazione. La verifica di altri sorgenti corrispondenti e delle licenze native/di sistema resta da completare; raccolta non equivalente a conformità di redistribuzione. Nessuna modifica runtime.
+
+### Collection for 0.8.3 (2026-12-03)
+
+Collected root license texts of 238 Go modules, all six npm runtime package notices, and installed Python/Nginx notices. The versioned collection retains 328 distinct texts and component/version inventories. LGPL-3.0 `cloudsoda/sddl` statically linked into rclone requires corresponding source and rebuild/relink instructions. Other corresponding-source and native/system license obligations remain to be completed; collection is not redistribution approval. No runtime change.
+
+### Aggiornamento raccolta sorgenti e avvisi (04/12/2026)
+
+Per la candidata privata server 0.8.3 sono stati predisposti quattro archivi locali di sorgenti, relativi a 82 revisioni Alpine runtime/ereditate, 238 moduli Go collegati, ulteriori input Go di build e sorgenti Python/nativi selezionati. Superata la ricompilazione isolata di rclone con libreria LGPL-3.0 modificata. Un supplemento versionato conserva 504 testi originali (728 riferimenti) byte per byte; il testo MIT upstream esatto di http_ece 1.2.1 è incluso separatamente, gli avvisi et_xmlfile/openpyxl nel supplemento. Nessuna modifica runtime o release pubblica. Gli archivi e gli avvisi devono essere riconciliati con gli artefatti esatti della prima stable 1.0.0 e resi effettivamente accessibili ai destinatari ove richiesto; revisione degli avvisi nativi/embedded e consegna finale ancora aperte.
+
+### Source and notice collection update (2026-12-04)
+
+The 0.8.3 private server candidate now has four locally staged source archives covering 82 exact Alpine runtime/inherited recipe revisions, 238 linked Go modules, retained additional Go build inputs and selected Python/native sources. The isolated rclone rebuild with a modified LGPL-3.0 library passed. A versioned supplemental collection preserves 504 original notice files (728 references) byte-for-byte; the exact upstream http_ece 1.2.1 MIT text is included separately, and et_xmlfile/openpyxl notices are in the supplement. No runtime change or public release. The source archives and notices must be reconciled against the exact first stable 1.0.0 artifacts and actually made available to recipients where required; native/embedded notice review and release delivery remain open.

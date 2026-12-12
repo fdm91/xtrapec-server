@@ -9,12 +9,12 @@ from app.config import get_settings
 from app.database import SessionLocal
 from app.models import Message,DraftAttachment
 from app.services.pec_crypto import BINARY_PREFIX
-from app.services.storage import safe_path,decode_file,write_encrypted,mark_archive_ready,MARKER
+from app.services.storage import safe_path,decode_file,write_encrypted,mark_archive_ready,MARKER,OFFLINE_ARCHIVE_SCHEMAS
 
 
 def migrate(db,root,apply=False):
     root=Path(root).resolve()
-    if db.scalar(text('SELECT version_num FROM alembic_version'))not in ('032_pec_encryption','033_signature_audience','034_password_change_required','035_rule_runs','036_rule_run_reports'):raise RuntimeError('Migrate DB first')
+    if db.scalar(text('SELECT version_num FROM alembic_version'))not in OFFLINE_ARCHIVE_SCHEMAS:raise RuntimeError('Migrate DB first')
     refs={}
     for model,path,sha in ((Message,Message.raw_path,Message.eml_sha256),(DraftAttachment,DraftAttachment.stored_path,None)):
         cols=[path,model.size_bytes]+([sha] if sha is not None else [])

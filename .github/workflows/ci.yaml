@@ -1,14 +1,124 @@
 name: XtraPEC CI — tests, bilingual strings, documentation
 on:
+  workflow_dispatch:
   pull_request:
-    branches: [develop, stable]
+    branches: [develop, stable, 'release/**', 'fix/1.0.0-repository-urls']
   push:
-    branches: [develop, stable]
+    branches: [develop, stable, release-integration-083]
 permissions:
   contents: read
 jobs:
-  backend:
+  scope:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      focused: ${{ steps.scope.outputs.focused }}
+      local_native: ${{ steps.scope.outputs.local_native }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - id: scope
+        env:
+          BEFORE: ${{ github.event.before }}
+          PRIVATE_REPO: ${{ github.event.repository.private }}
+          REPO_ID: ${{ github.event.repository.id }}
+        run: |
+          if [ "$PRIVATE_REPO" != true ] || [ "$REPO_ID" != 1473774976 ]; then
+            echo focused=false >> "$GITHUB_OUTPUT"
+            echo local_native=false >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ -f scripts/native_crypto_083/scope-locked-api.py ]; then
+            python3 scripts/native_crypto_083/scope-locked-api.py
+          else
+            echo focused=false >> "$GITHUB_OUTPUT"
+          fi
+          if [ -f scripts/native_candidate_083/scope.py ]; then
+            python3 scripts/native_candidate_083/scope.py
+          else
+            echo local_native=false >> "$GITHUB_OUTPUT"
+          fi
+  locked-api-integration:
+    needs: scope
+    if: github.event.repository.private == true && github.event.repository.id == 1473774976 && github.event.repository.owner.id == 149594646 && github.repository == 'fdm91/xtrapec' && github.event_name != 'pull_request' && needs.scope.outputs.focused == 'true' && github.ref == 'refs/heads/release-integration-083'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Validate source and locked input regressions
+        run: |
+          sha256sum -c SOURCE_SHA256SUMS.txt >/dev/null
+          python3 -m unittest discover -s backend/psycopg-build -p 'test_*.py'
+          python3 -m unittest discover -s backend/rclone-build -p 'test_*.py'
+          bash -n backend/rclone-build/scan-runtime.sh
+          bash -n scripts/native_crypto_083/check-runtime.sh
+      - name: Retrieve exact original qualified input archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15360376456/zip" > "$RUNNER_TEMP/native-input-lock.zip"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15314219590/zip" > "$RUNNER_TEMP/rclone-qualified.zip"
+      - name: Compile locked psycopg C and test actual API runtime and QA
+        run: |
+          mkdir -p "$RUNNER_TEMP/locked-native-context"
+          python3 backend/psycopg-build/locked_inputs.py prepare "$RUNNER_TEMP/native-input-lock.zip" "$RUNNER_TEMP/locked-native-context/out"
+          python3 scripts/native_crypto_083/prepare-locked-api.py "$RUNNER_TEMP/rclone-qualified.zip" "$RUNNER_TEMP/locked-rclone-context" "$RUNNER_TEMP/rclone-integration"
+          export XTRAPEC_NATIVE_INPUTS_CONTEXT="$RUNNER_TEMP/locked-native-context"
+          export XTRAPEC_RCLONE_CONTEXT="$RUNNER_TEMP/locked-rclone-context"
+          bash backend/rclone-build/scan-runtime.sh
+          printf 'qualification=PASS_LOCKED_API_INTEGRATION_ONLY\nfull_native_rebuild=NOT_RUN\npublic_release=BLOCKED\n' > "$RUNNER_TEMP/rclone-integration/locked-api-result.txt"
+      - name: Preserve private API qualification evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: locked-api-integration-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/rclone-integration/
+          retention-days: 7
+          if-no-files-found: warn
+  rclone-integration:
+    needs: scope
+    if: github.event.repository.private == true && github.event.repository.id == 1473774976 && github.event.repository.owner.id == 149594646 && github.repository == 'fdm91/xtrapec' && github.event_name != 'pull_request' && needs.scope.outputs.focused != 'true' && needs.scope.outputs.local_native != 'true' && github.ref == 'refs/heads/release-integration-083'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Test build provenance and build integrated rclone source stage
+        run: |
+          python3 -m unittest discover -s backend/rclone-build -p 'test_*.py'
+          docker build --platform linux/amd64 --target rclone_build -t xtrapec-rclone-integration:ci backend
+          mkdir -p "$RUNNER_TEMP/rclone-integration"
+          id=$(docker create xtrapec-rclone-integration:ci)
+          docker cp "$id:/out/." "$RUNNER_TEMP/rclone-integration/"
+          docker rm "$id"
+          (cd "$RUNNER_TEMP/rclone-integration" && sha256sum -c SHA256SUMS)
+          chmod a+rx "$RUNNER_TEMP/rclone-integration/rclone"
+          base=$(sed -n 's/^ARG PYTHON_BASE=//p' backend/Dockerfile)
+          docker run --rm --platform linux/amd64 --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user 10001:10001 --tmpfs /tmp:rw,noexec,nosuid,nodev,size=33554432,mode=1777 --mount "type=bind,src=$RUNNER_TEMP/rclone-integration/rclone,dst=/usr/local/bin/rclone,readonly" --mount "type=bind,src=$PWD/backend/rclone-build/smoke.sh,dst=/smoke.sh,readonly" --entrypoint /bin/sh "$base" /smoke.sh
+      - name: Scan exact integrated API runtime
+        run: bash backend/rclone-build/scan-runtime.sh
+      - name: Retain private evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: rclone-integrated-private-evidence-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/rclone-integration/
+          retention-days: 7
+          if-no-files-found: warn
+  backend:
+    needs: scope
+    if: needs.scope.outputs.focused != 'true' && needs.scope.outputs.local_native != 'true'
+    runs-on: ubuntu-latest
+    env:
+      PSYCOPG_IMPL: c
     services:
       postgres:
         image: postgres:17-alpine
@@ -21,14 +131,22 @@ jobs:
           --health-cmd "pg_isready -U xtrapec -d xtrapec"
           --health-interval 5s --health-timeout 5s --health-retries 12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
+          persist-credentials: false
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: '3.13'
       - name: Install backend dependencies
-        run: pip install -r backend/requirements.txt -r backend/requirements-dev.txt
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential libpq-dev
+          sh backend/psycopg-build/build-wheel.sh "$RUNNER_TEMP/psycopg-wheelhouse"
+          (cd "$RUNNER_TEMP/psycopg-wheelhouse" && sha256sum -c SHA256SUMS)
+          python -m pip install "$RUNNER_TEMP"/psycopg-wheelhouse/psycopg_c-3.3.2-*.whl -r backend/requirements.txt -r backend/requirements-dev.txt
+          python -m pip check
+          python -c 'import psycopg,importlib.util as u; assert psycopg.pq.__impl__=="c"; assert psycopg.pq.__build_version__==psycopg.pq.version(); assert u.find_spec("psycopg_binary") is None'
       - name: Compile and run all tests
         env:
           DATABASE_URL: 'sqlite+pysqlite:///:memory:'
@@ -43,8 +161,13 @@ jobs:
         env:
           DATABASE_URL: postgresql+psycopg://xtrapec:ci-test-only@localhost:5432/xtrapec
         run: |
+          # Ephemeral key for this isolated test database only; never use installation secrets.
+          APP_ENCRYPTION_KEY="$(python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')"
+          printf '::add-mask::%s\n' "$APP_ENCRYPTION_KEY"
+          export APP_ENCRYPTION_KEY
+          python -c "from app.services.pec_crypto import key; assert len(key('aead')) == 32"
           alembic upgrade head
-          python -c "from sqlalchemy import create_engine,text; from app.config import get_settings; engine=create_engine(get_settings().database_url); v=engine.connect().execute(text('SELECT version_num FROM alembic_version')).scalar_one(); assert v == '036_rule_run_reports',v"
+          python -c "from sqlalchemy import create_engine,text; from app.config import get_settings; engine=create_engine(get_settings().database_url); v=engine.connect().execute(text('SELECT version_num FROM alembic_version')).scalar_one(); assert v == '038_provider_retention',v"
       - name: PostgreSQL worker lock and disconnect tests
         env:
           DATABASE_URL: 'sqlite+pysqlite:///:memory:'
@@ -52,18 +175,27 @@ jobs:
           XTRAPEC_TEST_PG_URL: postgresql+psycopg://xtrapec:ci-test-only@localhost:5432/xtrapec
         run: python -m pytest -q backend/tests/test_postgres_locks_030b24.py
   frontend:
+    needs: scope
+    if: needs.scope.outputs.focused != 'true' && needs.scope.outputs.local_native != 'true'
     runs-on: ubuntu-latest
+    env:
+      # Root-level CJS checks and Python-launched Node tests use the locked frontend dependencies.
+      NODE_PATH: ${{ github.workspace }}/frontend/node_modules
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
+          persist-credentials: false
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
       - name: Install pinned frontend dependencies
         working-directory: frontend
         run: |
           npm ci --no-audit --no-fund
+      - name: Verify root-level TypeScript resolution
+        run: |
+          node -e 'const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"); const root=path.resolve("frontend/node_modules/typescript"); assert.equal(fs.realpathSync(require.resolve("typescript/package.json")),fs.realpathSync(path.join(root,"package.json"))); assert.equal(require("typescript/package.json").version,require("./frontend/package-lock.json").packages["node_modules/typescript"].version); console.log("PASS: root checks resolve locked frontend TypeScript");'
       - name: Check Italian/English catalog and documentation
         run: |
           node scripts/check_i18n.cjs
@@ -79,7 +211,7 @@ jobs:
           node scripts/test_sidebar_search_040rc4.cjs
           node scripts/test_rules_081.cjs
           node scripts/test_assignment_rejection_082.cjs
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: '3.13'
       - name: Chromium computed-style regression
@@ -103,13 +235,27 @@ jobs:
   docs-and-compose:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: '3.13'
       - run: pip install 'mkdocs-material>=9,<10'
       - name: Build bilingual documentation
         run: mkdocs build --strict -f docs/mkdocs.yml -d "$RUNNER_TEMP/xtrapec-docs"
+      - name: Test packaging and fail-closed security gate
+        run: |
+          pip install PyYAML
+          python scripts/test_packaging_082.py
+          python3 -m unittest discover -s backend/psycopg-build -p 'test_*.py'
+          python scripts/test_candidate_security.py
+          if [ -d scripts/native_candidate_083 ]; then
+            python -m unittest discover -s scripts/native_candidate_083 -p 'test_*.py'
+            for f in scripts/native_candidate_083/*.sh; do bash -n "$f"; done
+            bash -n scripts/build_private_candidate.sh
+            sha256sum -c SOURCE_SHA256SUMS.txt >/dev/null
+          fi
       - name: Test candidate asset generator
         run: |
           pip install PyYAML
@@ -119,9 +265,131 @@ jobs:
         run: |
           docker compose --env-file .env.example -f compose.yaml config --quiet
           docker compose --env-file .env.example -f compose.prod.yaml config --quiet
-          for file in config/compose.portainer-*.yaml; do
-            docker compose --env-file .env.example -f "$file" config --quiet
-          done
+          docker compose --env-file .env.example -f release/first-public/templates/compose.integrated.yaml config --quiet
+          export EXTERNAL_POSTGRES_HOST=postgres.example.invalid
+          export EXTERNAL_POSTGRES_PASSWORD_FILE=/tmp/xtrapec-ci-db-password
+          export EXTERNAL_POSTGRES_CA_FILE=/tmp/xtrapec-ci-db-ca.pem
+          docker compose --env-file .env.example -f compose.external.yaml config --quiet
+          docker compose --env-file .env.example -f compose.external.prod.yaml config --quiet
+          docker compose --env-file .env.example -f release/first-public/templates/compose.external.yaml config --quiet
 
-# Full digest-bound candidate QA is executed on the build host with the exact beta30 baseline.
-# CI tests above do not replace the candidate runner or authorize publication.
+  push-gateway:
+    needs: scope
+    # Retain prototype qualification only in the canonical private repository.
+    if: github.event.repository.private == true && github.event.repository.id == 1492693106 && github.event.repository.owner.id == 149594646 && github.repository == 'fdm91/xtrapec-server' && github.event_name != 'pull_request' && needs.scope.outputs.focused != 'true' && needs.scope.outputs.local_native != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.13'
+      - name: Install gateway test dependencies
+        run: |
+          python -m pip install --only-binary=:all: -c push-gateway/constraints-amd64.txt -r push-gateway/requirements-dev.txt
+          python -m pip check
+      - name: Test gateway and real installation-adapter contract (synthetic provider)
+        env:
+          PYTHONPATH: push-gateway
+        run: |
+          python -m compileall -q push-gateway/gateway
+          python -m pytest -q push-gateway/tests
+      - name: Validate isolated gateway Compose
+        run: docker compose --env-file push-gateway/.env.example -f push-gateway/compose.yaml config --quiet
+      - name: Build private gateway image without credentials
+        run: |
+          docker build --platform linux/amd64 --target runtime --label "org.opencontainers.image.revision=$GITHUB_SHA" -t xtrapec-push-gateway:ci push-gateway
+          docker build --platform linux/amd64 --target qa --label "org.opencontainers.image.revision=$GITHUB_SHA" -t xtrapec-push-gateway:qa push-gateway
+          docker build --platform linux/amd64 --target dependencies -t xtrapec-push-gateway:deps push-gateway
+          layers(){ docker image inspect --format '{{join .RootFS.Layers ","}}' "$1"; }
+          common=$(layers xtrapec-push-gateway:deps)
+          [[ -n "$common" && $(layers xtrapec-push-gateway:ci) == "$common,"* && $(layers xtrapec-push-gateway:qa) == "$common,"* ]]
+          mkdir -p "$RUNNER_TEMP/push-evidence"
+          docker image inspect --format '{{.Id}}' xtrapec-push-gateway:ci > "$RUNNER_TEMP/push-evidence/image-id.txt"
+          docker run --rm --network none --read-only --entrypoint cat xtrapec-push-gateway:ci /app/dependencies.txt > "$RUNNER_TEMP/push-evidence/dependencies.txt"
+          cat "$RUNNER_TEMP/push-evidence/dependencies.txt"
+          docker run --rm --network none --read-only --entrypoint cat xtrapec-push-gateway:ci /app/crc32c-wheel.sha256 > "$RUNNER_TEMP/push-evidence/crc32c-wheel.sha256"
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint sh xtrapec-push-gateway:ci -ec 'test "$(id -u):$(id -g)" = 10001:10001; test -z "$(command -v gcc || true)"; test -z "$(command -v g++ || true)"; test -z "$(command -v make || true)"; apk info -vv; openssl version' > "$RUNNER_TEMP/push-evidence/apk-runtime.txt"
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint python xtrapec-push-gateway:ci -c 'import ssl,sqlite3,google_crc32c,grpc,importlib.util; from cryptography.hazmat.backends.openssl.backend import backend; assert google_crc32c.implementation=="c" and google_crc32c.value(b"123456789")==0xe3069283; assert all(importlib.util.find_spec(x) is None for x in ("pip","ensurepip","pytest","wheel")); print(ssl.OPENSSL_VERSION,backend.openssl_version_text(),sqlite3.sqlite_version,grpc.__version__)' > "$RUNNER_TEMP/push-evidence/python-runtime.txt"
+          docker run --rm --network none --read-only --entrypoint python xtrapec-push-gateway:ci -c 'import inspect,os,importlib.util; from gateway.api import app; from firebase_admin import app_check; assert os.getuid()==10001; assert "consume" in inspect.signature(app_check.verify_token).parameters; assert importlib.util.find_spec("pip") is None; assert not os.path.exists("/run/secrets/push_firebase_service_account"); assert not os.path.exists("/run/secrets/push_registry_key"); print("PASS: unprivileged runtime, App Check API and no embedded credentials")'
+      - name: Run gateway regressions in Alpine QA target
+        run: |
+          set -o pipefail
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777 \
+            -e PYTHONPATH=/app -v "$PWD/push-gateway/tests:/qa/push-gateway/tests:ro" \
+            -v "$PWD/backend/app/services/mobile_push_relay.py:/qa/backend/app/services/mobile_push_relay.py:ro" \
+            --entrypoint python xtrapec-push-gateway:qa -m pytest -q -p no:cacheprovider /qa/push-gateway/tests | tee "$RUNNER_TEMP/push-evidence/alpine-tests.txt"
+      - name: Scan exact gateway image and sources
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/push-scan"
+          evidence="$RUNNER_TEMP/push-evidence"
+          mkdir -p "$work" "$evidence"
+          curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 --retry 2 --max-time 300 https://github.com/aquasecurity/trivy/releases/download/v0.76.2/trivy_0.76.2_Linux-64bit.tar.gz -o "$work/trivy.tgz"
+          printf '%s  %s\n' bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf "$work/trivy.tgz" | sha256sum -c -
+          tar -xzf "$work/trivy.tgz" -C "$work" trivy
+          export TRIVY_CACHE_DIR="$work/cache"
+          scanner="$work/trivy"
+          "$scanner" --version > "$evidence/trivy-version.txt"
+          "$scanner" image --download-db-only --timeout 10m
+          docker save xtrapec-push-gateway:ci -o "$work/gateway.tar"
+          "$scanner" image --input "$work/gateway.tar" --scanners vuln,secret --ignorefile /dev/null --format json --output "$evidence/image-scan.json" --timeout 10m
+          "$scanner" fs --scanners secret,misconfig --ignorefile /dev/null --format json --output "$evidence/source-scan.json" --timeout 5m push-gateway
+          "$scanner" image --input "$work/gateway.tar" --format cyclonedx --output "$evidence/sbom.cdx.json" --timeout 10m
+          python push-gateway/check_scan.py "$evidence/image-scan.json" "$evidence/source-scan.json"
+      - name: Preserve private gateway evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: xtrapec-push-gateway-${{ github.sha }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/push-evidence/
+          retention-days: 7
+          if-no-files-found: warn
+
+  public-ci-gate:
+    name: public-ci-gate
+    if: ${{ always() }}
+    needs: [scope, backend, frontend, docs-and-compose, locked-api-integration, rclone-integration, push-gateway]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require ordinary CI and prevent private-job execution
+        env:
+          REPO_ID: ${{ github.event.repository.id }}
+          OWNER_ID: ${{ github.event.repository.owner.id }}
+          PRIVATE_REPO: ${{ github.event.repository.private }}
+          SCOPE_RESULT: ${{ needs.scope.result }}
+          BACKEND_RESULT: ${{ needs.backend.result }}
+          FRONTEND_RESULT: ${{ needs.frontend.result }}
+          DOCS_RESULT: ${{ needs.docs-and-compose.result }}
+          LOCKED_API_RESULT: ${{ needs.locked-api-integration.result }}
+          RCLONE_RESULT: ${{ needs.rclone-integration.result }}
+          GATEWAY_RESULT: ${{ needs.push-gateway.result }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REPOSITORY" != fdm91/xtrapec-server || "$REPO_ID" != 1492693106 || "$OWNER_ID" != 149594646 || "$PRIVATE_REPO" != false ]]; then
+            echo '::error::Unexpected repository identity or visibility'
+            exit 1
+          fi
+          case "$GITHUB_EVENT_NAME" in
+            pull_request|push|workflow_dispatch) ;;
+            *) echo '::error::Unexpected workflow event'; exit 1 ;;
+          esac
+          for key in SCOPE_RESULT BACKEND_RESULT FRONTEND_RESULT DOCS_RESULT; do
+            if [[ "${!key}" != success ]]; then
+              printf '::error::%s must succeed; got %s\n' "$key" "${!key}"
+              exit 1
+            fi
+          done
+          for key in LOCKED_API_RESULT RCLONE_RESULT GATEWAY_RESULT; do
+            if [[ "${!key}" != skipped ]]; then
+              printf '::error::%s must be skipped in public CI; got %s\n' "$key" "${!key}"
+              exit 1
+            fi
+          done
+          printf '%s\n' 'PASS_PUBLIC_CI_ONLY; release authorization remains separate'
+
+# CI checks do not replace full digest-bound QA or authorize publication.

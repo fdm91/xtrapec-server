@@ -1,158 +1,94 @@
-> **RC6 (development):** [Rules, search, notifications and account recovery](account-recovery-040rc6.md). Schema 029, guarded recovery, public release not approved. Older conflicting instructions are historical.
+# API and tokens
 
-> **RC4 development:** see [0.4.0-rc.4 acceptance fixes](acceptance-fixes-040rc4.md) for effective assignments, focused dialogs, historical replies and settings search. Schema 027 unchanged; not approved for distribution. Earlier notices are historical.
+**XtraPEC 1.0.0:** native Android push is unavailable. Do not install or configure a gateway; the central relay is not contacted. Optional self-hosted configuration is planned for 1.1.0. Browser Web Push, in-app notifications, email and passkeys do not depend on this channel. References to contract 2 and the 0.8.3 candidates below are historical, not activation instructions for 1.0.0.
 
-> **Current 0.4.0-rc.1:** [development source, collaboration and PST](collaboration-040rc1.md). Do not deploy. RC2 publication paused; older instructions historical. Synthetic demo before stable.
+## Integrate with least privilege
 
-> **Current status — 0.3.0-rc.2 release candidate, not stable:** beta.30 agreed checks passed 11/11; fresh RC1 QA, security review and approval required. See [updates and compatibility](upgrades-rc1.md). Prior version instructions are historical.
+From admin token management create dedicated credentials, restrict scope/mailboxes, set expiry if supported, store in secret manager. Never put token in URLs, logs or public scripts. See [endpoint reference](endpoints.md) and instance OpenAPI if exposed/authorized. Do not infer that a UI route accepts tokens. Current bearer scope is restricted by backend policy; do not use historical write scopes. Test successful access and denial on unrelated mailbox. Handle 401/403/404 and pagination; for 429/5xx back off without blindly retrying non-idempotent requests. Revoke token when integration ends.
 
-## Beta.25 — Notifications and log policy
 
-GET `/api/v1/notifications?offset=0&limit=25` returns `items,total,unread`, page size 1–100. DELETE `/api/v1/notifications/{id}` (404 if not owned/visible), DELETE `/api/v1/notifications` (count), POST `/api/v1/notifications/read-all` (count). DB ACL before paging, logical in-app dismissal, CSRF; no queue deletion. Admin GET/PUT `/api/v1/log-policy`, POST `/api/v1/log-policy/test` (CSRF for writes): `retention_days` 0 or 184..36500, `enabled`, `host`, `port`, `transport` tls/tcp. Destination change with backlog 409; transport probe only. `/operations/health` adds `log_delivery`, keeps legacy database API field without GUI tile.
+## Version-specific reference
+Instance exposes `GET /api/health`, OpenAPI UI `/api/docs` and schema `/api/openapi.json`; consult the selected installed version. Routes are under `/api/v1`. The source [endpoint inventory](endpoints.md) does not replace runtime OpenAPI or imply anonymous access. Never log real tokens or cookies. Session APIs require authentication, CSRF for mutations and ACL; do not reuse browser cookies as integration credentials.
 
-> **0.3.0-beta.24 — Development preview.** PATCH /mailboxes/{id} with active only for dedicated action; before/after audit. GET/PUT /platform-extras do not expose or accept donation_url (422 if supplied). Admin POST /platform-extras/reputation-test accepts reputation_enabled, reputation_allow, reputation_block, sender and returns decision/match without mutation. Receipt check revalidates stored EML hash; ACL unchanged.
+## External tokens (Enterprise)
+In Administration > Integrations create token limited to mailbox and scope, store the one-time value in a secret manager and revoke when unused. `Authorization: Bearer <TOKEN>` on HTTPS only. Since 0.6.0 tokens **cannot read or download PEC content** even though historical detail/EML/attachment routes exist. Test supported external operations with minimal token and test mailbox; mutations return minimal outcomes/metadata and never elevate ACL. Scopes `read` and `download` are denied (403), including label and rule lists requiring `read`. Authorized active mailbox metadata can be listed. Scope `send`: new PEC only, not reply or forward; scope `manage`: management operations supported by the backend. Creator must remain an active, non-disabled admin with no pending password change. Default expiry 90 days, configurable from 1 to 365. Private mode disables token integrations.
 
----
+```bash
+# Replace with a lab host and token; never store real token in command history
+curl -fsS -H "Authorization: Bearer $XTRAPEC_TOKEN"   https://pec.example.invalid/api/v1/external/mailboxes
+```
 
-> **0.3.0-beta.23 — Development preview.** Beta.23: personal acknowledgement endpoint removed, historic rows retained. Admin GET/PUT `/client-ip/settings`, POST `/client-ip/test`, GET/PUT `/platform-extras`; GET `/bulk-campaigns/availability`; POST `/browser-push/dismiss-prompt`; PATCH `/access-groups/{id}`, GET members and paginated summary. Disabled mailboxes denied by API; receipt verification returns historical/evidence_time, not exact signing time.
+Handle 401/403, validation 422, conflicts 409, pagination and limits. Never blindly retry sends or non-idempotent actions. Resolve access errors with least privilege, not unrestricted admin tokens. Update clients and test contracts before schema upgrades.
 
----
+## Parameters — TokenIn
 
-> **Beta.22 (development preview)** — Personal Security, sessions and sign-in email, unified route titles, hover help and shared spacing. Schema 020. Full acceptance and RC1 gates remain open. Older sections are historical.
+Request contract reference, not necessarily UI labels. Defaults are request model defaults; saved values, UI and cross-field validators may impose additional conditions. Do not use internal APIs to bypass confirmations or permissions.
 
-GET /api/v1/auth/login-options (public, no-store) returns remember_enabled and remember_default. POST /auth/login accepts boolean remember_me; challenge preserves choice and server checks policy again. Admin GET/PUT /auth/session-policy: duration_minutes integer 1–43200, remember_enabled, remember_default (requires enabled). GET /auth/sessions?offset=0&limit=20 (max 100) returns items/total of own unexpired sessions with no secrets. DELETE /auth/sessions/{id} revokes another owned session only (404 foreign, 409 current); POST /auth/sessions/revoke-others revokes others and login challenges. Authenticated writes require CSRF. Use logout for current. Audit auth.session_policy_changed/auth.session_revoked/auth.sessions_revoked.
+| Parameter | Type / values | Schema default | Declared constraints | Meaning |
+|---|---|---|---|---|
+| `label` | `str` | `Required` | `min_length=1, max_length=120` | Recognizable token/factor label, not secret value. |
+| `mailbox_ids` | `list[str]` | `Required` | `min_length=1, max_length=100` | Authorized/associated mailbox list, verify scope. |
+| `scopes` | `list[Literal['read', 'download', 'send', 'manage']]` | `Required` | `min_length=1, max_length=4` | Requested token scopes; check actual supported endpoint limits. |
+| `expires_in_days` | `int` | `90` | `ge=1, le=365` | Token lifetime in days; prefer shortest necessary and revoke when unused. |
 
----
+## Operational references
 
-> **Beta.19 update:** [theme, integrations, campaigns and test limits](integrations-030b19.md). Conflicting descriptions of previous betas are historical.
+[API request models](api-models.md) · [Administrative controls and field index](parameter-index.md)
 
-> Beta.21 (development preview): [Administration, monitoring and reliability](administration-030b21.md). Design Policy v2.5, optional secondary LDAP with TCP failover, automatic snapshot monitoring, sampled audit and external checkpoint, no-replay reconciliation and new PEC rule conditions. Additive schema 019. Real validation, historical trust, single-worker restriction and RC1 gates remain.
+## Integrate incrementally and verify contract
 
+Define use case, Business mode and actually required mailboxes. Check [endpoint reference](endpoints.md) for routes supporting intended authentication. Do not confuse GUI APIs with external token APIs: administrative token is not browser session and does not automatically enable PEC read/download. Create least-scope test token, store secret once in vault and never put it in logs/URL. First test permitted read request with authorized client and inspect status/response; then out-of-scope mailbox and unsupported route, both must be denied. If desired function is unavailable in external contract, do not automate with admin credentials/cookies. Record version, endpoint, minimal payload, error/timeout handling and revocation. Never repeat mutating send request on timeout; reconcile outcome. Revoke test token afterward and verify denial; rotate compromised tokens and review audit.
 
-**0.3.0-beta.20 update (development preview):** [Reliability, performance and settings](reliability-030b20.md). Flat settings/direct LDAP; PostgreSQL indexes and word search, API cursors, operations/HMAC audit, worker guard, exact MIME and receipt reconciliation. Optional current-time CA/CRL checks, not historical/legal validation. Synthetic SQLite benchmark only; real provider/PG, tracked lockfile/build, restore and security assessment remain RC1 gates. Older sections describe historical releases.
+## Response fields and reports in 0.8.2 REV2
 
+`GET /api/v1/messages` and `GET /api/v1/messages/{message_id}` return `can_reject_assignment` for the effective identity and may include `assignment_rejection` with `actor` (string/null) and `reason` (string, 1–1000 characters). The second field is omitted for ineligible messages or unauthorized readers. Absence does not prove no historical rejection exists. Existing `POST /api/v1/messages/{message_id}/reject-assignment` requires session, CSRF and ACL; it is not an external token capability.
 
-> **Beta.16 — current update:** Mailbox-role endpoints, grant role_id/download/workflow, cache revocation and external manage scope. PEC read_filter returns 422; use state. [Full guide](identity-roles-030b16.md).
+`GET /api/v1/workflow/mailboxes/{box_id}/rule-runs/{run_id}/report.xlsx?lang=en` (or `it`, default) returns XLSX to an authorized owner of a confirmed terminal job. 409 if unavailable; do not fabricate a report; revoked rights deny access. New status fields: `total` (integer/null legacy), `confirmed_at` (timestamp/null), `failed_count` (integer), `error_code` (string/null), `report_available` (boolean). See [historical runs](rule-executions.md) and [rejection](assignment-rejection.md).
 
-### Beta.13 folder/archive endpoints
 
-## Beta.14 endpoints — labels and filtering
+## Android push in 1.0.0
 
-`PATCH /workflow/mailboxes/{box_id}/labels/{label_id}` changes color (`#RRGGBB`) with manager privileges. `POST /mailboxes/{box_id}/folders/{folder_id}/labels/reconcile` returns `renamed`, `linked` and `collision` for bounded label reconciliation. `GET /messages` adds `label_id`, `label_state=with|without`, `sender`, `recipient`, `subject`, `source=xtrapec|provider`. `GET /drafts` adds `mailbox_id`, `q`, `attachments=with|without`; `GET /bulk-campaigns` adds `q`, `status` and `mailbox_id`. Authorization is evaluated before SQL pagination.
+`GET /api/v1/mobile/capabilities` retains `push: false` and compatibility field `push_contract: 2`; authenticated `GET /api/v1/mobile/push-status` returns `{"contract":2,"push":false}`. Valid registrations are rejected with HTTP 503; authentication, CSRF and validation remain mandatory. Authorized push previews return `{"items":[]}` and no new Android jobs are queued. The worker suppresses existing unexpired pending jobs without decrypting grants or contacting a gateway. Local unregistration remains available. No change to schema, browser Web Push, email, passkeys or in-app notifications.
 
-Admin folder discovery: `POST /mailboxes/imap/discover`, `GET /mailboxes/{id}/discover`; independent archive configuration: `GET/PUT/PATCH /mailboxes/{id}/archive`, `GET /mailboxes/{id}/archive/discover`, `POST /mailboxes/{id}/archive/folders`. Archives are IMAP only and scoped one-to-one.
+## Android 0.8.3
 
-### API 0.3.0-beta.12 — quota and email preferences
+New /api/v1/mobile/capabilities, /push-status and PUT/DELETE /devices/current routes. Local legacy discovery false with push_contract 2; authenticated session, CSRF for mutations, gateway-verified opaque grant and binding. No raw FCM token, impersonation or arbitrary send API. Full contract, shapes and errors in [0.8.3 notes](release-notes.md).
 
-- `POST /api/v1/mailboxes/quota/refresh` (admin + CSRF) enqueues bounded IMAP checks; `GET /api/v1/mailboxes/quota/summary` is admin-only and `/quota/visible` returns permitted mailbox snapshots.
-- `GET /api/v1/notifications/email-preferences` reads user/email channel flags and mailbox overrides; `PUT /api/v1/notifications/email-preferences` sets independent personal flags for new mail, assignments, sync errors and quota warnings. `PUT /api/v1/notifications/email-preferences/mailboxes/{box_id}` sets `new_mail` and `assigned` only for authorized mailboxes. Effective admin-side SMTP availability always overrides user flags.
-- `POST /api/v1/notifications/read-all` marks currently visible authorized notifications as read.
-- `GET /api/v1/auth/policies/users/{user_id}/effective` (admin-only) reveals the computed global/user/group strong-auth requirement and admin floor.
-- Additive schema `012_email_preferences_quota_jobs`: per-user and per-mailbox email prefs, scoped outbox IDs, notification visibility and quota refresh states. No PEC EML/IMAP cursor rewrites.
+## Android passkey discovery (0.8.3 candidate)
 
+Public no-store `GET /api/v1/mobile/capabilities`: contract 1, push=false, push_contract=2 unchanged. Passkey=false without valid association; when enabled, passkey=true and additional passkey_package and passkey_fingerprint fields (colon-separated public SHA-256 fingerprint). `GET /.well-known/assetlinks.json` returns a DAL JSON array with get_login_creds relation and one identity, or 404. Discovery Host must match configured RP; no client header authorizes a signature. Existing register/login options and verify endpoints accept the web origin or the exact Android origin derived from the configured certificate; all other WebAuthn checks and policies remain unchanged. Discovery issues no session or grant. See [Mobile](mobile.md).
 
----
+## Personal PEC handling (1.0.0 development)
 
-> **Beta.11 endpoints:** `can_bulk_send` in mailbox user/group grant payloads; independent `send` plus `bulk_send` authorization on `/bulk-campaigns`, POST `/contacts/resolve` private user contacts (max 250), GET `/mailboxes/quota/visible` limited to readable mailboxes.
+`PATCH /api/v1/messages/{id}/state` with `{"state":"managed"}` and `POST /api/v1/messages/batch/actions` with `{"message_ids":["id"],"action":"managed"}` are valid in `private` mode without `note` or `confirmed`. In Enterprise and unknown modes the server still requires `confirmed:true` and a nonblank `note` for `managed` (422). Persisted installation mode is enforced server-side, not supplied by the client. All ACLs, CSRF, batch atomicity, receipt and outbound exclusions remain. In Personal, `state=unassigned` and assignment rejection are denied; available draft-sharing groups are empty and group sharing is forbidden. `manage-after-reply` remains compatible but is not called automatically by the Personal frontend.
 
-## Beta.10 API — bulk campaigns and strong-auth policies
+### IMAP and SMTP reliability
 
-Bulk campaigns expose `/api/v1/bulk-campaigns` with `settings`, `preview`, `start`, `pause`, `cancel` and per-campaign `export.csv`. Admin policy routes: `GET/PUT /api/v1/auth/policies`, `PUT /api/v1/auth/policies/users/{id}`, `PUT /api/v1/auth/policies/groups/{id}`. Backend enforces mailbox permissions, admin role and CSRF. See [Campaigns](bulk-campaigns-030b10.md) and [Policies](strong-auth-policies-030b10.md).
+- Incomplete or ambiguous FETCH responses and EML size mismatches against RFC822.SIZE do not advance the IMAP cursor; import resumes at the same UID. A missing UID is skipped only after an exact search confirms its absence. This also applies to additional and archive folders.
+- The send response includes `smtp_refused_count`, the number of recipients refused by the SMTP server; this is not a PEC delivery receipt. The UI distinguishes partial from complete SMTP submissions and advises checking outcomes before retrying, with no automatic resends.
 
-> **0.3.0-beta.9 development update (24 November 2026):** opt-in read-only IMAP Sent/archives, multiple user/group assignments, independent system SMTP alerts, quotas and LDAP safeguards are implemented in source. See [Enterprise operations](enterprise-operations-030b9.md) for API, safety and limitations. **Not deployed; live integration tests pending.** Previous sections document earlier releases.
+### Draft concurrency
 
-# API reference
+Editing, deletion, attachments and sending serialize operations on the draft row after reply-lock checks. A revision changed during the request returns HTTP 409 without SMTP submission; reload the draft. Adding or removing attachments updates its revision. An error after claiming a send retains the conservative `uncertain` outcome, without automatic retries.
 
-**0.3.0-beta.3 preview:** clickable Overview counters, server pagination, email recipient chips, large attachments (20 MB each/100 MB total), nested rules, TOTP MFA and WebAuthn passkeys pending live HTTPS verification. [Read the beta 2 guide](beta-2-updates.md).
 
-The live OpenAPI definition is at `/api/openapi.json`; interactive API docs at `/api/docs`. Session authentication requires CSRF for mutative actions. Administrative API tokens under `/api/v1/external/*` use Bearer authentication and per-mailbox scopes.
+### Query performance — private development qualification (2026-12-05)
 
-Message listing (`GET /api/v1/messages`) accepts `direction`, `mailbox_id`, `q` (subject/sender/recipients/indexed body), `state` (workflow), `delivery_status` when direction is outbound, `from_date` and `to_date` (YYYY-MM-DD, inclusive in Europe/Rome), `read_filter` (`read`/`unread`), and `include_receipts` (defaults to false for inbound). All filters operate server-side before count/pagination and respect mailbox-level access.
+The message list, mailbox summary and statistics disable PostgreSQL JIT only within their current transaction. The ordered message page selects authorized narrow ID/timestamp keys before loading the page in the same SQL statement; exact totals, filters, cursor/offset and ACLs are unchanged. PostgreSQL statistics compute the existing daily and mailbox aggregates with grouping sets; SQLite retains its separate aggregations. No global database setting, new dependency, schema migration, endpoint, user-facing string or permission change. The two mode-specific regression cases must pass on both SQLite and isolated PostgreSQL over verified TLS. The 500,000-message benchmark must be repeated with the original correctness and p95 budgets; performance acceptance is not yet established. No publication or production deployment is approved.
 
-`GET /api/v1/messages/{id}` includes `is_pec_transport`, `original_subject`, `original_sender`, `original_recipients`, `original_cc` and the display `body_text`. Original transport EML and attachments can be downloaded from the existing audited endpoints. No schema changes are required for 0.3.0-beta.1. See the Italian API reference for the full list of previously available operations.
 
+New PEC notifications: localized sender/subject email and authenticated Android previews `GET /api/v1/mobile/notification-previews` (no PEC metadata in gateway). See [Notifications](notifications.md) and [Mobile](mobile.md); Android client and runtime QA remain pending.
 
-## Beta.4 — identity API
 
-New admin resources `/api/v1/access-groups`, `/api/v1/access-groups/{id}/members/{user_id}`, `/api/v1/access-groups/{id}/mailboxes`, `/api/v1/ldap/settings` and `/api/v1/ldap/sync`. CSRF and completed MFA are required for admin writes.
+### Card artwork
 
-## Beta.5 API
+Aurora is the default artwork for summary and mailbox cards: five static curves derived from Android geometry. Under Personalization → Personal theme choose Aurora, Bubbles, No theme (previous appearance), or Eclipse, then Save artwork. This personal choice is independent of colors and light/dark/system appearance; an enforced administrator theme uses Aurora. Preview is isolated. The preference does not change PEC data, schema or permissions. Authenticated `GET/PUT /api/v1/branding/card-motif` (PUT with `motif`: `aurora`, `bubbles`, `none`, `eclipse`; response `motif`, `forced`). CSRF-protected write, 403 when enforced, 422 for invalid values. The previous palette contract is unchanged.
 
-`PATCH /api/v1/messages/{id}/state` requires confirmation and a note for managed status; `POST /api/v1/messages/batch/actions` validates all selected messages; `GET /api/v1/messages/{id}/history` returns authorized event history. Shared labels use mailbox mappings.
 
-## Beta.6 - new APIs
+### Deep pagination optimization
 
-`GET /api/v1/messages/{id}/conversation` returns accessible normalized-subject matches across Inbox/Sent. `POST /api/v1/messages/batch/actions` accepts 1-250 records subject to permissions and required notes. `GET /api/v1/audit/export.csv` supports `user_id`, `message_id` and repeated `mailbox_ids` (up to 100). Grant list endpoints support search/pagination and explicit revocation. Sanitized `body_html` may appear in message details.
+For PostgreSQL offsets of 10,000 or more without a cursor, the exact count and page reuse a materialized CTE of authorized keys only (ID and timestamp). ACL, filters, ordering, exact total beyond the last page and limit remain unchanged. First pages, cursors and SQLite retain the previous path. Latency must be re-qualified on the candidate with the canonical 500,000-message benchmark; no budget is relaxed.
 
-## Beta.7 — selected EML ZIP export
+## Administrative provider retention API (private 0.8.3 candidate)
 
-`POST /api/v1/messages/export/eml.zip` uses an authenticated session and CSRF header with JSON `{"message_ids":["<UUID>","<UUID>"]}` (1–50 unique IDs). All messages are read-authorized before any ZIP is assembled; 403 for any unauthorized message, 404 for missing originals, 413 above 100 MiB uncompressed, 422 for invalid input. Returns a ZIP of original EMLs, `Cache-Control: no-store`, with per-file and aggregate download audit; does not modify IMAP flags or original files.
-
-
-## Beta.15 — Personalization and Design Policy
-
-Authenticated `GET /api/v1/branding` returns `{revision: string|null}`; `GET /api/v1/branding/logo` returns PNG or 404. Admin+CSRF `PUT /api/v1/branding` accepts JSON `image_base64`; `DELETE /api/v1/branding` restores original. Static raster only; 1 MiB, 1600×600. Audit actions `branding.logo_updated` and `branding.logo_reset`.
-
-
-> **Beta.17 — Mobile/PWA:** responsive record cards at <=768 CSS px, shared collapsible filters with 16 px separation, HTTPS online-only PWA, official icon, default touch zoom restriction with local accessibility preference. No API/ACL/schema changes. See [mobile guide](mobile-pwa-030b17.md) and QA; full build and device verification pending.
-
-
-- [Advanced PEC and theme API](advanced-pec-030b18.md)
-
-## Beta.26 update — Selective backup and recovery
-
-Integrated Administration backup/restore with 12 categories, local/remote destinations, scheduling, retention and monitoring; disabled by default. Restore only to isolated clone with recent MFA/passkey and compatibility checks, no replay. Separate encryption/recovery key; preserve app key, independent external copies and native backups. Actual provider, PostgreSQL and DR tests remain required. [Full guide](backup-restore-030b26.md).
-
-
-**Beta.29:** see [Hardening, acceptance and disaster recovery](security-hardening-030b29.md). No PEC workflow change; QA candidate not approved for deployment.
-
-## Beta.30 update
-
-[External PostgreSQL, version information and host storage monitoring](features-030b30.md). QA candidate, do not distribute; additive schema 024, security gate remains blocked.
-`GET /api/v1/release` reads metadata/cache; `POST /api/v1/release/check` requires completed session and CSRF. Admin `GET /api/v1/operations/health` includes host_storage with state, checked_at, filesystems, unavailable_roles and database_mode. No configuration mutation.
-
-
-**0.4.0-rc.2 (development):** [HTML composition, sent visibility, receipts, API and upgrade](composition-visibility-040rc2.md). No approved deployment or publication.
-
-[Impersonation endpoints](impersonation-040rc3.md) require a valid admin session, CSRF, fresh strong proof, explicit context and a read-only allowlist.
-
-
-> RC5 (development): permanent first-run mode, private mailbox ACLs, migration 028, contact conversations and All default. See [RC5](installation-modes-040rc5.md).
-
-
-> 0.6.0: see [Changes 0.6.0](changes-060.md) for new policies, encryption, API compatibility and mandatory migration.
-
-
-## 0.7.0 update
-
-See [0.7.0 changes](changes-070.md) for compact lists, mailbox signature distribution, fresh administrative proof and encrypted backup compatibility.
-
-
-### 0.7.1: restricted sessions and signatures
-
-Authentication responses expose `password_change_required`. When true, workspace APIs return 403; `POST /api/v1/auth/password` requires CSRF, completed MFA and a different `new_password`. Signature selection GET returns null default_id when forced_id exists; PUT returns 403. Administrative mutations still require fresh bound proof.
-
-
-## 0.8.0 update
-
-See [rules, LDAP, assignments and compatibility](changes-080.md) for new behavior and acceptance limits.
-
-`POST /api/v1/ldap/test` (admin), `POST /api/v1/messages/{id}/reject-assignment` (`{"reason":"..."}`), `POST /api/v1/workflow/mailboxes/{box}/rules/{rule}/preview` (`{"include_processed":false}`), `GET /api/v1/workflow/mailboxes/{box}/rule-runs/latest`, `POST /api/v1/workflow/mailboxes/{box}/rule-runs/{id}/confirm` (`{"expected_count":123}`), `POST /api/v1/workflow/mailboxes/{box}/rule-runs/{id}/cancel`. Existing UI session/CSRF/ACL, mailbox and owner scoped; preview/confirm HTTP 202, stale plan/count 409, unauthorized 403/404. Rule `stop_processing` bool default false and message `can_reject_assignment` bool. No new external token capability.
-
-
-## 0.8.1 update
-
-
-Existing `/api/v1/workflow/mailboxes/{box_id}/rules/{rule_id}/preview`, `/rule-runs/latest`, `/rule-runs/{run_id}/confirm` and `/cancel` (relative to mailbox) retain their contract. Additional fields: `total` (integer or null for legacy), `confirmed_at` (timestamp/null), `failed_count` (integer), `error_code` (code/null), `report_available` (boolean). New GET `/api/v1/workflow/mailboxes/{box_id}/rule-runs/{run_id}/report.xlsx?lang=it|en` (default it), session and run authorization; 409 if unavailable. `completed` with failures means completed with errors; `failed` indicates job stopped. No automatic replay. Additive `036_rule_run_reports` from `035_rule_runs`: four columns and `rule_run_results` table; no PEC rewrite. App backups accept compatible schema 035 and exclude transient jobs/reports, which are cleared on restore. Coherent physical backups include jobs. Finish/cancel active runs before freezing. No automatic downgrade; restore coherent data/images/config/keys and reconcile subsequent writes/sends.
-
-
-
-## 0.8.2 update
-
-`GET /api/v1/messages` and `GET /api/v1/messages/{message_id}` may include optional `assignment_rejection` (object: `actor` string/null, `reason` string 1–1000 characters), only for visible unassigned messages when the requester has effective manage permission on the controlled mailbox in enterprise mode. Otherwise the field is omitted. No new route or ACL/token expansion. Existing encrypted audit is authoritative, ordered by timestamp and ID; no duplicate persistent reason. At most 32 relevant events per visible message are inspected; if a current rejection cannot be established, the badge is omitted. Existing audit retention applies, so expired history cannot be reconstructed. Unknown legacy rule actions prevent stale rejection display. Batched queries limited to the authorized page (maximum 250 messages); no per-row HTTP requests. No backup or migration change, no resend.
-
-
-
-### 0.8.2 REV2 — rejection eligibility
-
-A still-unmanaged PEC can be rejected even when it has the Reply badge. Rejection never cancels or alters previously sent replies, their timestamp or archived messages. Active reply/send leases, managed or spam messages, technical receipts, outbound messages, non-controlled mailboxes, multiple independent assignments and unauthorized users remain excluded. `can_reject_assignment` and the existing POST reject-assignment endpoint share the same eligibility; HTTP 409 for an active lease, 403 for forbidden rejection. No database or ACL expansion.
+Base `/api/v1/mailboxes/{box_id}/provider-retention`. All routes require a strongly authenticated administrator; POST requires CSRF. GET returns policy/generation, recovery blockers, potential candidates and journal; optional `message_id`, `offset`, `limit`. POST `/preview` with `action` (`provider-policy`, `provider-delete`, `provider-restore`) and current `generation`; policy requires boolean `enabled`, integer `days` 0–36500; delete requires `message_id`, `source_key`, `validity`, `uid`; restore requires `entry_id`. Preview returns opaque `target_id` valid five minutes and sample/location. POST `/begin` with `action,target_id`; `/verify` with same fields plus `challenge_token,method,code` (TOTP) or `credential` (passkey); `/confirm` with `action,target_id` and one-use `X-XtraPEC-Admin-Proof` header. Never log or persist these tokens. 409 on stale revision, identity, lock or recovery, 403 on authorization/proof. Confirmation records policy or queues work, not remote success; read GET. HTTP routes never mutate IMAP; see [IMAP](imap.md) for runtime checks.

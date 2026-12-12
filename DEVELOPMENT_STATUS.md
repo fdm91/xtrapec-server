@@ -1,95 +1,90 @@
-# 0.8.2 — development checkpoint / candidata di sviluppo
+# XtraPEC — stato di sviluppo / Development status
 
-See [release notes](RELEASE_NOTES_0.8.2.md), [upgrade](GUIDA_UPGRADE_XtraPEC_v0.8.2.md), QA (historical evidence retained privately). Rejected-assignment visibility; unchanged schema 036. Public/production gate BLOCKED.
+## 1.0.0 — interoperabilità IMAP / IMAP interoperability (2026-12-09)
 
-# 0.8.1 — development checkpoint / candidata di sviluppo
+Correzione interoperabilità IMAP: dopo il login sono ammesse al massimo otto risposte CAPABILITY complete, tutte byte per byte identiche; risposte discordanti o malformate bloccano l'operazione. Solo il flag transitorio `\Recent`, gestito dal server, è escluso dal confronto delle prove. UID, UIDVALIDITY, data, dimensione, byte EML, flag persistenti, quota, vault e ripristino completo recente restano vincolanti. Le prove diagnostiche su Aruba e PosteCert hanno completato cancellazione e ripristino del solo EML sintetico in cartelle nuove; non costituiscono accettazione del worker o della candidata modificata. Due nuove regressioni portano il gate backend atteso a 582 PASS e sei skip esclusivamente PostgreSQL da recuperare nel laboratorio TLS. Il verificatore offline accetta anche il suffisso temporale pytest in formato ore:minuti:secondi senza cambiare conteggi o requisiti. Nessuna modifica a schema, dipendenze, API o GUI; la retention resta disattivata per default e la pubblicazione bloccata.
 
-See [release notes](RELEASE_NOTES_0.8.1.md), [upgrade](GUIDA_UPGRADE_XtraPEC_v0.8.1.md), QA (historical evidence retained privately). Additive 036 from 035; reports and rule UX, no PEC rewrite. Public/production release gate BLOCKED.
+IMAP interoperability fix: after login accept at most eight complete CAPABILITY replies only when byte-for-byte identical; conflicting or malformed replies block the operation. Only the server-owned transient `\Recent` flag is excluded from proof comparison. UID, UIDVALIDITY, date, size, EML bytes, persistent flags, quota, vault and recent complete restore remain mandatory. Diagnostic Aruba and PosteCert tests deleted and restored only one synthetic EML in newly created folders; this is not worker or modified-candidate acceptance. Two new regressions raise the expected backend gate to 582 passes and six PostgreSQL-only skips recovered in the TLS lab. The offline verifier also accepts pytest's hours:minutes:seconds elapsed suffix without changing counts or requirements. No schema, dependency, API or UI change; retention remains disabled by default and publication blocked.
 
-# 0.8.0 — development checkpoint / candidata di sviluppo
+## 1.0.0 — release QA regression (2026-12-09)
 
-See [release notes](RELEASE_NOTES_0.8.0.md), [upgrade](GUIDA_UPGRADE_XtraPEC_v0.8.0.md), QA (historical evidence retained privately). Additive 035 from 034. No live deployment or public release approval.
+QA della release: allineato il test di regressione della versione OpenAPI e health alla 1.0.0. Restano obbligatori i controlli sulla versione esatta della candidata in configurazione applicativa, OpenAPI e health. Nessuna modifica a runtime, schema, dipendenze o GUI; qualificazione completa ancora pendente.
 
-# 0.7.1 — development checkpoint / candidata di sviluppo
-
-See [release notes](RELEASE_NOTES_0.7.1.md), [upgrade](GUIDA_UPGRADE_XtraPEC_v0.7.1.md), QA (historical evidence retained privately). Additive 034 from 033; no changes to encrypted volumes, networks or keys. Public release gate BLOCKED.
-
-# 0.7.0 — development checkpoint / candidata di sviluppo
-
-See [release notes](RELEASE_NOTES_0.7.0.md), [upgrade](GUIDA_UPGRADE_XtraPEC_v0.7.0.md), QA (historical evidence retained privately). Additive 033; preserve encrypted 0.6.0 volumes, no public approval.
-
-# 0.6.0 — development checkpoint / candidata di sviluppo
-
-See [release notes](RELEASE_NOTES_0.6.0.md), [upgrade](GUIDA_UPGRADE_XtraPEC_v0.6.0.md) and QA (historical evidence retained privately). Mandatory encryption migration; no direct Portainer update, no public approval.
-
-# 0.5.0 — development only
-
-# XtraPEC 0.5.0 — development checkpoint / candidata al collaudo
-
-**26/11/2026 — non approvata per la distribuzione pubblica.**
-
-## Italiano
-
-- Login e impersonificazione propongono la passkey quando disponibile; scelta alternativa TOTP e, per account ordinari con MFA iscritta e policy facoltativa, codice monouso email attraverso il servizio di sistema. Email non soddisfa policy forte obbligatoria né impersonificazione/admin. Nessuna MFA per account facoltativo senza fattori. I reset protetti RC6 restano attivi.
-- Password locali: minimo 10 caratteri, almeno una maiuscola, minuscola, cifra e carattere speciale; soglie configurabili in Amministrazione. Password preesistenti e LDAP non cambiate. Indirizzo email obbligatorio e validazione 422 leggibile (domini riservati rifiutati).
-- Ritiro utenti: tombstone distinto, rimozione legami operativi, conservazione UUID/audit e storico inviato; ricreazione con nuovo UUID. La casella privata resta riservata all'identità ritirata per non trasferire il suo archivio. File allegati orfani non eliminati automaticamente dal filesystem; bonifica separata da valutare.
-- Web Push/in-app: preferenza unica Notifiche; consenso browser separato; email indipendente, disabilitazione globale di assegnazioni/nuove PEC propaga alle preferenze per casella esistenti e maschera le altre. Email quota/sync riservate a manager della casella e admin.
-- Refresh non deve reinizializzare dialog permessi, reply lease anche su accesso totale; liste e lettore aggiornano indicatori. Autosave testuale personale a 900 ms, richieste serializzate, ID di creazione idempotente; allegati salvati alla chiusura o salvataggio esplicito, bozze condivise non autosalvate in gruppo. Stato di salvataggio, nessun retry automatico SMTP. Test completo browser ancora necessario.
-- Personalizzazione personale per tutti, tema globale imposto solo da admin e logo globale protetto. Firme obbligatorie per casella a tutti/utente/gruppo (utente > gruppo > tutti; conflitto gruppi blocca), default personale per casella senza obbligo. Firme obbligatorie rivalidate al send.
-- Lettore PEC: menu Azioni accanto a EML originale, corpo e padding condivisi, storico/conversazione/export distinti. Statistiche ultimi 30 giorni desktop, ACL e caselle nascoste rispettati; ricevute tecniche escluse. Utenti attivi per default, stato presenza da heartbeat: verde entro 90 secondi, arancio sessione valida inattiva, rosso senza sessione valida. Non è monitoraggio di connessione in tempo reale.
-- Audit: descrizioni IT/EN e codice grezzo, snapshot email nei nuovi eventi e fallback storico quando disponibile, sigilli precedenti immutati. Monitoraggio separato; avvisi admin deduplicati su mismatch rilevato, con ID evento e notifiche generiche push/in-app + email; non riportare payload alterati come fatti verificati. Report della prima sincronizzazione della cartella primaria agli admin, rimozione conteggio dalla card. La conclusione di tutte le cartelle supplementari/archivi non è attestata dal report.
-
-## English
-
-- Prefer passkeys in sign-in and administrative preview; alternative enrolled TOTP and optional-policy email sign-in code for ordinary users with an enrolled factor and enabled system mail. Email cannot satisfy mandatory strong-factor policy, administrator or impersonation requirements. Existing protected recovery remains.
-- Configurable local password minima: 10 characters and at least one uppercase, lowercase, digit and special character. Existing passwords/LDAP binds unchanged; required valid email and human-readable validation errors.
-- Retirement frees login identifiers but preserves historical UUID and audit, removes current grants/assignments/signatures and revokes sessions. Re-created users have fresh identities. Private archive ownership stays reserved. Orphan draft files are not automatically removed.
-- Unified in-app/web-push preference with device consent separate; independent email and global-to-mailbox new-mail/assignment disable, manager/admin-only quota/sync email.
-- Preserve dialog input during polling, shared mailbox reply leases, serial debounced private text-draft autosave with retry-safe IDs. Attachments on explicit save/close, no automatic group publication or SMTP retry. Full browser acceptance remains pending.
-- Personal palette unless admin forces theme; admin-only global logo. Mandatory mailbox signature precedence user > group > all, conflicts fail closed; default per mailbox when not forced.
-- Shared reader actions beside original EML, spacing, desktop 30-day actual authorized statistics, active-user list and session heartbeat presence. Localized audit labels and raw codes with email snapshot/legacy fallback. Separate health sections; admin alerts on detected HMAC mismatch, deduplicated, generic push for privacy. First-sync report covers the primary folder only.
-
-## QA e blocchi / QA and blockers
-
-257 passed, 3 skipped in four local non-overlapping SQLite/synthetic batches (60+5+109+83); 8 LDAP-dependent modules cannot be collected here because ldap3 is unavailable. Five new acceptance tests cover identity reuse, password/mandatory signatures, idempotent draft and shared reply lease, optional email MFA/replay and integrity alert deduplication. SQLite fresh-to-029, 029→030, repeat, foreign keys and default policy PASS. TypeScript syntax and source design/translation gates are not a full frontend build; npm offline dependency cache is incomplete. Real Docker, PostgreSQL migration/concurrency, live browser, real SMTP, WebAuthn, security and deploy not performed. Public gate BLOCKED.
-
-# XtraPEC 0.4.0-rc.6 — current checkpoint
-
-Development only; public gate BLOCKED. RC5 source baseline, additive schema 029, rules, search, notification/visibility preferences and protected account recovery. See [IT](docs/content/recupero-account-040rc6.md), [EN](docs/content/en/account-recovery-040rc6.md), QA (historical evidence retained privately). Run `QA_LOW_MEMORY=1 bash scripts/check_development_040rc6.sh`; no live changes.
-
----
-
-# XtraPEC 0.4.0-rc.5 — current checkpoint
-
-**Development only; public gate BLOCKED.** Cumulative verified RC4 baseline, schema 028. See [IT](docs/content/modalita-installazione-040rc5.md) / [EN](docs/content/en/installation-modes-040rc5.md). No change to live stack. Run `QA_LOW_MEMORY=1 bash scripts/check_development_040rc5.sh` and isolated PostgreSQL/browser acceptance.
-
----
-
-# XtraPEC 0.4.0-rc.4 — current checkpoint
-
-**Development only, public gate BLOCKED.** Maintainer reports private RC3 online and requests six acceptance fixes. Exact RC3 REV2 source verified. Schema 027 unchanged, no new mandatory configuration or dependencies. See [IT](docs/content/collaudo-correzioni-040rc4.md), [EN](docs/content/en/acceptance-fixes-040rc4.md), [QA and upgrade](GUIDA_UPGRADE_XtraPEC_v0.4.0-rc.4.md). Development QA runner `QA_LOW_MEMORY=1 bash scripts/check_development_040rc4.sh`; old runners/evidence remain historical. No deployment/publication authorized. Prior QA is not transferable to the changed images.
-
----
-
-# XtraPEC — 0.4.0-rc.3 development checkpoint
-
-**NON DISTRIBUIRE / DO NOT DEPLOY.** Cumulative RC1 collaboration, RC2 HTML/sent ACL and RC3 administrative read-only impersonation. Baseline RC2 source SHA256 `ba82c32448fdadb943d41b61c58fef46e5626e0f30a34a1fe4c7416c806a5511`, 703 verified checksums. Preserve private stack, data, EML, keys and old images. Additive schema `027_impersonation`. [IT](docs/content/impersonificazione-040rc3.md) / [EN](docs/content/en/impersonation-040rc3.md). Use `QA_LOW_MEMORY=1 bash scripts/check_development_040rc3.sh` on a suitably resourced isolated build host. Unique QA tags, no Compose or real mail. Exit 3 on successful development checks still means release blocked. No separate RC1/RC2 build needed. No published manifest, deployment or approved release. PostgreSQL concurrency, real browser WebAuthn/SPA, PST, strict docs build, new digest-bound security scan and mandatory remediation, publisher/upgrade tests and explicit approval remain open. Full DR deferred, not passed. Demo synthetic/resettable before stable; no real data or live mail. Namespace fdm91 confirmed; public repo availability unverified.
-
-## QA REV1 / Revisione di compilazione
-
-**QA REV1 (25/11/2026):** il primo collaudo Docker ha superato i checksum e `npm ci` (71 pacchetti); `tsc -b` ha interrotto la build Web con TS18047 in `App.tsx:975` (seed potenzialmente null nella callback di find). Corretto il riferimento tramite una costante locale `replySeed`; nessuna asserzione non-null, nessuna modifica ai controlli ACL, lease, destinatari, all'impersonificazione, al backend, alle migrazioni o alle dipendenze. La fixture `node scripts/test_compose_seed_040rc3.cjs` riproduce l'errore originale e verifica sette scenari con TypeScript strict (locale 5.8.3, non la build completa React). Ripristinati i due template Portainer di sola progettazione RC3 richiesti dal controllo branding, mantenendo il blocco di sviluppo e i placeholder storici, NON usare sullo stack personale. Rieseguire il runner dalla nuova directory verificata REV1; la cache Docker può essere riutilizzata, nessun prune/no-cache o cambio di tag sullo stack attivo. Conservare l'archivio originale e le evidenze `qa-040rc3-dev-b5PEva3s.zip`. La build, la regressione Docker e tutti i gate residui restano pendenti; pubblicazione e deploy bloccati.
-
-**QA REV1 (2026-11-25):** initial Docker run passed checksums and npm ci (71 packages), then Web tsc stopped with TS18047 at App.tsx:975 (nullable seed captured by find callback). Fix captures an immutable replySeed; no non-null assertion or change to ACLs, leases, recipients, impersonation, backend, schema or dependencies. The extracted-handler strict TypeScript fixture reproduces the old error and passes seven scenarios (local compiler 5.8.3, not a full React build). Restored both RC3 design-only Portainer templates required by branding checks; retain the development block and historical volume placeholders; NEVER deploy them to the private stack. Rerun the existing runner from the new verified REV1 directory, allow Docker cache, no prune/no-cache or running-stack tag changes. Preserve original source and evidence qa-040rc3-dev-b5PEva3s.zip. Actual Docker build/regression and remaining release gates are pending; no deployment/publication.
-
-## QA REV2 / Ripresa mirata
-
-**QA REV2 (25/11/2026):** QA reale REV1: build API/Web (tsc e Vite) e import PASS, migrazione SQLite 024→026→027 PASS; 307 PASS, 3 FAIL, 2 SKIP, 3 warning in 27,17 s. Due test storici non aggiornati (assegnazione inviata permessa, versione RC3). Il test TOTP HTTP ottiene l'identità target attiva ma GET messages non restituisce total; il log originale non include status/body, quindi la causa effettiva nel runtime candidato non è ancora dimostrata. Corretto il punto fragile dell'allowlist: confronto esplicito del metodo e path effettivo, regex ancorate, UUID canonici e indici allegato numerici; nessun affidamento su request.scope.route.path (può essere assente/relativo). Stesso insieme di rotte ammesse, due POST read-only esatte, niente bypass CSRF, ACL, MFA, scadenza o scritture. Test aggiuntivi con metadati assenti/relativi, route non autorizzata con metadati ingannevoli, path e metodi negativi; verifica della lista PEC anche dopo assertion WebAuthn e diagnostica HTTP esplicita. Aggiornati due test obsoleti mantenendo controlli shared/controlled e utenti senza diritti, OpenAPI e health. Nessun cambiamento UI, testi IT/EN già validi; design v2.16, schema, Dockerfile, lockfile e .env invariati. Test locali mirati 28 PASS/1 SKIP, più test storico estratto 1 PASS (modulo LDAP completo e OpenAPI non eseguibili qui per ldap3 assente); non attestano runtime candidato. Ripresa `QA_LOW_MEMORY=1 bash scripts/resume_development_040rc3_rev2.sh` da nuova directory verificata: 85 hash frontend identici al build REV1, verifica ID API/Web precedenti e basi locali esatte, riusa Web, build API con cache e basi pin (nessun pull esplicito), runner regressione, verifica hash file dentro API, full regression offline e SQLite. Se cache API mancante può ripetere gli step del Dockerfile; nessun deploy o publish. Restituire `qa-040rc3-rev2-*.zip`. Exit 3 solo sviluppo PASS; exit 2 fail. PostgreSQL, browser reale, PST, scan, publisher restano pendenti.
-
-**QA REV2 (2026-11-25):** real REV1 API/Web build (tsc/Vite), API import and SQLite 024→026→027 passed; regression 307 passed, 3 failed, 2 skipped, 3 warnings in 27.17s. Two outdated expectations (sent assignments now allowed; RC3 version). TOTP HTTP test reaches active target identity but message response lacks total; original log has no HTTP status/body, so the exact candidate-runtime cause is not yet established. Fixed fragile allowlist dependency on request.scope.route.path by matching actual path and HTTP method, anchored patterns, canonical UUIDs and numeric attachment indexes. Same explicit allowed endpoints and two exact read-only POSTs; no change to MFA, CSRF, ACL, expiry or mutation denial. Regression cases for missing/relative route metadata, misleading metadata on forbidden paths, path/method negatives, and authorized message list after signed WebAuthn assertion; HTTP status/body diagnostic before JSON indexing. Historical tests now retain shared/controlled and unauthorized-user assertions and verify RC3 OpenAPI/health. No UI/copy changes; both existing translations reviewed, frontend bytes unchanged, design v2.16/schema/dependencies/Dockerfiles/env unchanged. Local 28 pass/1 skip plus one extracted historical test pass; full LDAP module and app metadata test require candidate dependencies unavailable here. Resume from separately verified REV2 sources via `QA_LOW_MEMORY=1 bash scripts/resume_development_040rc3_rev2.sh`: verifies all 85 prior frontend hashes, exact prior image IDs and local pinned bases, reuses Web, builds only API with original bases and cache, validates patched file in image, runs full offline regression and SQLite. API Dockerfile steps may run again if cache is missing; no explicit base pull, no live stack, deployment or publication. Return qa-040rc3-rev2-*.zip. Exit 3 development PASS only; exit 2 failure. PostgreSQL, actual browser, PST, new security scan and publisher remain pending.
+Release QA: align the OpenAPI and health version regression with 1.0.0. The assertions still require the exact candidate version across application settings, OpenAPI and health. No runtime, schema, dependency or UI change; full qualification remains pending.
 
 
-## 0.8.2 REV2
+## 1.0.0 — private version alignment / allineamento versione
 
-Una PEC ancora Da gestire può essere rifiutata anche se presenta il badge Risposta. Il rifiuto non annulla né modifica le risposte già inviate, la data della risposta o i messaggi archiviati. Restano esclusi invii/risposte in corso, PEC gestite o spam, ricevute tecniche, inviate, caselle non controllate, assegnazioni indipendenti multiple e utenti non autorizzati.
+IT: candidata privata 1.0.0 basata sulla qualificata 0.8.3; backend, frontend, versione visualizzata, tag di sviluppo, schema compatibilità e runner allineati. Nessuna nuova funzionalità o modifica delle dipendenze/schema. Restano obbligatori 580 PASS backend, sei skip PG recuperati sul laboratorio PostgreSQL, tutti gli altri gate nativi e scansioni/SBOM, QA, benchmark, DR, licenze, docs e publisher. Non rinominare gli artefatti 0.8.3; la nuova build non è ancora qualificata. Pubblicazione BLOCKED.
 
-A still-unmanaged PEC can be rejected even when it has the Reply badge. Rejection never cancels or alters previously sent replies, their timestamp or archived messages. Active reply/send leases, managed or spam messages, technical receipts, outbound messages, non-controlled mailboxes, multiple independent assignments and unauthorized users remain excluded.
+EN: private 1.0.0 candidate derived from qualified 0.8.3; align backend, frontend, visible version, development tags, compatibility schema and local runner. No new functionality, dependencies or schema. Preserve 580 backend passes, six PG skips recovered in PostgreSQL lab, all native gates and scans/SBOM, QA, performance, DR, licensing, docs and publisher gates. Do not relabel old artifacts. New build not qualified; publication BLOCKED.
+
+The following entries describe historical development candidates / Le sezioni successive descrivono candidate storiche.
+
+IT: Qualificazione privata pre-1.0.0: il sorgente di sviluppo conserva la versione interna 0.8.3. La suite corrente richiede 451 test backend superati, esattamente cinque skip riservati a PostgreSQL; il laboratorio nativo deve recuperare tutti e cinque (tre test lock/concorrenza MFA/passkey e due test applicativi), oltre a migrazioni, gateway, verifiche TLS/CMS/CRL, smoke Compose e scansioni/SBOM delle quattro immagini. Nessuna modifica applicativa, delle dipendenze o dello schema. Questo e un collaudo interno, non una release 1.0.0; la candidata versionata e tutti i gate di pubblicazione, backup/restore, performance, browser e provider reali restano obbligatori.
+
+EN: Private pre-1.0.0 qualification: development sources retain internal version 0.8.3. The current backend suite requires 451 passes and exactly five PostgreSQL-only skips; native qualification must run all five (three locking/MFA/passkey concurrency tests and two application concurrency tests), alongside migrations, gateway, TLS/CMS/CRL, Compose smoke and raw scans/SBOM for all four images. No application, dependency or schema changes. This is internal qualification, not a 1.0.0 release; the versioned candidate and all publication, backup/restore, performance, browser and live provider gates remain mandatory.
+
+Last observed hosted CI: 449 passed, 5 skipped, 22 warnings; 3 PostgreSQL tests, migration 037, frontend, docs/Compose and gateway PASS at `5cd6fe3`. New local qualification NOT_RUN. Publication BLOCKED. [IT](docs/content/it/first-release-candidate.md) / [EN](docs/content/en/first-release-candidate.md).
+
+## Private build host qualification / Qualificazione host di build privato (2026-12-05)
+
+
+Private build tooling now supports a second explicitly approved WSL2 laboratory profile alongside the existing dedicated Linux profile. Both require the exact clean private development commit, original hashed inputs, private rootless Docker, exclusive lock, resource and storage checks, unchanged native/runtime tests, raw scans and SBOMs. No change to deployment settings, API, UI, data, dependencies or schema. Performance acceptance and full qualification on the new host remain pending; public release is blocked.
+
+
+Gli strumenti di build privata supportano un secondo profilo di laboratorio WSL2 esplicitamente autorizzato, mantenendo il profilo Linux dedicato. Entrambi richiedono commit di sviluppo privato esatto e pulito, input originali con hash, Docker rootless privato, lock esclusivo, verifica risorse/spazio, test nativi/runtime, scan raw e SBOM invariati. Nessuna modifica a installazione, API, UI, dati, dipendenze o schema. Accettazione performance e qualifica completa sul nuovo host ancora pendenti; pubblicazione bloccata.
+
+
+### Query performance — private development qualification (2026-12-05)
+
+The message list, mailbox summary and statistics disable PostgreSQL JIT only within their current transaction. The ordered message page selects authorized narrow ID/timestamp keys before loading the page in the same SQL statement; exact totals, filters, cursor/offset and ACLs are unchanged. PostgreSQL statistics compute the existing daily and mailbox aggregates with grouping sets; SQLite retains its separate aggregations. No global database setting, new dependency, schema migration, endpoint, user-facing string or permission change. The two mode-specific regression cases must pass on both SQLite and isolated PostgreSQL over verified TLS. The 500,000-message benchmark must be repeated with the original correctness and p95 budgets; performance acceptance is not yet established. No publication or production deployment is approved.
+
+
+### Prestazioni query — qualificazione privata di sviluppo (05/12/2026)
+
+Lista PEC, riepilogo caselle e statistiche disattivano il JIT PostgreSQL soltanto nella transazione corrente. La pagina ordinata seleziona prima le chiavi ID/data autorizzate e poi carica i messaggi nella stessa istruzione SQL; conteggio esatto, filtri, cursore/offset e ACL restano invariati. Le statistiche PostgreSQL calcolano gli aggregati giornalieri e per casella con grouping sets; SQLite mantiene le aggregazioni separate. Nessuna impostazione globale del database, dipendenza, migrazione, endpoint, stringa GUI o modifica ai permessi. I due casi di regressione per modalità devono superare SQLite e PostgreSQL isolato con TLS verificato. Ripetere il benchmark con 500.000 messaggi e gli stessi criteri di correttezza e p95; accettazione delle prestazioni non ancora attestata. Nessuna pubblicazione o installazione in produzione approvata.
+
+### Private runner and packaging / Runner privato e packaging (2026-12-05)
+
+CI at `7a9aeccf`: scope, backend, frontend and gateway succeeded, docs-and-compose failed on the stale 449-pass packaging assertion; hosted native jobs intentionally skipped. The private WSL2 run passed 18 tests but stopped at the repeated builder inspection (exit 255). Private build qualification: drain the full default Docker builder inspection before accepting its driver, retaining `pipefail` and rejection of an unexpected driver or failed inspection. Align the packaging regression with the required 451 backend passes and five PostgreSQL-only skips; the runtime gate is unchanged. No application, schema, dependency, UI, release or production change. Full private build, PostgreSQL, performance and release acceptance remain pending.
+
+Qualificazione build privata: consumare integralmente l'output dell'ispezione del builder Docker default prima di accettarne il driver, mantenendo `pipefail` e il rifiuto di un driver inatteso o di un'ispezione fallita. Allineare il test di packaging ai 451 test backend superati e ai cinque skip riservati a PostgreSQL già richiesti; il gate runtime resta invariato. Nessuna modifica applicativa, di schema, dipendenze, UI, release o produzione. Build privata completa, PostgreSQL, performance e accettazione del rilascio ancora pendenti.
+
+### Non-root private QA fixture staging / Fixture QA private non-root (2026-12-05)
+
+`bf81c9a` local OMEN run: 19/19 harness tests and frozen inputs PASS; all seven image targets built; gateway pytest stopped at permission denied before regression execution. Private build qualification: stage only source-manifest-verified test fixtures under the private run directory, with readable file/directory modes exclusively in that isolated copy. Non-root QA and read-only mounts are unchanged; never relax the checkout or private keys. The synthetic TLS key ownership helper accepts only the exact rootless socket for an approved laboratory profile. No application, dependency, schema, UI or production change; complete runtime qualification and public release remain blocked.
+
+Qualificazione build privata: predisporre solo fixture di test verificate tramite il manifest sorgente nella directory privata del run, con permessi di lettura esclusivamente sulla copia isolata. QA non-root e mount in sola lettura invariati; non modificare i permessi del checkout o delle chiavi private. L'helper di proprietà delle chiavi TLS sintetiche accetta solo il socket rootless esatto del profilo di laboratorio approvato. Nessuna modifica applicativa, delle dipendenze, dello schema, della UI o della produzione; qualificazione runtime completa e pubblicazione ancora bloccate.
+
+### PostgreSQL QA temporary filesystem / Filesystem temporaneo QA PostgreSQL (2026-12-05)
+
+`da64b50` run: 23 harness tests and 56 staged fixtures PASS; 451 SQLite passes, five expected skips; native checks reached PostgreSQL TLS setup, then pytest could not create a temporary file. Private qualification: provide a bounded, non-executable ephemeral `/tmp` to the read-only PostgreSQL query-contract QA container so pytest file-descriptor capture and synthetic storage fixtures can run. Keep the root filesystem and test mounts read-only, non-root execution, capability restrictions and verified TLS unchanged. No application, schema, dependency, UI, production or release change. Both mode-specific PostgreSQL tests and all remaining release gates must still pass.
+
+Qualificazione privata: predisporre una `/tmp` effimera, limitata e non eseguibile nel container QA PostgreSQL delle query, per consentire la cattura dei descrittori di pytest e le fixture di storage sintetiche. Filesystem radice e mount di test in sola lettura, utente non-root, restrizioni delle capability e TLS verificato restano invariati. Nessuna modifica applicativa, di schema, dipendenze, UI, produzione o rilascio. Entrambi i test PostgreSQL per modalità e tutti i gate residui devono ancora superare il collaudo.
+
+
+### New PEC copy / Testo nuova PEC (2026-12-08)
+
+IT: candidata 8fd82c5 preservata; nuovo codice compone email IT/EN dopo verifica autorizzazione e offre preview Android per dispositivo/sessione autenticati. Gateway contract 2, schema 037, conteggio test e APK beta.12 invariati. Nuovi casi nei test email e mobile esistenti; build/QA OMEN, integrazione Android e accettazione reali ancora da eseguire. Pubblicazione BLOCKED.
+
+EN: preserved 8fd82c5 evidence; new code renders localized emails after authorization and provides device/session-scoped authenticated previews. Gateway contract 2, schema 037, test count and beta.12 APK unchanged. Existing email/mobile regressions extended; OMEN build/QA and Android integration/live acceptance pending. Release BLOCKED.
+
+
+### 2026-12-08 — Deep offset
+
+
+### Ottimizzazione paginazione profonda
+
+Con PostgreSQL e offset da 10.000 senza cursore, il conteggio esatto e la pagina condividono una CTE materializzata delle sole chiavi autorizzate (ID e timestamp). ACL, filtri, ordinamento, conteggio anche oltre l'ultima pagina e limite rimangono invariati. Prime pagine, cursori e SQLite mantengono il percorso precedente. La nuova latenza va verificata sulla candidata con il benchmark canonico da 500.000 PEC; nessuna soglia è stata ridotta.
+
+
+### Deep pagination optimization
+
+For PostgreSQL offsets of 10,000 or more without a cursor, the exact count and page reuse a materialized CTE of authorized keys only (ID and timestamp). ACL, filters, ordering, exact total beyond the last page and limit remain unchanged. First pages, cursors and SQLite retain the previous path. Latency must be re-qualified on the candidate with the canonical 500,000-message benchmark; no budget is relaxed.
+
+## 1.0.0 — rclone input qualification / Qualifica input rclone
+
+Aggiornamento sicurezza rclone 1.0.0: rclone 1.76.0 (`v1.76.0-xtrapec.lab3`) usa Go 1.27.5, x/net 0.64.0 e x/crypto 0.60.0 per correggere CVE-2026-97044, 97047, 97048, 97049, 97050 e 97053. La qualifica privata del solo input ha verificato il delta esatto dei moduli, govulncheck sul sorgente e sul binario, Trivy e smoke isolato. Restano invariati i provider, il formato backup, le API, lo schema, la configurazione e le stringhe IT/EN. La build finale deve verificare il binario e la licenza installati, inventario Go, SBOM, scansioni complete e i percorsi backup/restore interessati. Conservare il precedente input e le evidenze; non distribuire candidate private. Licenze e sorgenti corrispondenti del nuovo input, inclusa la ricompilazione/ricombinazione ove richiesta, restano da riconciliare prima della pubblicazione.
+
+rclone 1.0.0 security update: rclone 1.76.0 (`v1.76.0-xtrapec.lab3`) uses Go 1.27.5, x/net 0.64.0 and x/crypto 0.60.0 to address CVE-2026-97044, 97047, 97048, 97049, 97050 and 97053. Private input-only qualification verified the exact module delta, source and binary govulncheck, Trivy and isolated smoke. Providers, backup format, APIs, schema, configuration and Italian/English strings are unchanged. The final build must verify the installed binary and license, Go inventory, SBOM, full scans and affected backup/restore paths. Retain the prior input and evidence; do not distribute private candidates. Reconciliation of licenses and corresponding sources for the new input, including rebuild/relink where required, remains a publication gate.

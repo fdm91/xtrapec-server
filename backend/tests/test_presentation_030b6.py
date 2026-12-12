@@ -79,7 +79,16 @@ def test_single_message_batch_and_mandatory_note(db_case):
     db,admin,user,box,other,m1,m2,m3,req=db_case
     assert batch_actions(BatchActionIn(message_ids=[m1.id],action='managed',confirmed=True,note='Gestita nel portale'),req,user,db)['updated']==1
     assert m1.workflow_state=='managed'
-    with pytest.raises(Exception):BatchActionIn(message_ids=[m2.id],action='managed')
+    with pytest.raises(HTTPException) as missing:
+        batch_actions(BatchActionIn(message_ids=[m1.id], action='managed'), req, user, db)
+    assert missing.value.status_code == 422
+    with pytest.raises(HTTPException) as blank:
+        batch_actions(BatchActionIn(message_ids=[m1.id], action='managed', confirmed=True, note='  '), req, user, db)
+    assert blank.value.status_code == 422
+    with pytest.raises(HTTPException) as outbound:
+        batch_actions(BatchActionIn(message_ids=[m2.id], action='managed', confirmed=True, note='Test'), req, user, db)
+    assert outbound.value.status_code == 409
+    assert m1.workflow_state == 'managed'
     assert batch_actions(BatchActionIn(message_ids=[m1.id],action='unmanaged'),req,user,db)['updated']==1
     assert m1.workflow_state=='unmanaged'
 

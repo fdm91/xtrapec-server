@@ -838,6 +838,31 @@ class BrowserPushJob(Base):
 
 
 
+class MobilePushDevice(Base):
+    """One explicit, session-bound grant per app session. No FCM sender credential."""
+    __tablename__ = 'mobile_push_devices'
+    __table_args__ = (UniqueConstraint('session_id'), UniqueConstraint('grant_hash'),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuidstr)
+    user_id: Mapped[str] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), index=True)
+    session_id: Mapped[str] = mapped_column(ForeignKey('sessions.id', ondelete='CASCADE'))
+    grant_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    grant_encrypted: Mapped[str] = mapped_column(Text, nullable=False)
+    binding: Mapped[str] = mapped_column(String(128), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class MobilePushJob(Base):
+    __tablename__ = 'mobile_push_jobs'
+    __table_args__ = (UniqueConstraint('device_id', 'notification_id'),
+                      Index('ix_mobile_push_jobs_queue', 'status', 'created_at'),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuidstr)
+    device_id: Mapped[str] = mapped_column(ForeignKey('mobile_push_devices.id', ondelete='CASCADE'))
+    notification_id: Mapped[str] = mapped_column(ForeignKey('notifications.id', ondelete='CASCADE'))
+    status: Mapped[str] = mapped_column(String(20), default='pending', nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, index=True)
+
+
 class WorkerHealth(Base):
     __tablename__ = 'worker_health'
     id: Mapped[int] = mapped_column(Integer,primary_key=True)
@@ -1017,3 +1042,8 @@ def _pec_indexes(mapper, connection, row):
 for _model in (Message,PecReceipt,BulkRecipient,BulkAttachment):
     event.listen(_model,'before_insert',_pec_indexes)
     event.listen(_model,'before_update',_pec_indexes)
+
+
+# Register provider policy and durable location journal in the canonical metadata.
+from app.services.provider_journal import define_tables as _define_provider_tables
+PROVIDER_TABLES = _define_provider_tables(Base.metadata)

@@ -76,6 +76,8 @@ from app.routes import admin_actions
 app.include_router(admin_actions.router, prefix='/api/v1')
 app.include_router(users.router, prefix='/api/v1')
 app.include_router(mailboxes.router, prefix='/api/v1')
+from app.routes import provider_retention
+app.include_router(provider_retention.router, prefix='/api/v1')
 app.include_router(messages.router, prefix='/api/v1')
 app.include_router(audit.router, prefix='/api/v1')
 app.include_router(contacts.router, prefix='/api/v1')
@@ -95,6 +97,9 @@ app.include_router(strong_auth_policies.router, prefix='/api/v1')
 app.include_router(branding.router, prefix='/api/v1')
 app.include_router(mailbox_roles.router, prefix='/api/v1')
 app.include_router(browser_push.router,prefix='/api/v1')
+from app.routes import mobile_push
+app.include_router(mobile_push.router,prefix='/api/v1')
+app.include_router(mobile_push.public)
 app.include_router(operations.router,prefix='/api/v1')
 from app.routes import client_ip, platform_extras, log_policy, backups, release_info,composition,retirement
 app.include_router(composition.router,prefix='/api/v1')

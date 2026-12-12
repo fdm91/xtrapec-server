@@ -27,7 +27,7 @@ def new_db(path):
     @event.listens_for(e,'connect')
     def fk(conn,_):conn.execute('PRAGMA foreign_keys=ON')
     Base.metadata.create_all(e)
-    with e.begin() as c:c.exec_driver_sql('CREATE TABLE alembic_version (version_num varchar(32) NOT NULL)');c.exec_driver_sql("INSERT INTO alembic_version VALUES ('036_rule_run_reports')")
+    with e.begin() as c:c.exec_driver_sql('CREATE TABLE alembic_version (version_num varchar(32) NOT NULL)');c.exec_driver_sql("INSERT INTO alembic_version VALUES ('038_provider_retention')")
     return e
 
 
@@ -173,7 +173,7 @@ def test_beta29_portable_archive_readable_on_025(env,monkeypatch):
                 for field in backup_format.legacy_defaults(name,'024_storage_monitor'):row.pop(field)
             file.write_text(''.join(json.dumps(row)+'\n' for row in rows))
             record.update(sha256=digest(file),size=file.stat().st_size)
-        for name in ('mail_signatures','signature_bindings','signature_audiences','password_policy','pst_import_archives','pst_import_items'):
+        for name in ('mail_signatures','signature_bindings','signature_audiences','password_policy','pst_import_archives','pst_import_items','provider_retention_policies','provider_retention_locations'):
             if name in manifest['tables']:
                 (work/f'tables/{name}.jsonl').unlink();manifest['tables'].pop(name)
         backup_format.dump_json(work/'manifest.json',manifest)

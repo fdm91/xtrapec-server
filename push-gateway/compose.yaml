@@ -1,0 +1,48 @@
+# Maintainer only, local/lab candidate. Not part of customer XtraPEC Compose.
+name: xtrapec-push
+services:
+  gateway:
+    build: .
+    platform: linux/amd64
+    image: xtrapec-push-gateway:0.1.0-candidate
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    init: true
+    mem_limit: 384m
+    cpus: 1.0
+    pids_limit: 96
+    environment:
+      PUSH_ENVIRONMENT: ${PUSH_ENVIRONMENT:?set environment}
+      PUSH_FIREBASE_PROJECT_ID: ${PUSH_FIREBASE_PROJECT_ID:?set project}
+      PUSH_FIREBASE_APP_ID: ${PUSH_FIREBASE_APP_ID:?set app ID}
+      PUSH_ACCEPT_TRAFFIC: ${PUSH_ACCEPT_TRAFFIC:-false}
+      PUSH_PUBLIC_READY: ${PUSH_PUBLIC_READY:-false}
+    volumes:
+      - registry:/data
+      - type: bind
+        source: ${PUSH_FIREBASE_CREDENTIALS_FILE:?provide credential file}
+        target: /run/secrets/push_firebase_service_account
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PUSH_REGISTRY_KEY_FILE:?provide registry key file}
+        target: /run/secrets/push_registry_key
+        read_only: true
+        bind:
+          create_host_path: false
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777
+    ports:
+      - "127.0.0.1:${PUSH_HTTP_PORT:-8099}:8099"
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8099/healthz',timeout=2).close()"]
+      interval: 30s
+      timeout: 4s
+      retries: 3
+      start_period: 20s
+volumes:
+  registry:

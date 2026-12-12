@@ -64,7 +64,13 @@ def test_receipts_have_no_workflow_state_and_are_not_modifiable(records):
 
 def test_batch_is_atomic_on_receipt_and_requires_note(records):
     db,operator,reader,box,mails,label,request=records
-    with pytest.raises(Exception):BatchActionIn(message_ids=[m.id for m in mails[:2]],action='managed')
+    with pytest.raises(HTTPException) as missing:
+        batch_actions(BatchActionIn(message_ids=[m.id for m in mails[:2]],action='managed'),request,operator,db)
+    assert missing.value.status_code == 422
+    assert all(m.workflow_state=='unmanaged' for m in mails)
+    with pytest.raises(HTTPException) as blank:
+        batch_actions(BatchActionIn(message_ids=[m.id for m in mails[:2]],action='managed',confirmed=True,note='   '),request,operator,db)
+    assert blank.value.status_code == 422
     with pytest.raises(HTTPException) as exc:
         batch_actions(BatchActionIn(message_ids=[m.id for m in mails],action='managed',note='Verificata',confirmed=True),request,operator,db)
     assert exc.value.status_code==409

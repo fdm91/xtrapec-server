@@ -59,3 +59,94 @@ def test_preference_matrix_and_policy(lab):
     assert effective_policy(db,alice)=='totp'
     alice.strong_auth_policy='optional';assert effective_policy(db,alice)=='optional'
     admin.strong_auth_policy='optional';assert effective_policy(db,admin)=='any'
+
+
+def test_archive_guard_current_schema(tmp_path,monkeypatch):
+    from unittest.mock import MagicMock
+    from app.config import get_settings
+    from app.services import storage
+    from app.services.backup_format import SCHEMA, ENCRYPTED_SCHEMAS
+    assert storage.ARCHIVE_SCHEMA == SCHEMA == '038_provider_retention'
+    assert set(storage.OFFLINE_ARCHIVE_SCHEMAS) == ENCRYPTED_SCHEMAS
+    cfg=get_settings()
+    root=tmp_path/'mail'
+    monkeypatch.setattr(cfg,'storage_root',str(root))
+    monkeypatch.setattr(cfg,'app_encryption_key','YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE=')
+    db=MagicMock()
+    db.bind.dialect.name='postgresql'
+    marker=root/storage.MARKER
+    for revision in ('032_pec_encryption','036_rule_run_reports','037_mobile_push','038_unknown',None):
+        db.scalar.return_value=revision
+        with pytest.raises(RuntimeError,match='PEC encryption migration required'):
+            storage.require_archive_ready(db)
+        assert not marker.exists()
+    db.scalar.side_effect=['038_provider_retention',None,None]
+    storage.require_archive_ready(db)
+    original=marker.read_bytes()
+    assert original == storage.blind('archive-marker','version-1').encode()
+    db.scalar.side_effect=['038_provider_retention']
+    storage.require_archive_ready(db)
+    assert marker.read_bytes()==original
+    marker.write_bytes(b'tampered')
+    db.scalar.side_effect=['038_provider_retention']
+    with pytest.raises(RuntimeError,match='Run offline PEC archive encryption'):
+        storage.require_archive_ready(db)
+    assert marker.read_bytes()==b'tampered'
+    marker.unlink()
+    unexpected=root/'unexpected.eml'
+    unexpected.write_bytes(b'plaintext sentinel')
+    db.scalar.side_effect=['038_provider_retention',None,None]
+    with pytest.raises(RuntimeError,match='Run offline PEC archive encryption'):
+        storage.require_archive_ready(db)
+    assert not marker.exists() and unexpected.read_bytes()==b'plaintext sentinel'
+    unexpected.unlink()
+    db.scalar.side_effect=['038_provider_retention','existing-message']
+    with pytest.raises(RuntimeError,match='Run offline PEC archive encryption'):
+        storage.require_archive_ready(db)
+    assert not marker.exists()
+    db.scalar.side_effect=['038_provider_retention',None,'existing-draft']
+    with pytest.raises(RuntimeError,match='Run offline PEC archive encryption'):
+        storage.require_archive_ready(db)
+    assert not marker.exists()
+
+
+def test_offline_encryption_current_schema(tmp_path,monkeypatch):
+    import hashlib
+    from unittest.mock import MagicMock
+    from app.config import get_settings
+    from app.cli.encrypt_pec_archive import migrate
+    from app.services import storage
+    monkeypatch.setattr(get_settings(),'app_encryption_key','YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE=')
+    root=tmp_path/'mail'
+    root.mkdir()
+    relative='synthetic.eml'
+    message=root/relative
+    raw=b'Subject: synthetic\r\n\r\narchive sentinel'
+    message.write_bytes(raw)
+    marker=root/storage.MARKER
+    db=MagicMock()
+    refs=[(relative,len(raw),hashlib.sha256(raw).hexdigest())]
+    for revision in storage.OFFLINE_ARCHIVE_SCHEMAS:
+        db.scalar.return_value=revision
+        db.execute.side_effect=[refs,[]]
+        assert migrate(db,root)=={'verified':1,'plaintext':1,'encrypted':0}
+        assert message.read_bytes()==raw and not marker.exists()
+    db.scalar.return_value='038_unknown'
+    with pytest.raises(RuntimeError,match='Migrate DB first'):
+        migrate(db,root,True)
+    assert message.read_bytes()==raw and not marker.exists()
+    db.scalar.return_value='038_provider_retention'
+    db.execute.side_effect=[refs,[]]
+    assert migrate(db,root,True)=={'verified':1,'plaintext':1,'encrypted':0}
+    assert message.read_bytes()!=raw and storage.decode_file(message.read_bytes(),relative)==raw
+    assert marker.read_bytes()==storage.blind('archive-marker','version-1').encode()
+    ciphertext=message.read_bytes()
+    db.execute.side_effect=[refs,[]]
+    assert migrate(db,root,True)=={'verified':1,'plaintext':0,'encrypted':1}
+    assert message.read_bytes()==ciphertext
+    orphan=root/'orphan.eml'
+    orphan.write_bytes(b'unexpected')
+    db.execute.side_effect=[refs,[]]
+    with pytest.raises(ValueError,match='Archive inventory mismatch'):
+        migrate(db,root,True)
+    assert orphan.read_bytes()==b'unexpected' and message.read_bytes()==ciphertext

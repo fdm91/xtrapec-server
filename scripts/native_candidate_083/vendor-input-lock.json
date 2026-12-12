@@ -1,0 +1,67 @@
+{
+  "apks": {
+    "busybox-1.37.0-r32.apk": {
+      "sha256": "5aa726009dd00e4b0f07cc78b8ed7310c02dd628e2cc093cd8d2af577538b88b",
+      "size": 504768,
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/busybox-1.37.0-r32.apk"
+    },
+    "busybox-binsh-1.37.0-r32.apk": {
+      "sha256": "d07c503fd58968b3246c37a03084f053e58aaa81e7317a89983e603e93c30b8b",
+      "size": 1565,
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/busybox-binsh-1.37.0-r32.apk"
+    },
+    "libcrypto3-3.5.10-r0.apk": {
+      "sha256": "4d83ddbbfb98473a7a203abcef0388a1ded210d9e08d9605cc3efb1f5904c817",
+      "size": 1981271,
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libcrypto3-3.5.10-r0.apk"
+    },
+    "libssl3-3.5.10-r0.apk": {
+      "sha256": "f854b75592662f5cf4057386deda2af70b88cf24c688ab516c45bb08039534a4",
+      "size": 383411,
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libssl3-3.5.10-r0.apk"
+    },
+    "openssl-3.5.10-r0.apk": {
+      "sha256": "c6e17c4f37efd8d7393ee1b674a05dc529acedc1c10c20e3ee81eff682d491a6",
+      "size": 340446,
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/openssl-3.5.10-r0.apk"
+    },
+    "ssl_client-1.37.0-r32.apk": {
+      "sha256": "4e3079af6bfb7ff406283fca446100744543defdbae4baa61b1787028e4d7739",
+      "size": 4683,
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/ssl_client-1.37.0-r32.apk"
+    }
+  },
+  "archive": {
+    "sha256": "84310400d13c3d709660bbae6f4de8934494e71ee8b4db5c44fb44149e0dcf71",
+    "size": 8429699
+  },
+  "cryptography_native_sha256": "cbf807b676263c8238bd6b3233f7fa80896e67966ffb33a5884186869ccc877b",
+  "harness_sha256": "55ce7f95df4426bef3e140cf674dccee0ef57efc075c784f19d0d98f23b76a16",
+  "origin_commit": "ea2b836a1a343108d8146107be10572b452bb505",
+  "payload_sha256": {
+    "/usr/bin/openssl": "1d037a6067b7269c7a03e0d3f33b62333c241e20e46c0c0f6fdce7e0973d48c8",
+    "/usr/lib/libcrypto.so.3": "aafc347fdec4462d6162b962b30d82f07f84ecd1e771bac783be8d89a940b11d",
+    "/usr/lib/libssl.so.3": "8209a47c8a56c45ff5499e34b4e4a583520eb920ed3da76650bd3185ffe1b31c",
+    "/usr/lib/ossl-modules/legacy.so": "8e3fbf4a434bfe2ead627e5bcbc080fa3923b39ca36a250d64255352512bd4c6"
+  },
+  "sqlite_apk": {
+    "name": "sqlite-libs-3.54.1-r0.apk",
+    "sha256": "af2609a06b57442f410b6e49d8037243d6fd4a5d9810449ba29f7f00383217a9",
+    "size": 891644,
+    "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/sqlite-libs-3.54.1-r0.apk",
+    "signature_verified_with": "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+  },
+  "target": "0.8.3",
+  "wheels": {
+    "cryptography-51.0.0-cp311-abi3-musllinux_1_2_x86_64.whl": {
+      "sha256": "d44b24206285d3dd974b72a46656a2d396bc209695df22146771540ff16ecc10",
+      "size": 5196080,
+      "url": "https://files.pythonhosted.org/packages/54/10/f7a36489714482481b3d699372f5f965a3a8052efc3ef90c438773f26b83/cryptography-51.0.0-cp311-abi3-musllinux_1_2_x86_64.whl"
+    },
+    "pyopenssl-26.5.1-py3-none-any.whl": {
+      "sha256": "4bac4bdf7c4a8004318afbf6291b0a67da0ac5c83c70a277215cd7a846f5df1c",
+      "size": 56919,
+      "url": "https://files.pythonhosted.org/packages/7b/8e/39d2bdd0bf6fb2c454cecacfeeb593f38e3f082d6516d41de72f10b05f37/pyopenssl-26.5.1-py3-none-any.whl"
+    }
+  }
+}

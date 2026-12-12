@@ -10,7 +10,7 @@ from datetime import datetime, timedelta, timezone
 from urllib.parse import urlsplit
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session as OrmSession
 from app.config import get_settings
 from app.database import get_db
@@ -20,6 +20,7 @@ from app.routes.auth import create_authenticated_session, utc
 from app.security import decrypt_secret, encrypt_secret, token_hash, random_token, verify_password
 from app.services.auditing import audit
 from app.services.mfa import generate_totp_secret, match_counter, provisioning_uri
+from app.services.mobile_identity import expected_origins
 from app.services.strong_auth import effective_policy, fulfilled, enrolled, remaining
 from app.services.session_security import enqueue_login_notice
 from app.serializers import auth_user_out
@@ -58,6 +59,40 @@ def locked_login(db, token):
     if not row:raise HTTPException(401,'Verifica scaduta o non valida')
     user=db.scalar(select(User).where(User.id==row.user_id).with_for_update().execution_options(populate_existing=True))
     return challenge(db,token,'login'),user
+
+
+def lock_factor_account(db, request, user, *, removal=False):
+    """Serialize factor mutations with login/recovery and refresh authorization."""
+    user = db.scalar(select(User).where(User.id == user.id).with_for_update().execution_options(populate_existing=True))
+    if not user or not user.active or user.admin_disabled or user.retired_at:
+        raise HTTPException(401, 'Utente non disponibile')
+    session = db.scalar(select(Session).where(Session.id == request.state.session.id).with_for_update().execution_options(populate_existing=True))
+    if (not session or session.user_id != user.id or session.preview_target_id
+            or utc(session.expires_at) <= datetime.now(timezone.utc)):
+        raise HTTPException(401, 'Sessione scaduta')
+    if session.remembered:
+        from app.services.session_security import policy
+        if not policy(db)['remember_enabled']:
+            raise HTTPException(401, 'Sessione scaduta')
+    request.state.session = session
+    factors = enrolled(db, user)
+    verified = set(session.mfa_methods or []) & factors
+    policy_name = effective_policy(db, user)
+    # First enrollment or completion of a genuinely missing factor is allowed.
+    # An older password-only session cannot enroll once a factor exists.
+    if factors and (not verified or remaining(policy_name, verified, factors)):
+        raise HTTPException(401, 'Accedere di nuovo con un fattore forte prima di modificare MFA o passkey')
+    pending = session.mfa_pending or not fulfilled(policy_name, verified)
+    if removal and pending:
+        raise HTTPException(403, 'Configurare MFA o passkey prima di accedere alle PEC')
+    if user.account_source == 'local' and user.password_change_required and not pending:
+        raise HTTPException(403, 'Cambio password obbligatorio prima di accedere alle PEC')
+    return user, session, verified
+
+
+def clear_enrollment_challenges(db, user, purposes=('totp_setup', 'passkey_register')):
+    db.execute(delete(LoginChallenge).where(
+        LoginChallenge.user_id == user.id, LoginChallenge.purpose.in_(purposes)))
 
 
 def invalid(db, record, message='Codice o passkey non valida'):
@@ -145,6 +180,7 @@ def mfa_status(user: User = Depends(current_user), db: OrmSession = Depends(get_
 @router.post('/mfa/setup')
 def begin_totp(data: BeginTotp, request: Request, user: User = Depends(current_user),
                db: OrmSession = Depends(get_db)):
+    user, _, _ = lock_factor_account(db, request, user)
     if user.totp_secret_encrypted:
         raise HTTPException(409, 'MFA gia configurata')
     if not verify_account_password(db, user, data.current_password):
@@ -161,27 +197,27 @@ def begin_totp(data: BeginTotp, request: Request, user: User = Depends(current_u
 @router.post('/mfa/confirm')
 def confirm_totp(data: VerifyTotp, request: Request, user: User = Depends(current_user),
                  db: OrmSession = Depends(get_db)):
+    user, session, verified = lock_factor_account(db, request, user)
     record = challenge(db, data.challenge_token, 'totp_setup')
     if record.user_id != user.id or not record.secret_encrypted:
         raise HTTPException(403, 'Accesso negato')
+    if user.totp_secret_encrypted:
+        raise HTTPException(409, 'MFA gia configurata')
     secret = decrypt_secret(record.secret_encrypted)
     counter = match_counter(secret, data.code)
     if counter is None:
         invalid(db, record)
     user.totp_secret_encrypted = encrypt_secret(secret)
     user.totp_last_counter = counter
-    session = db.scalar(select(Session).where(Session.id == request.state.session.id).with_for_update().execution_options(populate_existing=True))
-    if session is None:
-        raise HTTPException(401, 'Sessione scaduta')
     was_pending = session.mfa_pending
-    current = set(session.mfa_methods or []) | {'totp'}
+    current = verified | {'totp'}
     request.state.session.mfa_methods = sorted(current)
     request.state.session.mfa_pending = not fulfilled(effective_policy(db,user), current)
     request.state.session.mfa_verified = True
     if not session.mfa_pending:user.mfa_reenroll_required=False
     if was_pending and not session.mfa_pending:
         enqueue_login_notice(db, user, session)
-    db.delete(record)
+    clear_enrollment_challenges(db, user, ('totp_setup',))
     audit(db, 'auth.totp_enabled', user, request=request)
     db.commit()
     return {'ok': True, 'user': {**auth_user_out(db,user), 'mfa_setup_required': request.state.session.mfa_pending}}
@@ -207,6 +243,7 @@ def login_totp(data: VerifyTotp, request: Request, response: Response,
 @router.post('/mfa/disable')
 def disable_totp(data: RemoveTotp, request: Request, user: User = Depends(current_user),
                  db: OrmSession = Depends(get_db)):
+    user, _, _ = lock_factor_account(db, request, user, removal=True)
     policy = effective_policy(db,user)
     if not fulfilled(policy, enrolled(db,user) - {'totp'}):
         raise HTTPException(409, 'Gli amministratori devono conservare almeno un fattore forte')
@@ -219,6 +256,7 @@ def disable_totp(data: RemoveTotp, request: Request, user: User = Depends(curren
     clear_cache(user)
     user.totp_secret_encrypted = None
     user.totp_last_counter = None
+    clear_enrollment_challenges(db, user)
     audit(db, 'auth.totp_disabled', user, request=request)
     db.commit()
     return {'ok': True}
@@ -250,6 +288,7 @@ class RemovePasskey(BaseModel):
 @router.post('/passkeys/register/options')
 def registration_options(request: Request, user: User = Depends(current_user),
                          db: OrmSession = Depends(get_db)):
+    user, _, _ = lock_factor_account(db, request, user)
     rp_id, origin = rp_config()
     from webauthn import generate_registration_options, options_to_json
     from webauthn.helpers.structs import PublicKeyCredentialDescriptor, AuthenticatorSelectionCriteria, UserVerificationRequirement
@@ -271,6 +310,7 @@ def registration_options(request: Request, user: User = Depends(current_user),
 @router.post('/passkeys/register/verify')
 def registration_verify(data: RegistrationFinish, request: Request,
                         user: User = Depends(current_user), db: OrmSession = Depends(get_db)):
+    user, session, verified = lock_factor_account(db, request, user)
     record = challenge(db, data.challenge_token, 'passkey_register')
     if record.user_id != user.id or not record.challenge:
         raise HTTPException(403, 'Accesso negato')
@@ -279,7 +319,7 @@ def registration_verify(data: RegistrationFinish, request: Request,
     try:
         proof = verify_registration_response(
             credential=data.credential, expected_challenge=unb64(record.challenge),
-            expected_rp_id=rp_id, expected_origin=origin, require_user_verification=True)
+            expected_rp_id=rp_id, expected_origin=expected_origins(rp_id, origin), require_user_verification=True)
     except Exception:
         invalid(db, record)
     credential_id = b64(proof.credential_id)
@@ -287,11 +327,8 @@ def registration_verify(data: RegistrationFinish, request: Request,
         raise HTTPException(409, 'Passkey gia registrata')
     db.add(Passkey(user_id=user.id, label=data.label, credential_id=credential_id,
                    credential_public_key=b64(proof.credential_public_key), sign_count=proof.sign_count))
-    session = db.scalar(select(Session).where(Session.id == request.state.session.id).with_for_update().execution_options(populate_existing=True))
-    if session is None:
-        raise HTTPException(401, 'Sessione scaduta')
     was_pending = session.mfa_pending
-    current = set(session.mfa_methods or []) | {'passkey'}
+    current = verified | {'passkey'}
     request.state.session.mfa_methods = sorted(current)
     request.state.session.mfa_pending = not fulfilled(effective_policy(db,user), current)
     request.state.session.mfa_verified = True
@@ -337,7 +374,7 @@ def authentication_verify(data: AuthenticationFinish, request: Request, response
     try:
         proof = verify_authentication_response(credential=data.credential,
             expected_challenge=unb64(record.challenge), expected_rp_id=rp_id,
-            expected_origin=origin, credential_public_key=unb64(key.credential_public_key),
+            expected_origin=expected_origins(rp_id, origin), credential_public_key=unb64(key.credential_public_key),
             credential_current_sign_count=key.sign_count, require_user_verification=True)
     except Exception:
         invalid(db, record)
@@ -349,7 +386,8 @@ def authentication_verify(data: AuthenticationFinish, request: Request, response
 @router.delete('/passkeys/{key_id}')
 def remove_passkey(key_id: str, data: RemovePasskey, request: Request,
                    user: User = Depends(current_user), db: OrmSession = Depends(get_db)):
-    key = db.get(Passkey, key_id)
+    user, _, _ = lock_factor_account(db, request, user, removal=True)
+    key = db.get(Passkey, key_id, populate_existing=True)
     if not key or key.user_id != user.id:
         raise HTTPException(404, 'Passkey non trovata')
     if not verify_account_password(db, user, data.current_password):
@@ -360,6 +398,7 @@ def remove_passkey(key_id: str, data: RemovePasskey, request: Request,
     from app.services.ldap_cache import clear_cache
     clear_cache(user)
     db.delete(key)
+    clear_enrollment_challenges(db, user)
     audit(db, 'auth.passkey_removed', user, request=request, details={'passkey_id': key.id})
     db.commit()
     return {'ok': True}

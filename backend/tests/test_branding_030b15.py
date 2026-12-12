@@ -40,6 +40,25 @@ def test_default_save_read_replace_reset(env):
     c,db,active,reader=env
     p='/api/v1/branding'
     assert c.get(p).json()=={'revision':None}
+    assert c.get(p+'/card-motif').json()=={'motif':'aurora','forced':False}
+    assert c.put(p+'/card-motif',json={'motif':'invalid'}).status_code==422
+    assert c.put(p+'/card-motif',json={'motif':'bubbles'}).json()=={'motif':'bubbles','forced':False}
+    assert c.put(p+'/personal-theme',json={'preset':'ocean'}).status_code==200
+    assert c.get(p+'/card-motif').json()['motif']=='bubbles'
+    assert 'motif' not in c.get(p+'/personal-theme').json()
+    active[0]=reader
+    assert c.get(p+'/card-motif').json()['motif']=='aurora'
+    assert c.put(p+'/card-motif',json={'motif':'none'}).status_code==200
+    active[0]=db.scalar(select(User).where(User.role=='admin'))
+    assert c.put(p+'/theme',json={'force_theme':True}).status_code==200
+    active[0]=reader
+    assert c.get(p+'/card-motif').json()=={'motif':'aurora','forced':True}
+    assert c.put(p+'/card-motif',json={'motif':'eclipse'}).status_code==403
+    active[0]=db.scalar(select(User).where(User.role=='admin'))
+    assert c.put(p+'/theme',json={'force_theme':False}).status_code==200
+    active[0]=reader
+    assert c.get(p+'/card-motif').json()['motif']=='none'
+    active[0]=db.scalar(select(User).where(User.role=='admin'))
     assert c.get(p+'/logo').status_code==404
     a=c.put(p,json={'image_base64':image_data(fmt='JPEG')})
     assert a.status_code==200,a.text

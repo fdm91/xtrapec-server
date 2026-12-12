@@ -14,6 +14,8 @@ x-backend-env: &backend-env
   BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
   COOKIE_SECURE: ${COOKIE_SECURE:-true}
   STORAGE_ROOT: /data/mail
+  PROVIDER_RETENTION_ENABLED: ${PROVIDER_RETENTION_ENABLED:-false}
+  PROVIDER_RECOVERY_ROOT: ${PROVIDER_RECOVERY_ROOT:-}
   BACKUP_ENABLED: ${BACKUP_ENABLED:-false}
   BACKUP_RESTORE_ENABLED: ${BACKUP_RESTORE_ENABLED:-false}
   BACKUP_RESTORE_URL_FILE: /run/secrets/xtrapec_restore_url
@@ -27,6 +29,8 @@ x-backend-env: &backend-env
   MAX_MESSAGE_BYTES: ${MAX_MESSAGE_BYTES:-150000000}
   APP_WEBAUTHN_RP_ID: ${APP_WEBAUTHN_RP_ID:-}
   APP_WEBAUTHN_ORIGIN: ${APP_WEBAUTHN_ORIGIN:-}
+  APP_ANDROID_PASSKEY_PACKAGE: ${APP_ANDROID_PASSKEY_PACKAGE:-}
+  APP_ANDROID_PASSKEY_CERT_SHA256: ${APP_ANDROID_PASSKEY_CERT_SHA256:-}
   PEC_TRUST_BUNDLE: ${PEC_TRUST_BUNDLE:-}
   PEC_HISTORICAL_BUNDLE: ${PEC_HISTORICAL_BUNDLE:-}
   PEC_TSA_BUNDLE: ${PEC_TSA_BUNDLE:-}
@@ -39,6 +43,8 @@ x-backend-env: &backend-env
 
 services:
   db:
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     image: ${XTRAPEC_POSTGRES_IMAGE:?Use the exact PostgreSQL digest from the release manifest}
     restart: unless-stopped
     environment:
@@ -76,6 +82,7 @@ services:
       - backup_data:/data/backups
       # Optional operator-provisioned mounts; enable BACKUP_ENABLED only after setup.
       # - /private/xtrapec-backup-key:/run/secrets/xtrapec_backup_key:ro
+      # - /mnt/independent-provider-vault:/recovery/provider-vault
       # - /private/xtrapec-rclone:/run/backup-config
       # - /mnt/backup:/backup/remote
       # Optional recovery clone ONLY on worker; separate DB and volume.
@@ -102,6 +109,7 @@ services:
       - backup_data:/data/backups
       # Optional operator-provisioned mounts; enable BACKUP_ENABLED only after setup.
       # - /private/xtrapec-backup-key:/run/secrets/xtrapec_backup_key:ro
+      # - /mnt/independent-provider-vault:/recovery/provider-vault
       # - /private/xtrapec-rclone:/run/backup-config
       # - /mnt/backup:/backup/remote
       # Optional recovery clone ONLY on worker; separate DB and volume.
@@ -112,11 +120,12 @@ services:
     networks: [appnet]
 
   web:
+    cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     image: ${XTRAPEC_WEB_IMAGE:?Set exact published image reference from upgrade manifest}
     restart: unless-stopped
     ports:
-      - "127.0.0.1:${APP_HTTP_PORT:-8088}:80"
+      - "127.0.0.1:${APP_HTTP_PORT:-8088}:8080"
     depends_on:
       api: { condition: service_healthy }
     networks: [appnet]

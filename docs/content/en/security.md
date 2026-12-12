@@ -1,168 +1,98 @@
-> **RC6 (development):** [Rules, search, notifications and account recovery](account-recovery-040rc6.md). Schema 029, guarded recovery, public release not approved. Older conflicting instructions are historical.
+# Security and encryption
 
-> **RC4 development:** see [0.4.0-rc.4 acceptance fixes](acceptance-fixes-040rc4.md) for effective assignments, focused dialogs, historical replies and settings search. Schema 027 unchanged; not approved for distribution. Earlier notices are historical.
+## Defense in depth
 
-> **Current 0.4.0-rc.1:** [development source, collaboration and PST](collaboration-040rc1.md). Do not deploy. RC2 publication paused; older instructions historical. Synthetic demo before stable.
+Use approved pinned images, HTTPS, private DB/API, individual credentials, least privilege, independent backups and exact-image scans. Restrict ingress ports and egress destinations by provider. Avoid host privileges, Docker socket, secrets in repositories, insecure cookies on the Internet or unverified CAs. Synchronize time and configure exact trusted proxies. Protect admins with strong factors and test account/session revocation.
 
-> **Current status — 0.3.0-rc.2 release candidate, not stable:** beta.30 agreed checks passed 11/11; fresh RC1 QA, security review and approval required. See [updates and compatibility](upgrades-rc1.md). Prior version instructions are historical.
+Application key enables decryption of protected content/secrets: protect a separate copy and never regenerate during upgrades. At-rest encryption and search indexes are not end-to-end encryption. Host, process and authorized accounts can access content. Verify download, audit and controlled access through APIs as well. For suspected incidents restrict affected access, preserve evidence without passwords/OTP/tokens, evaluate revocations and recovery; never erase logs/data to hide errors. No compliance or vulnerability-free attestation is implied.
 
-> **Current status — beta.29 candidate (2026-11-25):** beta.28 backend regression and isolated PostgreSQL smoke passed; residual HIGH/CRITICAL findings block publication. Beta.29 hardening is a source candidate pending build and acceptance. See [security](security.md) and [roadmap](roadmap.md). Earlier entries are historical.
+See [authentication](auth.md), [backups](backup.md), [audit](audit.md) and [acceptance](acceptance.md).
 
-> **Beta.27 evidence update (2026-11-25):** actual npm lockfile and image SBOMs received; npm audit clean, image vulnerability gate BLOCKED, PostgreSQL smoke evidence missing. See [roadmap](roadmap.md). planned repository: https://github.com/fdm91github/xtrapec.
----
 
-## Beta.27 — Policy and preliminary review
+## Security model
+Use HTTPS, Secure cookies, MFA/passkeys, least privilege for users/groups/tokens, strong passwords, patching and segmentation. Do not expose internal DB/API. Configure sessions, revocation, IP and logging for the environment. Admin strong factor mandatory; sensitive actions need fresh proof. Impersonation is read-only and audited, not a way to send on behalf of others. Protect host/root and backups; software cannot isolate data from those controlling keys and server.
 
-Bilingual SECURITY.md, enable private GitHub reporting; Vite 6.4.6 for [GHSA-p4f5-76q4-ffq7](https://github.com/vitejs/vite/security/advisories/GHSA-p4f5-76q4-ffq7), loopback-only dev/preview. Incomplete declared inventory, real lockfile and actual image scanning gate pending. No compliance attestation; hardening and final assessment next.
+## At-rest encryption
+Since 0.6.0, application AES-256-GCM, HKDF from the existing key and separate HMAC blind indexes. Sensitive PEC fields, original EML, attachments, drafts, signatures, campaigns, audit details and email queues encrypted; previously encrypted credentials keep their format. Technical metadata (IDs, dates, mailbox, size, state, ACL, hashes) visible; indexes leak equality/frequency. Not E2EE, no protection against host/root, compromised key or DBA able to alter ACL. PEC key rotation not implemented. Never regenerate during upgrade. Old WAL, volumes, snapshots and plaintext backups are not automatically sanitized: migrate on a clone and clean volumes as documented, retain protected backups. Large files may consume RAM; verification/export/restore temporary files may contain plaintext. No physical erasure promise.
 
----
+## Audit and PEC evidence
+Audit visibility by ACL and role: reads, assignment, changes, downloads, sends, security and significant actions; admin filters/export subject to rights. HMAC/checkpoints detect modeled changes, not absolute proof or qualified preservation. Assess unsealed legacy events separately; do not present tampered payload as verified facts. Retain original EML, receipts and validated provider trust/CRL/TSA. A current valid signature does not automatically prove historical validity; interpret uncertain results carefully. Report security issues through the official project contact channel; avoid disclosing sensitive information in public channels.
 
-## Enterprise logging and Italian security requirements (beta.25)
 
-Italian Legislative Decree 138/2024 art.24 transposes NIS2. ACN determination 379907/2025 annexes 1/2 PR.PS-04 requires recording remote/privileged access, securely available and preferably centralized security logs and documented risk-based retention; PR.DS-11 covers protected backups, offline copies for relevant systems and recovery verification. Italian DPA decision 27 Nov 2008 docweb 1577499 §4.5 requires at least six months for system-administrator access logs where applicable, not all application logs. ISO/IEC 27001:2022 is an organizational risk-based ISMS standard, not a universal retention period. See Italian guide for source links. Review sector-specific obligations, privacy minimization and legal holds. 184 days is the app's conservative floor, default 0 (no automatic deletion), 365 a recommendation subject to approved policy.
+## Encryption and search details
 
-Admin > Audit log and syslog: bounded expiry and signed proofs; preserve pending export/uncertain-send evidence, no retroactive export. TLS certificate/hostname checked, TCP plaintext only on protected network, optional CA file read-only in API/worker. Configure rsyslog RFC5424 with octet-counted TCP/TLS, secure independent disk queues, access, capacity, retention, dedup stable event IDs and actual storage verification. GUI test only connects. A successful send is not proof of durable collector storage; retries may duplicate. Metadata only, no PEC content/secrets. Monitor queue and last check/send, no database tile. Independent authenticated archive and proof of authorized expiry are not immutable storage. Legal hold currently requires disabling expiry, granular holds remain backlog. Complete coverage of infrastructure/application security events, synchronized clocks, SIEM alerts, incident process, secure independent backup/restore tests, patch/supply-chain management, RBAC and security review before asserting compliance. No certification of application or organization.
+Sensitive PEC content uses application AES-256-GCM with random nonce and authenticated table/column context (path for files). HKDF derives from existing installation key with separate HMAC index derivation. Subjects, senders, recipients, content, previews, RFC IDs, receipt references, drafts, attachments/EML, audit details, email queues, signatures and campaign data are protected. Previously encrypted credentials retain their format. Technical IDs, dates, mailboxes, sizes, state, ACL relationships and hashes remain visible. Exact-word HMAC indexes do not implement stemming/ranking FTS and reveal equality/frequency patterns. Substring search over authorized rows is limited to 25,000 candidates; narrow date/mailbox. Not E2EE. PEC key rotation is not implemented; losing key loses readability. Encryption migration does not sanitize old disks, WAL, snapshots, replicas or backups. Some operations hold whole files in memory and temporary files may contain plaintext: protect filesystem, size RAM and verify retention. Do not claim physical erasure, legal proof or automatic compliance.
 
-> **0.3.0-beta.24 — Development preview.** Author-owned donation link cannot be changed via UI/API. Hash and trust snapshots, verified non-overwriting external TSR import, no backdating. Verify previous checkpoint before succession. Single EML binding, CAS and no SMTP replay; experimental PG IMAP-only workers pin the lock to a non-reconnectable physical connection. Bearer/TLS required. Real validation remains pending.
+## Protection boundaries and operational responsibilities
 
----
+Archive encryption protects persistent data according to app model; it is not E2EE against third-party host administrators. App process and key permit authorized reads; host/runtime administrators and write-capable DB actors are in trusted perimeter. Metadata/blind indexes can reveal limited information; backups, WAL and historical volumes may retain pre-migration data. Protect Docker/Portainer, DB, filesystem, backups and keys; never store keys with unprotected copies. Do not rotate APP_ENCRYPTION_KEY without explicit migration/restore procedure: replacement can make existing data unreadable. For incidents retain originals/logs, revoke sessions/tokens, limit access and assess impact; do not delete data or regenerate seals. Receipt signature checks have time/trust limits; no automatic legal preservation or compliance attestation. Use [backup](backup.md) and [recovery](recovery.md) as distinct procedures from access security.
 
-> **0.3.0-beta.23 — Development preview.** Beta.23: accept forwarded headers only from explicit trusted peers, XFF right-to-left, no Uvicorn automatic header trust, no historical rewrite. Preserve legacy restrictions until explicit conversion. Exact ID set HMAC checkpoint, independent protected storage; no retrospective authentication of legacy rows. Historical verification requires external RFC3161 and trusted PEC/TSA CA/CRL. Real security/PG/provider gates open.
+## Rejection reason and report confidentiality
 
----
+The backend returns current reasons only to authorized curators of already visible PEC. The badge does not alter ACL or expose reasons to ordinary operators through the API. XLSX reports omit body, attachments, subject and PEC addresses; IDs and rule name remain confidential. Text cells are not formulas. Do not publish report links or copies.
 
-> **Beta.22 (development preview)** — Personal Security, sessions and sign-in email, unified route titles, hover help and shared spacing. Schema 020. Full acceptance and RC1 gates remain open. Older sections are historical.
+## Candidate 0.8.2 packaging
 
-Server-side absolute session expiry, production HTTPS Secure HttpOnly session cookie, SameSite Strict and CSRF. Explicit Remember me only when permitted, 30-day ceiling, no rolling extension or MFA bypass. Initial required enrollment remains ordinary limited session. Disabling Remember me revokes persistent sessions; password change revokes other sessions/challenges, ordinary TTL updates are prospective. Localized security_login outbox email only after completed authentication/enrollment; no tokens/links. Reauthorize account and email at dispatch; no automatic replay on uncertain send. Peer IP and declared user-agent are not proof of device identity; legacy unknown; no arbitrary trusted forwarding headers or geolocation. Protect DB metadata.
+The new API image uses Python 3.13 on Alpine and retains UID/GID `10001:10001`; runtime dependency versions are constrained to those observed in the AMD64 lab. Runtime images do not provide `pip` or `ensurepip`; the `qa` build target is for testing only, not installation. Web runs non-root Nginx on internal port `8080`; the host mapping remains `127.0.0.1:${APP_HTTP_PORT:-8088}`. A Docker/NPM proxy must reach the Web alias on `8080`, not `80`. Integrated PostgreSQL 17 starts directly as user `postgres`, without `gosu` or automatic root volume ownership repair. Do not replace images independently of their corresponding port mappings.
 
----
+Before upgrading, inspect the new image's actual UID/GID in a lab and compare existing PGDATA and mount ownership/modes; Docker handles fresh named volumes, while operators must provision bind mounts. Never use `chmod -R 777` or indiscriminate chown: stop on a mismatch, validate an isolated clone with a coherent DB/EML/key backup and approve targeted remediation. Preserve project, volumes and encryption key. This candidate is not approved for deployment; exact CI, image/digest, QA, restore and HTTPS documentation gates are required before release.
 
-> **Beta.19 update:** [theme, integrations, campaigns and test limits](integrations-030b19.md). Conflicting descriptions of previous betas are historical.
 
-> Beta.21 (development preview): [Administration, monitoring and reliability](administration-030b21.md). Design Policy v2.5, optional secondary LDAP with TCP failover, automatic snapshot monitoring, sampled audit and external checkpoint, no-replay reconciliation and new PEC rule conditions. Additive schema 019. Real validation, historical trust, single-worker restriction and RC1 gates remain.
+## Android 0.8.3
 
+Native grants are encrypted, limited to device/binding/session and excluded from backups. ACL/MFA and preferences are rechecked before delivery. No service account in official image; fixed gateway and PEC-free protocol. Publication blocked pending real App Check/possession, revocation, rate limits, migration and FCM tests. See [0.8.3 contract](release-notes.md).
 
-**0.3.0-beta.20 update (development preview):** [Reliability, performance and settings](reliability-030b20.md). Flat settings/direct LDAP; PostgreSQL indexes and word search, API cursors, operations/HMAC audit, worker guard, exact MIME and receipt reconciliation. Optional current-time CA/CRL checks, not historical/legal validation. Synthetic SQLite benchmark only; real provider/PG, tracked lockfile/build, restore and security assessment remain RC1 gates. Older sections describe historical releases.
 
+## Push gateway 0.1.0
 
-> **Beta.16 — current update:** LDAP cache off, up to 24 hours, strong factor required, no fallback on bind/TLS denial. Custom roles cannot elevate to admin; download/workflow ACL enforced server-side. [Full guide](identity-roles-030b16.md).
+Central candidate service implemented separately from instances. Contract 2 uses one-time App Check, FCM challenge, scoped grants, rate limits and maintainer-only secrets. Not operational yet; see [Push gateway](push-gateway.md) for configuration, security and tests.
 
-### External archive security — beta.13
+## Dependency integration 0.8.3 — private candidate
 
-## Beta.14 — label integrity and filtering
+Restore the full rclone recipe tested on 0.8.2 (Go 1.27.4, OpenTelemetry 1.47.0, source lock and govulncheck) and Pydantic Settings 2.14.2 with verified wheel hash. Compatibility must be checked on the exact 0.8.3 commit. Migration 037 and push contract 2 are unchanged. The OpenSSL source experiment is not an approved runtime package: the candidate-build hold, library qualification and gateway review remain mandatory. No GHCR digest, release or deployment is attested. Use only a verified manifest and the documented backup/restore procedures before upgrading.
 
-Automatic labels are repaired without altering UID cursors, EML or manual labels; manager color updates are audited. Message and campaign filters enforce the effective server-side ACLs before pagination. Real PostgreSQL/provider and browser integration tests remain pending.
+## rclone remediation 0.8.3 — private candidate
 
-A dedicated IMAP-only password is encrypted at rest, never returned in API responses; identity changes with historic UID mappings are blocked. Preserve Fernet key and back up DB+EML together; verify a PostgreSQL clone migration before deployment.
+The backup binary retains rclone 1.76.0, Go 1.27.4, OpenTelemetry 1.47.0 and all providers. The private lab's verified patch and locks update x/crypto to 0.59.0, x/sys to 0.50.0, x/term to 0.48.0, x/text to 0.44.0 and x/sync to 0.25.0; legacy OpenPGP is prohibited. The integrated build checks hashes, graph, binary and govulncheck without resolving new versions; CI compares the actual API image binary and repeats smoke, raw Trivy and SBOM. No GUI field, API, schema, permission, configuration or backup format changes; Italian and English UI strings remain unchanged. Before upgrading use only approved images and digest manifests, verify coherent backup and isolated restore, and test actual providers. On failure do not promote the candidate; retain previous image and configuration. The lab passed; the new integrated CI remains unverified. Embedded OpenSSL libraries, QA/DR, HTTPS documentation and approvals remain mandatory gates; no release or deployment is authorized.
 
-### Beta.12: users, quotas and personal preferences (24 Nov 2026)
+## Native dependencies 0.8.3 — private candidate
 
-- Under **Users and groups > Users**, open the shared **Actions** popup for **Edit**, **Permissions**, **Disable** or **Enable**. Permissions opens a per-mailbox modal; LDAP identities remain directory-managed and the bootstrap owner is protected.
-- The modal shows the actual effective MFA/passkey policy; ordinary users have no mandatory factor unless a global/user/group rule requires one. Administrators always require at least one strong factor.
-- **Administration > Mailbox quotas > Check IMAP quotas** enqueues a real worker-managed `GETQUOTAROOT` request. Pending/checking/supported/unsupported/error are distinct; mailbox cards show the last known quota only.
-- **Preferences** separately controls in-app notifications and email: new mail, assignments, sync errors, quota warnings, plus per-authorized-mailbox new-mail/assignment email opt-outs. Globally disabled SMTP channels cannot be re-enabled by user preferences. In controlled mailboxes, message emails go only to authorized assignees. "Mark all as read" only covers visible permitted notifications.
-- Development source only: SQLite tests passed, real provider, PostgreSQL recovery and browser testing still pending. Original EML is never rewritten.
+The Linux AMD64 API moves to psycopg C 3.3.2, built only from the official SHA256-verified sdist with setuptools 80.3.1 and wheel 0.46.3 in a separate stage. Alpine libpq/libpq-dev 18.7-r0 are pinned; QA and runtime share dependencies, PSYCOPG_IMPL=c and matching build/runtime versions, no psycopg-binary wheel or compiler in the runtime. Client libpq 18.7 does not change PostgreSQL server major 17 or schema 037. The lab passed verify-full TLS, wrong CA/hostname rejection, migration and regression tests; integrated CI repeats them on actual images and records hashes, linkage and raw scans. Local source development requires a compiler and libpq headers; users of approved images do not install them. The gateway pins the verified gRPC 1.85.4 musllinux wheel and cygrpc native hash; lab BoringSSL markers and TLS do not attest the wheel's source commit. No UI, IT/EN strings, API, permissions, data, configuration or backup format change. Do not change live stacks; retain coherent backup and verified restore, use only approved digests. On failure do not promote the candidate. System/cryptography OpenSSL remediation, advisory review, QA/DR, provider/FCM tests, HTTPS docs and approvals remain blocking. No newly qualified image or release is claimed before exact CI.
 
+## Candidate 0.8.3 gate: identity and scan coverage
 
----
+The private gate requires raw reports and CycloneDX SBOMs for API, Web, PostgreSQL and the central gateway from the same candidate. It checks the SHA256 of configuration bytes in Docker archives, local tag, linux/amd64 platform, OCI revision/version and DiffIDs against scans and SBOMs, then rechecks identities after archiving. These are not registry digests or independent verification of layer bytes. HIGH, CRITICAL, UNKNOWN, invalid severity, secrets, missing/malformed reports, mismatched SBOMs and mandatory CMS/CRL and Go advisories even at lower severity block the gate. The gateway uses common QA/runtime layers, 18 synthetic tests, import/CRC32C/App Check and credential absence checks; its separate archive is private only, never a customer asset. This does not attest FCM delivery, restore, full QA, registry provenance/signatures or independent review. No installation setting, schema, UI or IT/EN string changes. The explicit OpenSSL hold remains before any candidate build; validator tests do not authorize release. Correct failures and repeat on the exact commit without excluding findings. No deployment or rollback is required for these CI-only tools.
 
-> **Beta.11:** all existing grants migrate to `can_bulk_send=false`; worker rechecks permission before sending. The owner cannot be disabled, private contacts are not exposed to other users, and EML original headers remain untouched.
+## Android passkeys — private 0.8.3 integration
 
-## Beta.10 — bulk PEC and MFA security
+Selectively integrate DAL and native WebAuthn from the previous lab without legacy FCM transport. Two optional environment settings, empty defaults; no migration, dependency or GUI change. Android origin derived only from configured signing certificate, exact HTTPS/RP and Secure cookies; signature, UV, challenge, CSRF, MFA and counter checks unchanged. Public no-store discovery and 404 without association; Nginx forwards exact path. Push contract 2 unchanged. Added HTTP tests with synthetic ES256 and attestations, negative cases and both-factor policy; exact CI result pending. Physical device, HTTPS proxy, review and all release gates remain mandatory. To disable, clear both settings after verifying alternative factors; no automatic passkey deletion.
 
-Bulk sending is disabled by default. SMTP attempts are persisted before network I/O, and uncertain outcomes are not retried automatically. Global/user/group factor requirements are cumulative, and factor enrolment is limited to a restricted session. Production deployment requires HTTPS/WebAuthn, PostgreSQL restore and real-provider integration tests. [Campaigns](bulk-campaigns-030b10.md) · [Policies](strong-auth-policies-030b10.md).
+## PostgreSQL concurrency — private 0.8.3 verification
 
-> **0.3.0-beta.9 development update (24 November 2026):** opt-in read-only IMAP Sent/archives, multiple user/group assignments, independent system SMTP alerts, quotas and LDAP safeguards are implemented in source. See [Enterprise operations](enterprise-operations-030b9.md) for API, safety and limitations. **Not deployed; live integration tests pending.** Previous sections document earlier releases.
+The SQLite suite retains the four PostgreSQL-specific skips and records their reasons. Private CI repeats the existing two lock/disconnection tests and additionally requires both application-level tests: concurrent PEC reply acquisition (one success and one conflict) and concurrent email MFA code consumption (exactly one session). Application tests use the QA target sharing runtime dependencies, ephemeral PostgreSQL 17, an internal network, verify-full TLS, a separate synthetic database and a non-administrative role. The named report must show both tests passing with no skips; any error fails the job. No production setting or application behaviour changes; never run these fixtures against a real database. Results require exact CI and do not replace immutable candidate acceptance, DR verification, independent review or other gates. The OpenSSL hold is unchanged.
 
-# Security, backup, limitations and rollback
 
-**0.3.0-beta.3 preview:** clickable Overview counters, server pagination, email recipient chips, large attachments (20 MB each/100 MB total), nested rules, TOTP MFA and WebAuthn passkeys pending live HTTPS verification. [Read the beta 2 guide](beta-2-updates.md).
+### API native input lock — private 0.8.3 preparation
 
-Require HTTPS, private database networking, TLS provider connections, restricted secrets and scoped access. The IMAP worker is read-only and must have one replica. Only the original MIME is stored as legal evidence; XtraPEC does not replace a compliant digital preservation provider.
+The AMD64 API recipe uses the pinned Python base and exact closure of 31 signed Alpine APKs and four Python build inputs for psycopg C 3.3.2. Acquire only exact URLs, byte sizes and SHA256 hashes or reuse identical bytes from the verified archive; no dynamic APK upgrade, alternate version resolution or fallback. Separate builder (56 packages) and runtime (33 packages) stages verify vendor signatures and complete inventories offline, build the wheel with networking disabled, retain libpq 18.7 build/runtime checks and pinned base timezone/CA packages. Normal source builds retain rclone source compilation; the focused private CI reuses the exact qualified binary and repeats smoke, API/PG TLS QA, raw scans and SBOM. This is not final OpenSSL qualification: the candidate hold and all release gates remain active. No UI, IT/EN strings, API, schema, configuration or permissions change. If an official input disappears, stop and recover the same verified bytes, never replace versions or hashes silently. Do not distribute this test build; use approved images and verified backup/rollback only.
 
-The beta displays embedded `postacert.eml` as **sanitized plain text** and never executes remote HTML or scripts. Inbound technical receipts are hidden from the UI by default, **not deleted**. Observed delivery statuses are not cryptographically signed or independently verified.
+### Private 0.8.3 candidate — native integration
 
-For upgrades, stop only the XtraPEC worker, prevent concurrent sends, preserve PostgreSQL, the EML volume and unchanged Fernet secret, and verify backups through a restore drill. Source builds happen under `/opt/xtrapec/` but backups are stored independently under `/opt/xtrapec-backups/`.
+The private rootless path integrates signed OpenSSL 3.5.9-r9000, Cryptography 50.0.2 with OpenSSL 4.0.3 and gRPC 1.85.4 with the BoringSSL backport, preserving locked libpq 18.7-r0 and the qualified rclone binary. Effective recipes are generated from the exact source, not experimental images; all input hashes, native/TLS/CMS/CRL tests, QA, Compose, raw scans and SBOMs are mandatory. The actual build has not yet been attested. Publisher remains blocked; `fdm91/xtrapec:latest`, `fdm91/xtrapec:stable` and `fdm91/xtrapec:X.X.X` are the requested API alias contract to qualify, not monolithic images or already published tags. Approved Compose retains separate API/Web/PostgreSQL images and exact digests. Complete documentation: [docs.xtrapec.it](https://docs.xtrapec.it/).
 
-The optional historical reindex defaults to dry-run, modifies only parsed message body/preview upon explicit `--apply`, and requires backup. Never run `docker compose down -v`, indiscriminately prune shared Docker resources, or downgrade the live schema to recover from an incident.
+### Startup and PEC archive encryption — schema 037
 
+Version 0.8.3 requires PostgreSQL schema `037_mobile_push` at startup. The archive guard recognises this revision while retaining authenticated marker validation and refusal of unverified archives, obsolete or unknown runtime schemas. The offline `python -m app.cli.encrypt_pec_archive` converter also recognises revision 037 alongside the explicitly supported earlier encrypted schemas. Never edit `alembic_version` manually, create or remove the marker, or bypass these checks. If conversion is required, verify a coherent backup, stop all writers, perform the dry run and only then follow the documented backup-confirmed procedure. Verify migration, startup, health, integrity and rollback on a clone before production.
 
-## Beta.4 — authorization
+## Runtime input update
 
-See [Group ACLs and LDAP](identity-groups-ldap-030b4.md): deny by default, backend-enforced group grants, verified-TLS LDAP, protected owner.
+**Security update 3 December 2026 (private candidate):** signed official Alpine 3.24 inputs, OpenSSL 3.5.10-r0 and BusyBox 1.37.0-r32; Cryptography 51.0.0 with OpenSSL 4.1.1 and pyOpenSSL 26.5.1. Offline replay on the four previous runtimes and Python compatibility probes passed. The new private path freezes SHA256, APK signatures and native payloads, reuses qualified gRPC/BoringSSL, libpq and rclone; it does not reuse obsolete custom libraries. Full new candidate build, CMS/CRL/legacy, PostgreSQL tests, raw scans and QA remain mandatory and not yet run. No functional, schema 037, configuration or data changes. No publication or live update. Custom versions cited historically belong to the previous candidate blocked by the December 3 refresh.
 
-## Beta.5 security
 
-Mandatory managed-note validation and read-only authorization are enforced server-side. Additive migration `007_shared_labels` requires backup and PostgreSQL testing.
+## Pre-stable review: untrusted inputs
 
-## Beta.6 - isolated MIME HTML
+The daticert.xml parser rejects DTDs and declared entities at XML parser level regardless of encoding, preserving the 256 kB limit and original EML bytes. Signed receipt matching requires unambiguous references and a recipient: absent values do not establish valid evidence. Android push registration rejects duplicate JSON fields and malformed structures before contacting the gateway. No dependency, schema migration or valid client contract changes.
 
-Render only server-sanitized HTML inside a sandboxed iframe with restrictive CSP, no scripts, forms or remote loads. Keep original MIME unmodified. Never render untrusted HTML directly in React DOM. All audit and conversation operations must pass server-side ACL checks.
+## rclone update — 1.0.0 candidate
 
-
-## Beta.15 — Personalization and Design Policy
-
-Admin-only authenticated CSRF-protected branding writes; Pillow re-encodes allowed static raster content to PNG, strips metadata, rejects SVG/HTML/remote URLs and enforces 1 MiB/1600×600. PNG response is authenticated and nosniff. DB backup includes logo.
-
-
-> **Beta.17 — Mobile/PWA:** responsive record cards at <=768 CSS px, shared collapsible filters with 16 px separation, HTTPS online-only PWA, official icon, default touch zoom restriction with local accessibility preference. No API/ACL/schema changes. See [mobile guide](mobile-pwa-030b17.md) and QA; full build and device verification pending.
-
-
-- [CMS integrity versus trust](advanced-pec-030b18.md)
-
-## Beta.26 update — Selective backup and recovery
-
-Integrated Administration backup/restore with 12 categories, local/remote destinations, scheduling, retention and monitoring; disabled by default. Restore only to isolated clone with recent MFA/passkey and compatibility checks, no replay. Separate encryption/recovery key; preserve app key, independent external copies and native backups. Actual provider, PostgreSQL and DR tests remain required. [Full guide](backup-restore-030b26.md).
-
-
-**Beta.29:** see [Hardening, acceptance and disaster recovery](security-hardening-030b29.md). No PEC workflow change; QA candidate not approved for deployment.
-
-## Beta.30 update
-
-[External PostgreSQL, version information and host storage monitoring](features-030b30.md). QA candidate, do not distribute; additive schema 024, security gate remains blocked.
-
-## RC2 residual risk review
-
-Original scan reports remain intact; occurrence-specific evidence and explicit review are bound to image digest. Applicable or unknown findings, stale or incomplete evidence and missing mandatory fixes block release. Review OpenSSL CMS/CRL advisories even at lower severity. Synthetic tests do not establish regulatory compliance or absolute security.
-
-
-**0.4.0-rc.2 (development):** [HTML composition, sent visibility, receipts, API and upgrade](composition-visibility-040rc2.md). No approved deployment or publication.
-
-[Administrative impersonation](impersonation-040rc3.md): single-use TOTP/passkey, ≤15-minute lifetime, real ACLs, no target token, writes blocked, actual actor audited and fail-closed expiry/revocation.
-
-
-> RC5 (development): permanent first-run mode, private mailbox ACLs, migration 028, contact conversations and All default. See [RC5](installation-modes-040rc5.md).
-
-
-> 0.6.0: see [Changes 0.6.0](changes-060.md) for new policies, encryption, API compatibility and mandatory migration.
-
-
-## 0.7.0 update
-
-See [0.7.0 changes](changes-070.md) for compact lists, mailbox signature distribution, fresh administrative proof and encrypted backup compatibility.
-
-
-### 0.7.1: temporary credentials
-
-Persistent flag enforced by APIs, complexity policy and no remember me. MFA precedes password replacement. Administrative proof starts before forms, is consumed atomically and expires within 90 seconds. Never store proof/password in browser storage.
-
-
-## 0.8.0 update
-
-See [rules, LDAP, assignments and compatibility](changes-080.md) for new behavior and acceptance limits.
-
-
-## 0.8.1 update
-
-Run reports require owner and current ACL, audited downloads, minimized content and seven-day expiry. No Excel formulas or public URL. Reject own assignment only. See [0.8.1 guide](changes-081.md).
-
-
-## 0.8.2 update
-
-`GET /api/v1/messages` and `GET /api/v1/messages/{message_id}` may include optional `assignment_rejection` (object: `actor` string/null, `reason` string 1–1000 characters), only for visible unassigned messages when the requester has effective manage permission on the controlled mailbox in enterprise mode. Otherwise the field is omitted. No new route or ACL/token expansion. Existing encrypted audit is authoritative, ordered by timestamp and ID; no duplicate persistent reason. At most 32 relevant events per visible message are inspected; if a current rejection cannot be established, the badge is omitted. Existing audit retention applies, so expired history cannot be reconstructed. Unknown legacy rule actions prevent stale rejection display. Batched queries limited to the authorized page (maximum 250 messages); no per-row HTTP requests. No backup or migration change, no resend.
-
-
-
-### 0.8.2 REV2 — rejection eligibility
-
-A still-unmanaged PEC can be rejected even when it has the Reply badge. Rejection never cancels or alters previously sent replies, their timestamp or archived messages. Active reply/send leases, managed or spam messages, technical receipts, outbound messages, non-controlled mailboxes, multiple independent assignments and unauthorized users remain excluded. `can_reject_assignment` and the existing POST reject-assignment endpoint share the same eligibility; HTTP 409 for an active lease, 403 for forbidden rejection. No database or ACL expansion.
+rclone 1.0.0 security update: rclone 1.76.0 (`v1.76.0-xtrapec.lab3`) uses Go 1.27.5, x/net 0.64.0 and x/crypto 0.60.0 to address CVE-2026-97044, 97047, 97048, 97049, 97050 and 97053. Private input-only qualification verified the exact module delta, source and binary govulncheck, Trivy and isolated smoke. Providers, backup format, APIs, schema, configuration and Italian/English strings are unchanged. The final build must verify the installed binary and license, Go inventory, SBOM, full scans and affected backup/restore paths. Retain the prior input and evidence; do not distribute private candidates. Reconciliation of licenses and corresponding sources for the new input, including rebuild/relink where required, remains a publication gate.

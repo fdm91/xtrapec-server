@@ -39,12 +39,14 @@ class TestKit(unittest.TestCase):
                 self.assertTrue(all(x['image'].startswith('docker.io/fdm91/xtrapec-') and '@sha256:' in x['image'] and x['platform']=='linux/amd64' for x in services.values()))
                 self.assertTrue(all('ports' not in x for n,x in services.items() if n!='web'))
                 self.assertEqual('worker' in services,'.preflight.' not in f.name)
+                self.assertTrue(all(x.get('cap_drop') == ['ALL'] for x in services.values()))
+                self.assertTrue(all('no-new-privileges:true' in x.get('security_opt', []) for x in services.values()))
                 self.assertEqual('db' in services,'.external.' not in f.name)
                 self.assertEqual(set(obj['volumes']),{'backup_data','mail_data'} if '.external.' in f.name else {'backup_data','mail_data','postgres_data'})
                 if '.proxy.' in f.name:
                     self.assertNotIn('ports',services['web']); self.assertTrue(obj['networks']['proxy']['external']); self.assertIn('proxy',services['web']['networks'])
                     self.assertTrue(all(x['networks']==['appnet'] for n,x in services.items() if n!='web'))
-                else: self.assertEqual(services['web']['ports'],['127.0.0.1:${APP_HTTP_PORT:-8088}:80'])
+                else: self.assertEqual(services['web']['ports'],['127.0.0.1:${APP_HTTP_PORT:-8088}:8080'])
                 if 'worker' in services: self.assertEqual(services['worker']['depends_on']['api']['condition'],'service_healthy')
             with self.assertRaises(r.Blocked): r.render(m,out)
     def test_wrong_source(self):

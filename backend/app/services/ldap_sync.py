@@ -1,11 +1,33 @@
 """LDAP reconciliation with fail-closed bulk-change thresholds and optional nesting."""
 from datetime import datetime, timezone
 from sqlalchemy import select, or_
-from app.models import AccessGroup, GroupMember, User
+from app.models import AccessGroup, GroupMember, User, LdapConfiguration
+from copy import deepcopy
 from app.services.ldap_directory import _scalar, _list
 from app.services.auditing import audit
 from app.services.ldap_cache import clear_cache
 from datetime import date
+
+
+class StaleDirectorySnapshot(Exception):
+    pass
+
+
+def configuration_snapshot(config):
+    # Capture immutable values before remote I/O; no bind secret is logged.
+    def value(column):
+        v=getattr(config,column.name)
+        if isinstance(v,datetime):
+            return v.replace(tzinfo=timezone.utc) if v.tzinfo is None else v.astimezone(timezone.utc)
+        return deepcopy(v)
+    return tuple(value(c) for c in LdapConfiguration.__table__.columns)
+
+
+def lock_current_configuration(db,snapshot):
+    config=db.get(LdapConfiguration,1,with_for_update=True,populate_existing=True)
+    if not config or not config.enabled or configuration_snapshot(config)!=snapshot:
+        raise StaleDirectorySnapshot()
+    return config
 
 
 def resolved_members(group_dn, group_data, imported_by_dn, *, nested, max_depth=15):

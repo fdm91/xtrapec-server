@@ -273,3 +273,27 @@ def test_manager_cannot_assign_to_send_only_user(env):
     assert resp.status_code == 400
     db.refresh(msg)
     assert msg.assigned_to_user_id is None
+
+
+def test_smtp_post_acceptance_database_error_preserves_attempt(env):
+    db,admin,guest,box,tmp_path=env
+    from sqlalchemy.exc import OperationalError
+    calls=[]
+    class SMTP:
+        def __enter__(self):return self
+        def __exit__(self,*_):return False
+        def send_message(self,*a,**kw):calls.append(1);return {}
+    payload={'mailbox_id':box.id,'to':['one@example.com'],'cc':[],'bcc':[],'subject':'Synthetic','body':'Body'}
+    from app.services import receipts
+    real=receipts.recalc_delivery
+    count=[0]
+    def fail_once(*args):
+        count[0]+=1
+        if count[0]==1:raise OperationalError('synthetic',{},Exception('synthetic'))
+        return real(*args)
+    with patch('app.services.connections.smtp_connect',return_value=SMTP()),patch('app.services.receipts.recalc_delivery',side_effect=fail_once):
+        resp=TestClient(app).post('/api/v1/messages/send',json=payload)
+    assert resp.status_code==502,resp.text
+    saved=db.scalar(select(Message).where(Message.direction=='outbound'))
+    assert saved.delivery_status=='unknown' and saved.raw_path and saved.id==resp.json()['detail']['message_id']
+    assert calls==[1]

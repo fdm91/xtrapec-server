@@ -1,11 +1,11 @@
 {
   "format": 1,
-  "target": "0.8.2",
-  "schema": "036_rule_run_reports",
+  "target": "1.0.0",
+  "schema": "038_provider_retention",
   "postgres_major": 17,
   "planned_architectures": [
     "amd64"
   ],
   "proposed_tested_edges": [],
-  "status": "pending-real-QA-not-public-manifest"
+  "status": "private-candidate-not-run-not-public-manifest"
 }

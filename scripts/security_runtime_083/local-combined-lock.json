@@ -1,0 +1,85 @@
+{
+  "scope": "PRIVATE_COMBINED_NATIVE_QUALIFICATION_ONLY",
+  "repository": "fdm91github/xtrapec",
+  "repository_id": 1473774976,
+  "application_base": "2b26b69f3796271cc8b741b7755510127531a5b8",
+  "artifacts": {
+    "apk": {
+      "executor": "local-private",
+      "run": "local-20261130T141442Z-fae08770289c",
+      "attempt": 1,
+      "commit": "fae08770289cb433c8e4145f8b6864ab7ec9cca6",
+      "bundle_sha256": "c01d5758c3a8e0b5f56ba3587d505b679034616db1e6644d535144fd6185e0b7"
+    },
+    "cryptography": {
+      "executor": "local-private",
+      "run": "local-20261130T141442Z-fae08770289c",
+      "attempt": 1,
+      "commit": "fae08770289cb433c8e4145f8b6864ab7ec9cca6",
+      "bundle_sha256": "2682c117b39a04d3d7bac72525dd25f0581ed887c88a809cd0b29c854b015ee0"
+    },
+    "grpc": {
+      "id": 15386397344,
+      "run": 46426879274,
+      "attempt": 1,
+      "commit": "01cf5a43934b7c88dd35ac542732827434fc61d2",
+      "size": 206254868,
+      "sha256": "20db1ec4f7eae25d03b6196f36343e59d56e6caf7ef7df4b404f783d44801789",
+      "wheel": "grpcio-1.85.4-cp313-cp313-linux_x86_64.whl",
+      "wheel_sha256": "afd02aed56f45c6344ea51f494796d08cd0beaafe489ef391271956a88d2467a",
+      "native_sha256": "6f1ae5881300d449102c2e0325f34f7f1a39b3412819a107ad10050c27fdf448",
+      "source_manifest_sha256": "ca39df729e881a358e38d9a83c7db17c81915740ab7e3bcd31b224f0b90b3dcb",
+      "toolchain_sha256": "081ece4f3fb9cc1e9c4e551e4c4becfa0cecc728fd2ab7a9e7caa5c5813ad419",
+      "python_build_deps_sha256": "04d563ecf5eadc5561a5ee08571e134295f2be2138926f5149fa7f34732bbf15",
+      "grpc_commit": "ee6c934222c4ad96bbec18845c4d8e8762983189",
+      "boringssl_commit": "3adc3d1aba162a578e2547f329fcce8659b8e89c",
+      "verified_file_count": 1460,
+      "declared_source_count": 447,
+      "backport": {
+        "advisory": "CVE-2026-35189",
+        "upstream_fix_commit": "9b639f5b3b086508c03f6a4a1792e4a6043777ac",
+        "lock_sha256": "5aed5598b859fc95d5d38cb3baf405de6d1c2c32c0257eda3f4957cf32499bb1",
+        "report_sha256": "57d98827aaab1252979bcfb60c938df8a7d9c1fa277e4a9937f35e2d4c8d900f",
+        "patched_sdist_sha256": "0ff0584d584a601167fd8f53c105209b39833c11df95ac74c0860243fb9ea10c",
+        "native_report_sha256": "434f429928d60b0b0dc21273b634bd50caf97cbc7b546e1172368008cbac44e4",
+        "changed_members": [
+          "grpcio-1.85.4/third_party/boringssl-with-bazel/crypto/x509/internal.h",
+          "grpcio-1.85.4/third_party/boringssl-with-bazel/crypto/x509/v3_crld.cc",
+          "grpcio-1.85.4/third_party/boringssl-with-bazel/crypto/x509/v3_purp.cc",
+          "grpcio-1.85.4/third_party/boringssl-with-bazel/crypto/x509/x509_vfy.cc",
+          "grpcio-1.85.4/third_party/boringssl-with-bazel/crypto/x509/x_crl.cc",
+          "grpcio-1.85.4/third_party/boringssl-with-bazel/include/openssl/x509.h"
+        ],
+        "changed_sha256": {
+          "crypto/x509/internal.h": {
+            "before": "543d3de491253db64ffa6d17abb45c4eb189c29df02b74b62d851ca6dd5eb540",
+            "after": "d795bc417221d9dc16d9dae1d2d84886bc1dadac4787fc411233585a838ef33c"
+          },
+          "crypto/x509/v3_crld.cc": {
+            "before": "415154030f032a41bb0d57c0661562a5e7d07a7f45749a596f1c5eef8cd37257",
+            "after": "bbdd27fafe8d1d8c437782fa323f10c175e94e5cea9913f6b0fd341c2d00640e"
+          },
+          "crypto/x509/v3_purp.cc": {
+            "before": "26df3f6864d1a75c9c6044a8c149f7c4aa98e7f639a613019309f781a3285f37",
+            "after": "cb4a879dcc7c7599ea64d3ae1310d6858073370dd27f9dba3579933895b865c9"
+          },
+          "crypto/x509/x509_vfy.cc": {
+            "before": "99f91266839590e7e0f375a17eb7e9dcc86e3df70921df6dce64ef955e2b0b5a",
+            "after": "112acae799bf99d785de8aca2b20857122b899a43de0654d948f5e165ceaa91c"
+          },
+          "crypto/x509/x_crl.cc": {
+            "before": "d04cb378c462ca69f913a52a540020238c1d0e0d534c847389055b687f932e0d",
+            "after": "d9216dcc5b89622c17d28a2945c54b6c849189be6dfe6fc1494fe2945bf1c853"
+          },
+          "include/openssl/x509.h": {
+            "before": "9616182f732fdc8ac9b3ed90fd0d611d20c2cb6dc1e520e0c0fb6583e16f5fcd",
+            "after": "de6d18f8d4e3ebbb03d9d96f424d11b26391778a2b185ad1733a8f0eb9fa30a9"
+          }
+        }
+      },
+      "grpc_apk_lock_sha256": "0c1d07203a4881865039f79a3258d30b9f4cd8f439c15a5405fa5077852d847d",
+      "grpc_source_lock_sha256": "131c888be2f871a74ab0d608ccf9d783f342ca28ebb37437292407d58ac0cad2"
+    }
+  },
+  "executor": "local-private"
+}

@@ -24,6 +24,7 @@ import { LabelBadge } from './components/LabelBadge'
 import { MailboxPermissions } from './components/MailboxPermissions'
 import { MailboxFolderPanel } from './components/MailboxFolderPanel'
 import { MailboxArchivePanel } from './components/MailboxArchivePanel'
+import { ProviderRetentionPanel } from './components/ProviderRetentionPanel'
 import { ImapFolderDiscovery, type FolderMap } from './components/ImapFolderDiscovery'
 import { PlatformExtrasAdmin } from './components/PlatformExtrasAdmin'
 import { ClientIPAdmin } from './components/ClientIPAdmin'
@@ -31,7 +32,7 @@ import { SystemMailAdmin } from './components/SystemMailAdmin'
 import { BulkCampaignSettings } from './components/BulkCampaignSettings'
 import { AuditWorkspace } from './components/AuditWorkspace'
 import { IdentityAdmin } from './components/IdentityAdmin'
-import { useThemeSettings } from './lib/theme'
+import { useThemeSettings, useCardMotif } from './lib/theme'
 import { UsersAdminPage } from './components/UsersAdminPage'
 import { useContactNames, useContactLookup } from './lib/contactNames'
 import {ContactQuickAdd} from './components/ContactQuickAdd'
@@ -50,6 +51,7 @@ import { replyAllCc } from './lib/replyAll'
 import { PersonalSignatures,SignatureDefaults,type Signature } from './components/Signatures'
 import { CompositionAdmin, MandatorySignatures } from './components/CompositionAdmin'
 import { AssignmentSummary } from './components/AssignmentSummary'
+import { usesOperatorWorkflow } from './lib/personalWorkflow'
 import { SecurityFactors, LoginSecondFactor } from './components/SecurityFactors'
 import { SecurityPage, SessionPolicyAdmin } from './components/SessionSecurity'
 import { pageTitle, type Page } from './lib/pageNames'
@@ -132,7 +134,7 @@ function Login({ onLogged, notify, onLocale }: { onLogged: (user: User) => void;
   }
   return <div className="login-screen">
     <div className="login-decoration login-decoration-one" /><div className="login-decoration login-decoration-two" />
-    <div className="login-top"><Brand /><div className="login-language"><select aria-label={tr("Lingua interfaccia")} value={locale} onChange={e=>onLocale(e.target.value as Locale)}><option value="it">Italiano</option><option value="en">English</option></select><span className="version-chip">{tr('v0.8.2')}</span></div></div>
+    <div className="login-top"><Brand /><div className="login-language"><select aria-label={tr("Lingua interfaccia")} value={locale} onChange={e=>onLocale(e.target.value as Locale)}><option value="it">Italiano</option><option value="en">English</option></select><span className="version-chip">{tr('v1.0.0')}</span></div></div>
     <div className="login-layout">
       <section className="login-box"><div className="login-box-heading"><div className="login-avatar"><LockKeyhole size={23} /></div><h2>{tr("Accedi a XtraPEC")}</h2><p>{tr("Inserisci le tue credenziali per continuare.")}</p></div>
         {recover?<AccountRecovery kind="password" username={username} notify={notify} onBack={()=>{setRecover(false);setPassword('')}}/>:mfa ? <LoginSecondFactor challenge={mfa.challenge_token} methods={mfa.methods} onLogged={onLogged} notify={notify} onBack={()=>{setMfa(null);setPassword('')}} /> :
@@ -198,6 +200,7 @@ function MessageList({ direction, boxes, messages, total, busy, selectedBox, set
   const [draftExtra,setDraftExtra]=useState<MessageExtraFilters>(extraFilters)
   const [labelChoices,setLabelChoices]=useState<{id:string;name:string;mailboxes:string[]}[]>([])
   const inbox = direction === 'inbound'
+  const operatorWorkflow = usesOperatorWorkflow(currentUser.installation_mode)
   useEffect(()=>{setDraftExtra({...extraFilters})},[extraFilters])
   useEffect(()=>{
     let mounted=true
@@ -270,8 +273,8 @@ function MessageList({ direction, boxes, messages, total, busy, selectedBox, set
     if(actionLock.current||ids.length<1)return
     actionLock.current=true;setActionBusy(true)
     try{
-      await post('/messages/batch/actions',{message_ids:ids,action,confirmed:action==='managed',
-        note:action==='managed'?note.trim():null,
+      await post('/messages/batch/actions',{message_ids:ids,action,confirmed:action==='managed'&&operatorWorkflow,
+        note:action==='managed'&&operatorWorkflow?note.trim():null,
         label_id:action==='add_label'||action==='remove_label'?labelId:null})
       setActionDialog(null);setSelectedIds([]);refresh()
     }catch(e){window.alert(e instanceof Error?e.message:tr('Operazione non riuscita'))}
@@ -280,7 +283,7 @@ function MessageList({ direction, boxes, messages, total, busy, selectedBox, set
   const requestAction=(ids:string[],action:EditAction)=>{
     setRowMenu(null);setBulkMenuOpen(false)
     if(actionLock.current)return
-    if(action==='managed'||action==='add_label'||action==='remove_label'){
+    if((action==='managed'&&operatorWorkflow)||action==='add_label'||action==='remove_label'){
       setActionNote('');setActionLabel('');setAvailableLabels([]);setActionDialog({ids:[...ids],action})
     }else{
       // Unmanaged/spam are one-click operations: no transfer to a second form.
@@ -326,7 +329,7 @@ function MessageList({ direction, boxes, messages, total, busy, selectedBox, set
   const selectable=messages
   const update = (set: (v: string) => void, value: string) => { set(value); setOffset(0) }
   const options = inbox ? [
-    ['', 'Tutti gli stati'], ...(boxes.some(b=>b.mode==='controlled'&&b.permissions.manage)?[['unassigned','Da assegnare']]:[]), ['unmanaged','Da gestire'], ['managed','Gestite'], ['spam','Spam']
+    ['', 'Tutti gli stati'], ...(operatorWorkflow&&boxes.some(b=>b.mode==='controlled'&&b.permissions.manage)?[['unassigned','Da assegnare']]:[]), ['unmanaged','Da gestire'], ['managed','Gestite'], ['spam','Spam']
   ] : [
     ['', 'Tutti gli stati di consegna'], ['sending','Invio in corso'], ['submitted','Inviata (SMTP)'],
     ['accepted','Accettata'], ['delivered','Consegnata'], ['delivery_error','Errore recapito'],
@@ -445,14 +448,14 @@ function MessageList({ direction, boxes, messages, total, busy, selectedBox, set
         {editable(selectedRow)&&inbox&&selectedRow.workflow_state!=='unmanaged'&&<button type="button" role="menuitem" onClick={()=>requestAction([selectedRow.id],'unmanaged')}><CheckCheck size={16}/>{tr('Segna non gestita')}</button>}
         {editable(selectedRow)&&inbox&&selectedRow.workflow_state!=='spam'&&<button type="button" role="menuitem" onClick={()=>requestAction([selectedRow.id],'spam')}><Archive size={16}/>{tr('Segna spam')}</button>}
         {currentUser.installation_mode!=='private'&&(inbox||boxes.find(b=>b.id===selectedRow.mailbox_id)?.mode==='controlled')&&!selectedRow.is_receipt&&boxes.find(b=>b.id===selectedRow.mailbox_id)?.permissions.manage&&<button type="button" role="menuitem" onClick={()=>focusAction(selectedRow,'assignments')}><UsersRound size={16}/>{tr('Assegna')}</button>}
-        {!previewMode&&selectedRow.can_reject_assignment&&<button type="button" role="menuitem" onClick={()=>focusAction(selectedRow,'reject')}><Undo2 size={16}/>{tr('Rifiuta assegnazione')}</button>}
+        {operatorWorkflow&&!previewMode&&selectedRow.can_reject_assignment&&<button type="button" role="menuitem" onClick={()=>focusAction(selectedRow,'reject')}><Undo2 size={16}/>{tr('Rifiuta assegnazione')}</button>}
         {editable(selectedRow)&&<>
           <button type="button" role="menuitem" onClick={()=>requestAction([selectedRow.id],'add_label')}><Tags size={16}/>{tr('Aggiungi etichetta')}</button>
           <button type="button" role="menuitem" onClick={()=>requestAction([selectedRow.id],'remove_label')}><Tags size={16}/>{tr('Rimuovi etichetta')}</button>
         </>}
         {inbox&&!selectedRow.is_receipt&&boxes.find(b=>b.id===selectedRow.mailbox_id)?.permissions.reply&&<><button type="button" role="menuitem" disabled={!!selectedRow.reply_lock} onClick={()=>void replyFromRow(selectedRow,false)}><Reply size={16}/>{tr('Rispondi')}</button><button type="button" role="menuitem" disabled={!!selectedRow.reply_lock} onClick={()=>void replyFromRow(selectedRow,false,true)}><ReplyAll size={16}/>{tr('Rispondi a tutti')}</button></>}
         {boxes.find(b=>b.id===selectedRow.mailbox_id)?.permissions.send&&<button type="button" role="menuitem" onClick={()=>void replyFromRow(selectedRow,true)}><Forward size={16}/>{tr('Inoltra')}</button>}
-        {canClaim(selectedRow,boxes.find(b=>b.id===selectedRow.mailbox_id))&&<button type="button" role="menuitem" onClick={()=>{setRowMenu(null);void post(`/messages/${selectedRow.id}/claim`).then(refresh).catch(e=>window.alert(tr(String(e.message||e))))}}>{tr('Prendi in carico')}</button>}
+        {operatorWorkflow&&canClaim(selectedRow,boxes.find(b=>b.id===selectedRow.mailbox_id))&&<button type="button" role="menuitem" onClick={()=>{setRowMenu(null);void post(`/messages/${selectedRow.id}/claim`).then(refresh).catch(e=>window.alert(tr(String(e.message||e))))}}>{tr('Prendi in carico')}</button>}
         {currentUser.role==='admin'&&selectedRow.reply_lock&&<button type="button" role="menuitem" onClick={()=>{setRowMenu(null);if(window.confirm(tr('Verificare che non ci siano invii SMTP in corso. Sbloccare la PEC?')))void post(`/messages/${selectedRow.id}/reply-lease/force-release`).then(refresh).catch(e=>window.alert(tr(String(e.message||e))))}}>{tr('Sblocca PEC')}</button>}
         {unknownContacts(selectedRow).length>0&&<button type="button" role="menuitem" onClick={()=>{setContactEmails(unknownContacts(selectedRow));setRowMenu(null)}}><Plus size={16}/>{tr('Aggiungi contatto')}</button>}
         {downloadable(selectedRow)&&<button type="button" role="menuitem" onClick={()=>void downloadMessages([selectedRow.id])}><Download size={16}/>{tr('Scarica EML')}</button>}
@@ -535,10 +538,11 @@ function MessageDrawer({ id, boxes, onClose, notify, refresh, currentUser, onCom
   const [labelOptions, setLabelOptions] = useState<{id:string;name:string;color:string}[]>([])
   const [attachedLabels, setAttachedLabels] = useState<{id:string;name:string;color:string}[]>([])
   const [rejectOpen,setRejectOpen]=useState(false)
+  const operatorWorkflow = usesOperatorWorkflow(currentUser.installation_mode)
   const [manageNote, setManageNote] = useState('')
   const [manageOpen, setManageOpen] = useState(false)
   const [labelsOpen,setLabelsOpen]=useState(false)
-  const [assignmentsOpen,setAssignmentsOpen]=useState(initialSection==='assignments')
+  const [assignmentsOpen,setAssignmentsOpen]=useState(operatorWorkflow&&initialSection==='assignments')
   useEffect(()=>{if(assignmentsOpen&&item)requestAnimationFrame(()=>document.getElementById('message-assignments')?.scrollIntoView({block:'start'}))},[assignmentsOpen,item?.id])
   const [historyOpen, setHistoryOpen] = useState(initialSection === 'history')
   const [messageView,setMessageView] = useState<'html'|'text'>('html')
@@ -615,11 +619,11 @@ function MessageDrawer({ id, boxes, onClose, notify, refresh, currentUser, onCom
       <div className="action-group">{!preview&&box?.permissions.reply&&item.direction==='inbound'&&!item.is_receipt&&<><button type="button" className="btn btn-secondary" disabled={!!item.reply_lock} onClick={()=>composeReply(false)}><Reply size={16}/>{tr('Rispondi')}</button><button type="button" className="btn btn-secondary" disabled={!!item.reply_lock} onClick={()=>composeReply(false,true)}><ReplyAll size={16}/>{tr('Rispondi a tutti')}</button></>}{!preview&&box?.permissions.send&&<button type="button" className="btn btn-secondary" onClick={()=>composeReply(true)}><Forward size={16}/>{tr('Inoltra')}</button>}{canDownload&&<button className="btn btn-secondary" onClick={()=>void doDownload(`/messages/${item.id}/eml`,`${item.id}.eml`)}><Download size={16}/>{tr('EML originale')}</button>}
       <UiActionMenu label={tr('Azioni')} items={[
         ...(currentUser.installation_mode!=='private'&&(item.direction==='inbound'||box?.mode==='controlled')&&!item.is_receipt&&box?.permissions.manage?[{label:tr('Assegna'),onClick:()=>{setManageOpen(false);setLabelsOpen(false);setAssignmentsOpen(true)}}]:[]),
-        ...(!preview&&item.can_reject_assignment?[{label:tr('Rifiuta assegnazione'),danger:true,onClick:()=>setRejectOpen(true)}]:[]),
-        ...(canClaim(item,box)?[{label:tr('Prendi in carico'),onClick:()=>void post(`/messages/${id}/claim`).then(()=>{void load();refresh()}).catch(e=>notify(e.message))}]:[]),
+        ...(operatorWorkflow&&!preview&&item.can_reject_assignment?[{label:tr('Rifiuta assegnazione'),danger:true,onClick:()=>setRejectOpen(true)}]:[]),
+        ...(operatorWorkflow&&canClaim(item,box)?[{label:tr('Prendi in carico'),onClick:()=>void post(`/messages/${id}/claim`).then(()=>{void load();refresh()}).catch(e=>notify(e.message))}]:[]),
         ...(currentUser.role==='admin'&&item.reply_lock?[{label:tr('Sblocca PEC'),onClick:()=>{if(window.confirm(tr('Verificare che non ci siano invii SMTP in corso. Sbloccare la PEC?')))void post(`/messages/${id}/reply-lease/force-release`).then(()=>{void load();refresh()}).catch(e=>notify(e.message))}}]:[]),
         ...(labelOptions.length&&canWrite?[{label:tr('Gestisci etichette'),onClick:()=>{setAssignmentsOpen(false);setManageOpen(false);setLabelsOpen(true);requestAnimationFrame(()=>document.getElementById('message-label-editor')?.scrollIntoView({block:'start'}))}}]:[]),
-        ...(item.direction==='inbound'&&!item.is_receipt&&canWrite?[{label:tr(item.workflow_state==='managed'?'Segna non gestita':'Segna gestita'),onClick:()=>{if(item.workflow_state==='managed')void mutate(`/messages/${id}/state`,{state:'unmanaged'});else{setLabelsOpen(false);setAssignmentsOpen(false);setManageOpen(true);requestAnimationFrame(()=>document.getElementById('message-manage-editor')?.scrollIntoView({block:'start'}))}}},{label:tr(item.workflow_state==='spam'?'Ripristina':'Spam'),onClick:()=>void mutate(`/messages/${id}/state`,{state:item.workflow_state==='spam'?'unmanaged':'spam'})}]:[])
+        ...(item.direction==='inbound'&&!item.is_receipt&&canWrite?[{label:tr(item.workflow_state==='managed'?'Segna non gestita':'Segna gestita'),onClick:()=>{if(item.workflow_state==='managed')void mutate(`/messages/${id}/state`,{state:'unmanaged'});else if(!operatorWorkflow)void mutate(`/messages/${id}/state`,{state:'managed'});else{setLabelsOpen(false);setAssignmentsOpen(false);setManageOpen(true);requestAnimationFrame(()=>document.getElementById('message-manage-editor')?.scrollIntoView({block:'start'}))}}},{label:tr(item.workflow_state==='spam'?'Ripristina':'Spam'),onClick:()=>void mutate(`/messages/${id}/state`,{state:item.workflow_state==='spam'?'unmanaged':'spam'})}]:[])
       ]}/></div></div>
       {currentUser.installation_mode!=='private'&&(item.direction==='inbound'||box?.mode==='controlled')&&!item.is_receipt&&<AssignmentSummary item={item}/>}
       <h2 className="message-title">{displaySubject(item.original_subject || item.subject) || tr('(senza oggetto)')}</h2>
@@ -652,9 +656,10 @@ function MessageDrawer({ id, boxes, onClose, notify, refresh, currentUser, onCom
           {item.body_text || tr('Il messaggio non contiene testo visualizzabile. Scarica l’EML originale per esaminarlo.')}
         </div>}
       {!!item.attachments?.length && canDownload && <div className="attachments"><h3>{tr("Allegati (")}{item.attachments.length})</h3><button onClick={() => doDownload(`/messages/${item.id}/attachments.zip`,`${item.id}-allegati.zip`)}><Download size={17}/> {tr("Scarica tutti (ZIP)")}</button>{item.attachments.map(a => <button key={a.index} onClick={() => doDownload(`/messages/${item.id}/attachments/${a.index}`, a.filename)}><FileText size={18} /><span>{a.filename}</span><Download size={17} /></button>)}</div>}
+      {!preview&&currentUser.role==='admin'&&box&&<UiDisclosure title={tr('Conservazione PEC sul provider')}><ProviderRetentionPanel key={item.id} mailboxId={box.id} messageId={item.id} notify={notify}/></UiDisclosure>}
       {attachedLabels.length > 0 && <div className="message-labels" aria-label={tr('Etichette applicate')}>{attachedLabels.map(label=><LabelBadge key={label.id} label={label}/>)}</div>}
       {labelsOpen&&labelOptions.length > 0 && canWrite && <div className="drawer-management" id="message-label-editor"><h3>{tr("Gestisci etichette")}</h3><button className="btn btn-secondary btn-sm" onClick={()=>setLabelsOpen(false)}>{tr("Chiudi")}</button><div className="action-group">{labelOptions.map(l=><LabelBadge key={l.id} label={l} selected={attachedLabels.some(a=>a.id===l.id)} onClick={()=>void setLabel(l.id,!attachedLabels.some(a=>a.id===l.id))}/>)}</div></div>}
-      {manageOpen&&item.direction === 'inbound' && !item.is_receipt && <div className="drawer-management" id="message-manage-editor">        {manageOpen && canWrite && <form className="stack-form" onSubmit={e=>{e.preventDefault(); if(!manageNote.trim()) return; if(!window.confirm(tr('Confermi che la PEC è stata gestita?')))return;void mutate(`/messages/${id}/state`,{state:'managed',confirmed:true,note:manageNote.trim()});setManageNote('');setManageOpen(false)}}>
+      {operatorWorkflow&&manageOpen&&item.direction === 'inbound' && !item.is_receipt && <div className="drawer-management" id="message-manage-editor">        {manageOpen && canWrite && <form className="stack-form" onSubmit={e=>{e.preventDefault(); if(!manageNote.trim()) return; if(!window.confirm(tr('Confermi che la PEC è stata gestita?')))return;void mutate(`/messages/${id}/state`,{state:'managed',confirmed:true,note:manageNote.trim()});setManageNote('');setManageOpen(false)}}>
           <FormField label={tr('Nota operatore obbligatoria')}><textarea required maxLength={2000} rows={3} value={manageNote} onChange={e=>setManageNote(e.target.value)} /></FormField>
           <div className="action-group"><button className="btn btn-primary" type="submit" disabled={!manageNote.trim()}>{tr('Conferma gestione')}</button><button className="btn btn-secondary" type="button" onClick={()=>setManageOpen(false)}>{tr('Annulla')}</button></div>
         </form>}
@@ -673,7 +678,7 @@ function MessageDrawer({ id, boxes, onClose, notify, refresh, currentUser, onCom
   </section></div>
 }
 
-function Compose({ boxes, initialBox, onClose, notify, onSent, seed }: { boxes: Mailbox[]; initialBox: string;
+function Compose({ boxes, initialBox, onClose, notify, onSent, seed, privateMode=false }: { boxes: Mailbox[]; initialBox: string; privateMode?:boolean;
   onClose: () => void; notify: (v: string) => void; onSent: (replyId?:string|null) => void; seed?: ComposeSeed | null }) {
   const tr = useI18n()
 
@@ -683,9 +688,9 @@ function Compose({ boxes, initialBox, onClose, notify, onSent, seed }: { boxes: 
   const [to, setTo] = useState(seed?.to || '')
   const [cc, setCc] = useState(seed?.cc || '')
   const [bcc, setBcc] = useState(seed?.bcc || '')
-  const [shareGroup,setShareGroup]=useState(seed?.shared_group_id||'')
+  const [shareGroup,setShareGroup]=useState(privateMode?'':seed?.shared_group_id||'')
   const [shareGroups,setShareGroups]=useState<{id:string;name:string}[]>([])
-  useEffect(()=>{let live=true;if(seed?.reply_message_id)void get<{id:string;name:string}[]>(`/drafts/share-groups/${seed.reply_message_id}`).then(v=>{if(live)setShareGroups(v)}).catch(()=>{});return()=>{live=false}},[seed?.reply_message_id])
+  useEffect(()=>{let live=true;if(!privateMode&&seed?.reply_message_id)void get<{id:string;name:string}[]>(`/drafts/share-groups/${seed.reply_message_id}`).then(v=>{if(live)setShareGroups(v)}).catch(()=>{});return()=>{live=false}},[seed?.reply_message_id,privateMode])
   const [signature,setSignature]=useState(seed?.signature_id||'')
   const [signatures,setSignatures]=useState<Signature[]>([])
   const [signatureReady,setSignatureReady]=useState(false)
@@ -707,7 +712,7 @@ function Compose({ boxes, initialBox, onClose, notify, onSent, seed }: { boxes: 
   const drawerRef=useDialogFocus<HTMLElement>(true,close,busy)
   const emails = (text: string) => text.split(/[,;\s]+/).map(s => s.trim()).filter(Boolean)
   const draftPayload = () => ({ mailbox_id: mailbox, to: emails(to), cc: emails(cc),
-    bcc: allowBcc?emails(bcc):[], subject, body,body_html:bodyHtml,forward_message_id:seed?.forward_message_id||null,in_reply_to: seed?.in_reply_to || null, reply_message_id:seed?.reply_message_id||null, reply_token:seed?.reply_token||null,signature_id:signature||null,shared_group_id:shareGroup||null })
+    bcc: allowBcc?emails(bcc):[], subject, body,body_html:bodyHtml,forward_message_id:seed?.forward_message_id||null,in_reply_to: seed?.in_reply_to || null, reply_message_id:seed?.reply_message_id||null, reply_token:seed?.reply_token||null,signature_id:signature||null,shared_group_id:privateMode?null:shareGroup||null })
   const [forwardOriginal,setForwardOriginal]=useState(false)
   const readAttachments = async () => {
     const selected=[...files]
@@ -784,7 +789,7 @@ function Compose({ boxes, initialBox, onClose, notify, onSent, seed }: { boxes: 
       const id=await queueSave(payload)
       await attach(id)
       let replyId:string|null=null
-      if(send){const result=await post<{reply_message_id?:string|null}>(`/drafts/${id}/send`,{reply_token:seed?.reply_token||null});replyId=result.reply_message_id||null;notify('PEC inviata al server SMTP. Attendere le ricevute di accettazione e consegna.')}
+      if(send){const result=await post<{reply_message_id?:string|null; smtp_refused_count?:number; delivery_status?:string}>(`/drafts/${id}/send`,{reply_token:seed?.reply_token||null});replyId=result.reply_message_id||null;notify((result.smtp_refused_count??0)>0||result.delivery_status==='partial'?'Invio SMTP parziale: uno o più destinatari rifiutati. Verificare gli esiti prima di ritentare.':'PEC inviata al server SMTP. Attendere le ricevute di accettazione e consegna.')}
       else notify('Bozza salvata, allegati compresi')
       onClose();onSent(replyId)
     }catch(e){notify(e instanceof Error?e.message:'Salvataggio fallito');if(closing&&window.confirm(tr('Impossibile salvare le ultime modifiche. Chiudere comunque?')))onClose()}
@@ -801,7 +806,7 @@ function Compose({ boxes, initialBox, onClose, notify, onSent, seed }: { boxes: 
       <div className="two-col"><RecipientChips value={cc} onChange={v=>{setUserEdited(true);setCc(v)}} label={tr('CC')}/>{allowBcc&&<RecipientChips value={bcc} onChange={v=>{setUserEdited(true);setBcc(v)}} label={tr('CCN')}/>}</div>
       <FormField label={tr("Oggetto")}><input value={subject} onChange={e => {setUserEdited(true);setSubject(e.target.value)}} required maxLength={998}/></FormField>
       <BodyComposer mailbox={mailbox} body={body} html={bodyHtml} signature={signature} disabled={busy} onBody={setBody} onHtml={setBodyHtml} onEdit={()=>setUserEdited(true)} notify={notify}/>
-      {seed?.reply_message_id&&(shareGroups.length>0||shareGroup)&&<FormField label={tr('Visibilità bozza')}><select disabled={seed.can_change_share===false} value={shareGroup} onChange={e=>setShareGroup(e.target.value)}><option value="">{tr('Bozza privata')}</option>{shareGroup&&!shareGroups.some(g=>g.id===shareGroup)&&<option value={shareGroup}>{tr('Gruppo non disponibile')}</option>}{shareGroups.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select></FormField>}
+      {!privateMode&&seed?.reply_message_id&&(shareGroups.length>0||shareGroup)&&<FormField label={tr('Visibilità bozza')}><select disabled={seed.can_change_share===false} value={shareGroup} onChange={e=>setShareGroup(e.target.value)}><option value="">{tr('Bozza privata')}</option>{shareGroup&&!shareGroups.some(g=>g.id===shareGroup)&&<option value={shareGroup}>{tr('Gruppo non disponibile')}</option>}{shareGroups.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select></FormField>}
       <FormField label={tr('Firma')}><select disabled={!!forcedSignature||!signatureReady} value={signature} onChange={e=>setSignature(e.target.value)}><option value="">{tr('Nessuna firma')}</option>{signature&&!signatures.some(row=>row.id===signature)&&<option value={signature}>{tr('Firma non disponibile')}</option>}{signatures.map(row=><option key={row.id} value={row.id}>{row.name}</option>)}</select></FormField>
       <FormField label={tr("Allegati (20 MB ciascuno, 100 MB totali)")}><input type="file" multiple onChange={e => setFiles(Array.from(e.target.files || []))}/></FormField>
       {seed?.forward_message_id&&<label className="ui-checkline"><input type="checkbox" checked={forwardOriginal} onChange={e=>setForwardOriginal(e.target.checked)}/>{tr('Includi EML originale con tutti gli allegati')}</label>}
@@ -906,6 +911,7 @@ function MailboxesPage({ boxes, summary, user, onChanged, notify, openInbox }: {
         <PrivateMailboxPreferences box={box} user={user} boxes={boxes} notify={notify} onSaved={onChanged}/>{user.installation_mode!=='private'&&<MailboxPermissions mailboxId={box.id} notify={notify} />}
         <MailboxFolderPanel mailboxId={box.id} primaryFolder={box.imap_folder} notify={notify}/>
         <MailboxArchivePanel mailboxId={box.id} notify={notify}/>
+        <ProviderRetentionPanel key={box.id} mailboxId={box.id} notify={notify}/>
       </div>
       </div>}
     {box&&confirmDisable===box.id&&<div className="action-modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)closeDisable()}}><section ref={disableRef} tabIndex={-1} className="action-modal surface-panel ui-section-stack" role="dialog" aria-modal="true" aria-label={tr('Disabilita casella PEC')}><div className="panel-head"><h2>{tr('Disabilita casella PEC')}</h2><button type="button" className="icon-button" disabled={activeBusy} onClick={closeDisable} aria-label={tr('Chiudi')}><X size={20}/></button></div><strong>{box.name}</strong><p>{tr('Disabilitando questa casella, verrà nascosta agli utenti e la sincronizzazione sarà sospesa. Messaggi, allegati e autorizzazioni saranno conservati.')}</p><UiActionBar><Button variant="secondary" disabled={activeBusy} onClick={closeDisable}>{tr('Annulla')}</Button><Button variant="danger" disabled={activeBusy} onClick={()=>void toggleActive(box.id,false)}>{tr('Disabilita casella PEC')}</Button></UiActionBar></section></div>}
@@ -946,7 +952,7 @@ function NewMailbox({ onCreated, notify,privateMode=false }: { privateMode?:bool
       const preset=PEC_PROVIDERS[e.target.value as keyof typeof PEC_PROVIDERS]
       if(preset)setValues(v=>({...v,...preset,imap_security:'ssl',smtp_security:'ssl'}))
     }}><option value="manual">{tr('Configurazione manuale')}</option><option value="aruba">{tr('Aruba PEC')}</option><option value="legalmail">{tr('Legalmail / InfoCert')}</option><option value="register">{tr('Register.it PEC')}</option><option value="postecert">{tr('PosteCert')}</option><option value="postecertifica">{tr('PosteCertifica')}</option></select></FormField></div>
-    <div className="config-grid"><FormField label={tr("Nome visualizzato")}><input required {...field('name')} placeholder={tr("PEC Aziendale")} /></FormField><FormField label={tr("Indirizzo PEC")}><input required type="email" {...field('email_address')} placeholder={tr("azienda@pec.it")} /></FormField>{!privateMode&&<FormField label={tr("Modalità")}><select {...field('mode')}><option value="shared">{tr("Accesso totale")}</option><option value="controlled">{tr("Accesso controllato")}</option></select></FormField>}</div>
+    <div className="config-grid"><FormField label={tr("Nome visualizzato")}><input required {...field('name')} placeholder={tr(privateMode?"Casella PEC personale":"PEC Aziendale")} /></FormField><FormField label={tr("Indirizzo PEC")}><input required type="email" {...field('email_address')} placeholder={tr(privateMode?"nome@pec.it":"azienda@pec.it")} /></FormField>{!privateMode&&<FormField label={tr("Modalità")}><select {...field('mode')}><option value="shared">{tr("Accesso totale")}</option><option value="controlled">{tr("Accesso controllato")}</option></select></FormField>}</div>
     <h3 className="fieldset-heading">{tr("Posta in entrata · IMAP")}</h3><div className="config-grid"><FormField label={tr("Host IMAP")}><input required {...field('imap_host')} placeholder={tr("imap.pec-provider.it")} /></FormField><FormField label={tr("Porta")}><input required type="number" {...field('imap_port')} /></FormField><FormField label={tr("Sicurezza")}><select {...field('imap_security')}><option value="ssl">{tr("SSL/TLS")}</option><option value="starttls">{tr("STARTTLS")}</option></select></FormField><FormField label={tr("Username IMAP")}><input required autoComplete="off" {...field('imap_username')} /></FormField><FormField label={tr("Password IMAP")}><input required type="password" autoComplete="new-password" {...field('imap_password')} /></FormField><FormField label={tr("Cartella")}><input required {...field('imap_folder')} /></FormField></div>
     <UiPanel title={tr('Cartelle IMAP e classificazione')}
       description={tr('Scegli le cartelle da sincronizzare prima di creare la casella.')}>
@@ -986,6 +992,7 @@ export function App() {
   const [preview,setPreview]=useState<ImpersonationPreview|null>(null)
   const stopPreview=reloadSessionContext
   const [themeSettings,setThemeSettings]=useThemeSettings(user?.theme,user?.password_change_required?undefined:user?.id)
+  const [cardMotif,cardMotifReady,setCardMotif]=useCardMotif(user?.password_change_required?undefined:user?.id,themeSettings.force_theme)
   const [brandRevision,setBrandRevision]=useState<string|null>(null)
   useEffect(()=>{
     let cancelled=false
@@ -1092,7 +1099,7 @@ export function App() {
   }
   useEffect(()=>{if(!user||user.mfa_setup_required||user.password_change_required||user.installation_mode==='pending'||!['inbox','outbox'].includes(page))return;const timer=window.setInterval(()=>{if(!document.hidden)void loadMessages()},5000);return()=>window.clearInterval(timer)},[user?.id,user?.mfa_setup_required,user?.password_change_required,user?.installation_mode,page,loadMessages])
   useEffect(()=>{if(!user||preview||user.mfa_setup_required||user.password_change_required||user.installation_mode==='pending')return;let activity=Date.now();const touch=()=>{activity=Date.now()};const beat=()=>{if(!document.hidden&&Date.now()-activity<60000)void post('/auth/presence').catch(()=>{})};const events=['pointerdown','keydown','touchstart'];events.forEach(e=>window.addEventListener(e,touch,{passive:true}));beat();const timer=window.setInterval(beat,45000);return()=>{window.clearInterval(timer);events.forEach(e=>window.removeEventListener(e,touch))}},[user?.id,user?.mfa_setup_required,user?.password_change_required,user?.installation_mode,!!preview])
-  const logout = async () => { try { await post('/auth/logout');if(preview){reloadSessionContext();return} setCompose(false);setComposeSeed(null);setUser(null); setBoxes([]); setDashboardMessages([]); setMessages([]) } catch (e) { notify(e instanceof Error ? e.message : 'Logout fallito') } }
+  const logout = async () => { try { await post('/auth/logout');if(preview){reloadSessionContext();return} setCompose(false);setComposeSeed(null);setManageReply(null);setCurrentMessage('');setDrawerInitialSection(null);setUser(null); setBoxes([]); setDashboardMessages([]); setMessages([]) } catch (e) { notify(e instanceof Error ? e.message : 'Logout fallito') } }
   const navigate = (p: Page, options?:{state?:string;mailboxId?:string}) => {
     setSearchDestination(null);setPage(p); setMobileNav(false);setStatusOpen(false);setOffset(0);setSearch('');
     setState(options?.state??'');setFromDate('');setToDate('');
@@ -1168,15 +1175,15 @@ export function App() {
         {page === 'users' && user.role === 'admin' && <UsersAdminPage notify={notify} self={user} boxes={allBoxes} onChanged={()=>void loadBoxes()}/>}
         {page === 'admin' && user.role==='admin' && <div className="page-stack ui-section-stack"><div className="page-heading"><UiPageTitle page="admin"/><p>{tr('Configurazioni globali della piattaforma.')}</p></div><OperationsAdmin notify={notify}/><UiDisclosure title={tr('Backup e ripristino')}><BackupAdmin notify={notify}/></UiDisclosure><UiDisclosure title={tr('Registro log e syslog')}><LogPolicyAdmin notify={notify}/></UiDisclosure>{user.installation_mode!=='private'&&<UiDisclosure title={tr('Configurazione LDAP')}><IdentityAdmin users={[]} mailboxes={[]} notify={notify} mode="ldap"/></UiDisclosure>}<UiDisclosure title={tr('Permessi composizione')}><CompositionAdmin boxes={boxes} notify={notify} onSaved={refresh} privateMode={user.installation_mode==='private'}/></UiDisclosure><UiDisclosure title={tr('SMTP e notifiche')}><SystemMailAdmin notify={notify}/></UiDisclosure><UiDisclosure title={tr('Notifiche Web Push')}><BrowserPushAdmin notify={notify}/></UiDisclosure>{user.installation_mode!=='private'&&<UiDisclosure title={tr('Invii massivi')}><BulkCampaignSettings notify={notify}/></UiDisclosure>}<UiDisclosure title={tr('Indirizzo IP client')}><ClientIPAdmin notify={notify}/></UiDisclosure><UiDisclosure title={tr('Reputazione mittenti')}><PlatformExtrasAdmin notify={notify}/></UiDisclosure><UiDisclosure title={tr('Durata delle sessioni')}><SessionPolicyAdmin notify={notify}/></UiDisclosure><UiDisclosure title={tr('Policy password')}><PasswordPolicyAdmin notify={notify}/></UiDisclosure><UiDisclosure title={tr('Policy autenticazione forte')}><StrongAuthAdmin privateMode={user.installation_mode==='private'} notify={notify}/></UiDisclosure><UiDisclosure title={tr('Quote e spazio caselle PEC')}><MailboxQuotaDashboard notify={notify}/></UiDisclosure></div>}
         {page === 'audit' && <AuditWorkspace boxes={boxes} notify={notify} isAdmin={user.role==='admin'} />}
-        {!preview&&page === 'customization' && <div className="ui-section-stack"><BrandCustomization admin={user.role==='admin'} theme={themeSettings} onThemeChanged={setThemeSettings} revision={brandRevision} onChanged={setBrandRevision} notify={notify}/>{user.role==='admin'&&<UiDisclosure title={tr('Tema e logo globali')}><BrandCustomization admin global theme={themeSettings} onThemeChanged={setThemeSettings} revision={brandRevision} onChanged={setBrandRevision} notify={notify}/></UiDisclosure>}<PersonalSignatures userId={user.id} notify={notify}/><SignatureDefaults boxes={boxes} notify={notify}/></div>}
+        {!preview&&page === 'customization' && <div className="ui-section-stack"><BrandCustomization motif={cardMotif} motifReady={cardMotifReady} onMotifChanged={setCardMotif} admin={user.role==='admin'} theme={themeSettings} onThemeChanged={setThemeSettings} revision={brandRevision} onChanged={setBrandRevision} notify={notify}/>{user.role==='admin'&&<UiDisclosure title={tr('Tema e logo globali')}><BrandCustomization admin global theme={themeSettings} onThemeChanged={setThemeSettings} revision={brandRevision} onChanged={setBrandRevision} notify={notify}/></UiDisclosure>}<PersonalSignatures userId={user.id} notify={notify}/><SignatureDefaults boxes={boxes} notify={notify}/></div>}
         {!preview&&page === 'security' && <SecurityPage user={user} onUser={setUser} notify={notify} />}
         {!preview&&page === 'settings' && <SettingsPage user={user} onUser={setUser} notify={notify} />}
         <AppFooter authenticated admin={user.role==='admin'}/>
       </div>
     </main>
     {currentMessage && <MessageDrawer preview={preview} onStopPreview={stopPreview} key={`${currentMessage}:${drawerInitialSection||""}`} id={currentMessage} initialSection={drawerInitialSection} openRelated={id=>{setDrawerInitialSection(null);setCurrentMessage(id)}} boxes={boxes} onClose={() => setCurrentMessage('')} notify={notify} refresh={refresh} currentUser={user} onCompose={seed=>void openCompose(seed)} />}
-    {manageReply&&<UiInfoDialog compact positive title={tr('Conferma gestione PEC')} description={tr('Risposta accettata dal server SMTP. Vuoi marcare la PEC originale come gestita?')} onClose={()=>setManageReply(null)} confirmLabel={tr('Segna gestita')} onConfirm={()=>{const id=manageReply;setManageReply(null);void post(`/messages/${id}/manage-after-reply`).then(refresh).catch(e=>notify(e.message))}}/>}
-    {compose && <Compose boxes={boxes} initialBox={selectedBox} seed={composeSeed} onClose={closeCompose} notify={notify} onSent={replyId => {refresh();setDraftRefreshKey(n=>n+1);loadDraftCount();if(replyId)void get<Message>(`/messages/${replyId}`).then(m=>{if(m.workflow_state==='unmanaged'&&boxes.find(b=>b.id===m.mailbox_id)?.permissions.workflow)setManageReply(replyId)}).catch(()=>{})}} />}
+    {usesOperatorWorkflow(user.installation_mode)&&manageReply&&<UiInfoDialog compact positive title={tr('Conferma gestione PEC')} description={tr('Risposta accettata dal server SMTP. Vuoi marcare la PEC originale come gestita?')} onClose={()=>setManageReply(null)} confirmLabel={tr('Segna gestita')} onConfirm={()=>{const id=manageReply;setManageReply(null);void post(`/messages/${id}/manage-after-reply`).then(refresh).catch(e=>notify(e.message))}}/>}
+    {compose && <Compose privateMode={user.installation_mode==='private'} boxes={boxes} initialBox={selectedBox} seed={composeSeed} onClose={closeCompose} notify={notify} onSent={replyId => {refresh();setDraftRefreshKey(n=>n+1);loadDraftCount();if(replyId&&usesOperatorWorkflow(user.installation_mode))void get<Message>(`/messages/${replyId}`).then(m=>{if(m.workflow_state==='unmanaged'&&boxes.find(b=>b.id===m.mailbox_id)?.permissions.workflow)setManageReply(replyId)}).catch(()=>{})}} />}
     {toast && <ErrorBanner message={toast} onClose={() => setToast('')} />}
   </div></LocaleProvider>
 }

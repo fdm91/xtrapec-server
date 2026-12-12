@@ -58,6 +58,22 @@ def test_dialog_focus(browser):
     assert page.evaluate('document.body.style.overflow')==''
     page.close();print('PASS shared dialog focus trap, Escape busy guard, focus/scroll restoration')
 
+# Test rendered alignment rather than browser-specific CSS serialization
+# (e.g. flex-end versus flow-end). Flex-wrap can create multiple lines.
+FOOTER_LAYOUT = """el=>{
+    const bounds=el.getBoundingClientRect(), style=getComputedStyle(el);
+    const left=bounds.left+parseFloat(style.borderLeftWidth)+parseFloat(style.paddingLeft);
+    const right=bounds.right-parseFloat(style.borderRightWidth)-parseFloat(style.paddingRight);
+    const lines=[];
+    for(const child of el.children){
+        const r=child.getBoundingClientRect(), center=(r.top+r.bottom)/2;
+        let line=lines.find(l=>Math.abs(l.center-center)<=1);
+        if(!line){line={center,left:r.left,right:r.right};lines.push(line)}
+        else{line.left=Math.min(line.left,r.left);line.right=Math.max(line.right,r.right)}
+    }
+    return {aligned:style.display==='flex'&&lines.length>0&&lines.every(l=>l.left>=left-1&&Math.abs(l.right-right)<=1),lines,left,right,computed:style.justifyContent};
+}"""
+
 def run():
     cases=0
     with sync_playwright() as p:
@@ -78,7 +94,15 @@ def run():
                 assert m['gap1']>=target-.1 and m['gap2']>=target-.1, (theme,width,m)
                 assert m['pad']==target and m['adv']==target,(theme,width,m)
                 assert 32<=m['color']<=36 and 32<=m['colorH']<=36,(theme,width,m)
-                assert m['footer']=='flex-end' and m['logo']==22,(theme,width,m)
+                footer=page.locator('.app-footer')
+                alignment=footer.evaluate(FOOTER_LAYOUT)
+                assert alignment['aligned'] and m['logo']==22,(theme,width,m,alignment)
+                if width==1920:
+                    # Negative control: a genuinely left-aligned footer must fail.
+                    footer.evaluate("el=>el.style.justifyContent='flex-start'")
+                    assert not footer.evaluate(FOOTER_LAYOUT)['aligned'],(theme,width,'footer alignment negative control')
+                    footer.evaluate("el=>el.style.removeProperty('justify-content')")
+                    assert footer.evaluate(FOOTER_LAYOUT)['aligned']
                 assert m['preview']<=m['previewParent'] and not m['overflow'],(theme,width,m)
                 assert m['button']>=42,(theme,width,m)
                 assert page.locator('#kpis .kpi').count()==5

@@ -72,7 +72,7 @@ def mailbox_permissions(db: OrmSession, user: User, box: Mailbox) -> tuple[bool,
     from app.services.installation import mode,private_scope
     if mode(db)=='private':
         allowed=bool(db.scalar(private_scope(user).where(MailboxGrant.mailbox_id==box.id)))
-        return allowed,allowed,False
+        return allowed,allowed and user.role != 'readonly',False
     grant = db.scalar(select(MailboxGrant).where(MailboxGrant.user_id == user.id, MailboxGrant.mailbox_id == box.id))
     group_grants = list(db.scalars(select(GroupMailboxGrant).join(
         GroupMember, GroupMember.group_id == GroupMailboxGrant.group_id).join(
@@ -99,8 +99,8 @@ def extra_permission(db: OrmSession, user: User, box: Mailbox, capability: str) 
     if not box.active:return False
     if user.role == 'admin':return True
     from app.services.installation import mode
-    if mode(db)=='private':return mailbox_permissions(db,user,box)[0]
     if capability=='workflow' and user.role=='readonly':return False
+    if mode(db)=='private':return mailbox_permissions(db,user,box)[0]
     grants=list(db.scalars(select(MailboxGrant).where(MailboxGrant.user_id==user.id,MailboxGrant.mailbox_id==box.id)))
     grants+=list(db.scalars(select(GroupMailboxGrant).join(GroupMember,GroupMember.group_id==GroupMailboxGrant.group_id).join(AccessGroup,AccessGroup.id==GroupMember.group_id).where(GroupMember.user_id==user.id,AccessGroup.active.is_(True),GroupMailboxGrant.mailbox_id==box.id)))
     for grant in grants:

@@ -212,9 +212,9 @@ class BatchActionIn(BaseModel):
     label_id: str | None = None
 
     @model_validator(mode='after')
-    def require_confirmed_note(self):
-        if self.action == 'managed' and (not self.confirmed or not (self.note or '').strip()):
-            raise ValueError('Conferma e nota operatore obbligatorie')
+    def validate_batch_fields(self):
+        # Operator-note policy depends on the persisted installation mode and
+        # is enforced in the route, not in this context-free request schema.
         if self.action in {'add_label', 'remove_label'} and not self.label_id:
             raise ValueError('Etichetta obbligatoria')
         if len(set(self.message_ids)) != len(self.message_ids):

@@ -6,6 +6,8 @@ from app.dependencies import mailbox_permissions,may_reply
 
 
 def eligible_groups(db,user,box,msg):
+    from app.services.installation import mode
+    if mode(db) == 'private':return []
     if not box or not msg or not box.active or msg.mailbox_id!=box.id:return []
     q=select(AccessGroup).join(GroupMember,GroupMember.group_id==AccessGroup.id).join(GroupMailboxGrant,GroupMailboxGrant.group_id==AccessGroup.id).where(GroupMember.user_id==user.id,AccessGroup.active.is_(True),GroupMailboxGrant.mailbox_id==box.id,or_(GroupMailboxGrant.can_read.is_(True),GroupMailboxGrant.can_manage.is_(True)))
     if box.mode=='controlled':q=q.where(or_(GroupMailboxGrant.can_manage.is_(True),AccessGroup.id.in_(select(MessageGroupAssignee.group_id).where(MessageGroupAssignee.message_id==msg.id))))

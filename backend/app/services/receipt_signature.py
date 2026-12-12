@@ -24,9 +24,12 @@ def _hash_matches(raw: bytes, expected_sha256: str | None) -> bool:
 
 def _signed_matches(signed: dict, expected: dict | None) -> bool:
     if not expected:return True
-    return (signed['receipt_type']==expected['receipt_type'] and
-            normalize_id(signed['original_message_id'])==normalize_id(expected['original_message_id']) and
-            bool(signed['recipient']) and signed['recipient'].casefold()==expected['recipient'].casefold())
+    reference = normalize_id(expected.get('original_message_id'))
+    recipient = expected.get('recipient')
+    return bool(reference and recipient and signed.get('recipient') and
+                signed.get('receipt_type') == expected.get('receipt_type') and
+                normalize_id(signed.get('original_message_id')) == reference and
+                signed['recipient'].casefold() == recipient.casefold())
 
 
 def verify_receipt_integrity(path: Path, *, expected_sha256: str | None=None) -> str:
