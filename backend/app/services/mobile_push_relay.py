@@ -1,4 +1,4 @@
-"""Client of the official XtraPEC push gateway, not an FCM credential holder.
+"""Dormant Android relay protocol; native push is unavailable in Server 1.0.0.
 
 Contract 2: the official Android app obtains a short-lived, per-device delivery
 grant directly from the gateway after device attestation and proof of possession.
@@ -16,7 +16,7 @@ import time
 import requests
 from urllib3.exceptions import HTTPError as UrllibHTTPError
 
-ORIGIN = 'https://push.xtrapec.it'
+ORIGIN = None
 CONTRACT = 2
 MAX_GRANT_AGE = 7 * 86400
 _GRANT = re.compile(r'[A-Za-z0-9_-]{43,128}', re.ASCII)
@@ -43,7 +43,14 @@ def valid_grant(grant, binding):
             and isinstance(binding, str) and _BINDING.fullmatch(binding) is not None)
 
 
+def enabled():
+    """No runtime setting or central service in 1.0.0; tests use synthetic origins."""
+    return ORIGIN is not None
+
+
 def _request(operation, grant=None, binding=None):
+    if not enabled():
+        raise RelayUnavailable()
     if operation not in ('status', 'verify', 'deliver'):
         raise ValueError('Invalid relay operation')
     headers = {'Accept': 'application/json'}
@@ -83,6 +90,8 @@ def ready():
     """Only invoked by the authenticated contract-2 status endpoint.
     At most one concurrent probe; callers do not wait on another probe."""
     global _status_until, _status_value
+    if not enabled():
+        return False
     if time.monotonic() < _status_until:
         return _status_value
     if not _status_lock.acquire(blocking=False):

@@ -31,11 +31,11 @@ La documentazione completa, versionata, di installazione, amministrazione, utili
 | `fdm91/xtrapec:stable` | Identico digest di latest per piattaforma. |
 | `fdm91/xtrapec:X.X.X` | Versione esatta immutabile; sostituire X.X.X con una versione realmente pubblicata. |
 
-XtraPEC usa Docker Compose, non un container monolitico. `fdm91/xtrapec` è il nome richiesto per un alias API pubblico da implementare e verificare nel publisher. Il contratto attuale prevede `fdm91/xtrapec-api` (API, migrator e worker), `fdm91/xtrapec-web` (interfaccia) e `fdm91/xtrapec-postgres` (database integrato). Nessun alias viene dichiarato disponibile prima del readback del registry. Per installare, usare il Compose della release approvata, che contiene i digest esatti di tutte le immagini, non sostituire arbitrariamente i riferimenti con un singolo tag. Il gateway centrale non fa parte dello stack installato dagli utenti.
+XtraPEC usa Docker Compose, non un container monolitico. `fdm91/xtrapec` è il nome richiesto per un alias API pubblico da implementare e verificare nel publisher. Il contratto attuale prevede `fdm91/xtrapec-api` (API, migrator e worker), `fdm91/xtrapec-web` (interfaccia) e `fdm91/xtrapec-postgres` (database integrato). Nessun alias viene dichiarato disponibile prima del readback del registry. Per installare, usare il Compose della release approvata, che contiene i digest esatti di tutte le immagini, non sostituire arbitrariamente i riferimenti con un singolo tag. Le notifiche push native Android non sono disponibili nella 1.0.0: nessun gateway è richiesto o contattato. Il gateway opzionale self-hosted è pianificato per la 1.1.0; Web Push browser, email e notifiche interne restano distinti.
 
 ### Installazione — Docker Compose
 
-Dopo la pubblicazione, scaricare gli asset della versione approvata (Compose integrato, esempio ambiente, manifest e checksum) da [GitHub Releases](https://github.com/fdm91github/xtrapec/releases) o dai link ufficiali della versione su [docs.xtrapec.it](https://docs.xtrapec.it/). Verificare checksum e digest, creare una directory/progetto nuovi. Salvare il Compose integrato come `compose.yaml` e l'esempio come `.env.example`. Non usare i template interni delle candidate.
+Dopo la pubblicazione, scaricare gli asset della versione approvata (Compose integrato, esempio ambiente, manifest e checksum) da [GitHub Releases](https://github.com/fdm91/xtrapec-server/releases) o dai link ufficiali della versione su [docs.xtrapec.it](https://docs.xtrapec.it/). Verificare checksum e digest, creare una directory/progetto nuovi. Salvare il Compose integrato come `compose.yaml` e l'esempio come `.env.example`. Non usare i template interni delle candidate.
 
 ```bash
 umask 077
@@ -94,11 +94,11 @@ Complete versioned installation, administration, user, configuration, API, secur
 | `fdm91/xtrapec:stable` | Same platform digest as latest. |
 | `fdm91/xtrapec:X.X.X` | Immutable exact version; replace X.X.X with an actually published version. |
 
-XtraPEC uses Docker Compose, not a monolithic container. `fdm91/xtrapec` is the requested public API alias to implement and verify in the publisher. The current contract uses `fdm91/xtrapec-api` (API, migrator and worker), `fdm91/xtrapec-web` (UI) and `fdm91/xtrapec-postgres` (integrated database). No alias is claimed available before registry readback. Install with the approved release Compose and exact digests for every image, not by replacing all references with one tag. The central push gateway is not part of customer installations.
+XtraPEC uses Docker Compose, not a monolithic container. `fdm91/xtrapec` is the requested public API alias to implement and verify in the publisher. The current contract uses `fdm91/xtrapec-api` (API, migrator and worker), `fdm91/xtrapec-web` (UI) and `fdm91/xtrapec-postgres` (integrated database). No alias is claimed available before registry readback. Install with the approved release Compose and exact digests for every image, not by replacing all references with one tag. Native Android push is unavailable in 1.0.0: no gateway is required or contacted. An optional self-hosted gateway is planned for 1.1.0; browser Web Push, email and in-app notifications remain separate.
 
 ### Installation — Docker Compose
 
-After publication, download the approved version's integrated Compose, environment example, manifest and checksums from [GitHub Releases](https://github.com/fdm91github/xtrapec/releases) or the official versioned [documentation](https://docs.xtrapec.it/). Verify checksums and digests, create a new directory/project, and save the integrated Compose as `compose.yaml` and the example as `.env.example`. Do not use internal candidate templates.
+After publication, download the approved version's integrated Compose, environment example, manifest and checksums from [GitHub Releases](https://github.com/fdm91/xtrapec-server/releases) or the official versioned [documentation](https://docs.xtrapec.it/). Verify checksums and digests, create a new directory/project, and save the integrated Compose as `compose.yaml` and the example as `.env.example`. Do not use internal candidate templates.
 
 ```bash
 umask 077

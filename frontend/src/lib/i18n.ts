@@ -1,3 +1,4 @@
+// IT/EN review: provider retention preview uses locale-invariant IMAP UID and IEC KiB symbols; no translated UI or error strings change. The QA exception applies only to the exact two JSX labels in ProviderRetentionPanel; all other translation checks remain required.
 // IT/EN review: rclone security dependency refresh and private input verification; no UI or error string changes.
 // IT/EN review: IMAP proof interoperability and private regression verifier only; all UI/error strings unchanged.
 // IT/EN review: durable inactive provider journal and additive schema, no new exposed labels/errors.

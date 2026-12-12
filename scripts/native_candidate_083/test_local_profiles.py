@@ -51,10 +51,12 @@ class LocalProfileTests(unittest.TestCase):
         build = (ROOT / "scripts/build_private_candidate.sh").read_text()
         for marker in ('flock -n 9', '8388608', '52428800', 'GradleDaemon', 'SOURCE_SHA256SUMS.txt'):
             self.assertIn(marker, local)
-        for marker in ('1473774976:true', '149594646:fdm91/xtrapec', 'gh api user --jq .id', 'name=rootless', 'server-docker', 'xtrapec-server/docker.sock',
+        for marker in ('1492693106:true', '149594646:fdm91/xtrapec-server', 'gh api user --jq .id', 'name=rootless', 'server-docker', 'xtrapec-server/docker.sock',
                        '/run/user/1000/docker.sock', 'docker.service', '8589934592', 'cpu.max',
                        'buildx inspect default', 'test ! -S /var/run/docker.sock'):
             self.assertIn(marker, guard)
+        self.assertIn("test \"$(gh api repos/fdm91/xtrapec-server --jq '[.id,.private]|join(\":\")')\" = 1492693106:true", guard.splitlines())
+        self.assertIn("test \"$(gh api repos/fdm91/xtrapec-server --jq '[.owner.id,.full_name]|join(\":\")')\" = 149594646:fdm91/xtrapec-server", guard.splitlines())
         for marker in ('"$lab_root/server-build.lock"', 'flock -n 9',
                        'public_release=BLOCKED', 'verify-sbom.py', 'verify-native.sh'):
             self.assertIn(marker, build)

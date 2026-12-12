@@ -52,7 +52,7 @@ def plan(manifest, installed, target, arch, namespace, digests, installed_schema
             d=e['to'];r=releases[d]
             if arch not in e['architectures'] or e['source_schema']!=schema or e['source_postgres_major']!=major or version_key(d)>version_key(target) or d in visited:continue
             step={'version':d,'schema':r['schema'],'postgres_major':r['postgres_major'],'postgres_major_change':major!=r['postgres_major'],'digests':r['images'][arch],
-                  'url':f'https://github.com/fdm91github/xtrapec/releases/tag/v{d}'}
+                  'url':f'https://github.com/fdm91/xtrapec-server/releases/tag/v{d}'}
             path=steps+[step]
             if d==target:return {'state':'direct' if len(path)==1 else 'checkpoint','steps':path}
             visited.add(d);queue.append((d,r['schema'],r['postgres_major'],path))

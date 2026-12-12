@@ -13,7 +13,7 @@ if [[ "${1:-}" == --local-native && "$#" = 1 ]]; then
   (cd "$ctx/recipes"; sha256sum -c SHA256SUMS)
 else
   # The hosted publisher-facing path remains explicitly blocked.
-  [[ ${GITHUB_ACTIONS:-} == true && ${RUNNER_ENVIRONMENT:-} == github-hosted && ${GITHUB_REPOSITORY:-} == fdm91/xtrapec && ${GITHUB_REF:-} == refs/heads/develop && $(uname -m) == x86_64 ]] || { echo 'BLOCKED: disposable GitHub AMD64 runner required'; exit 3; }
+  [[ ${GITHUB_ACTIONS:-} == true && ${RUNNER_ENVIRONMENT:-} == github-hosted && ${GITHUB_REPOSITORY:-} == fdm91/xtrapec-server && ${GITHUB_REF:-} == refs/heads/develop && $(uname -m) == x86_64 ]] || { echo 'BLOCKED: disposable GitHub AMD64 runner required'; exit 3; }
   echo "BLOCKED: system and embedded OpenSSL remediation not complete" >&2
   exit 3
 fi
@@ -21,7 +21,7 @@ fi
 sha256sum -c SOURCE_SHA256SUMS.txt >/dev/null
 version=$(python3 -c 'import json; print(json.load(open("frontend/package.json"))["version"])')
 case "$GITHUB_REF:$version" in
-  refs/heads/release/1.0.0:1.0.0|refs/heads/develop:0.8.3|refs/heads/release-integration-083:0.8.3|refs/heads/security/vendor-runtime:0.8.3|refs/heads/feature/provider-retention:0.8.3) ;;
+  refs/heads/release/1.0.0:1.0.0|refs/heads/fix/1.0.0-repository-urls:1.0.0|refs/heads/develop:0.8.3) ;;
   *) echo 'STOP: candidate branch/version mismatch' >&2; exit 2;;
 esac
 out="$RUNNER_TEMP/xtrapec-candidate"; work="$RUNNER_TEMP/xtrapec-candidate-work"; mkdir "$out" "$work"

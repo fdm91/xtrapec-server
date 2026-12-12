@@ -24,8 +24,8 @@ export XDG_RUNTIME_DIR="/run/user/$(id -u)" DBUS_SESSION_BUS_ADDRESS="unix:path=
 export GH_PROMPT_DISABLED=1 GIT_TERMINAL_PROMPT=0 PYTHONDONTWRITEBYTECODE=1
 export XTRAPEC_LOCAL_LAB=1 RUNNER_ENVIRONMENT=local-private
 branch=$(git branch --show-current)
-case "$branch" in develop|release-integration-083|security/vendor-runtime|feature/provider-retention|release/1.0.0) ;; *) exit 2;; esac
-export GITHUB_REPOSITORY=fdm91/xtrapec GITHUB_REF="refs/heads/$branch"
+case "$branch" in develop|release/1.0.0|fix/1.0.0-repository-urls) ;; *) exit 2;; esac
+export GITHUB_REPOSITORY=fdm91/xtrapec-server GITHUB_REF="refs/heads/$branch"
 export GITHUB_SHA="$(git rev-parse HEAD)" GITHUB_RUN_ATTEMPT=1
 export GITHUB_RUN_ID="local-$(date -u +%Y%m%dT%H%M%SZ)-$(git rev-parse --short=12 HEAD)"
 for d in server-runs server-inputs; do

@@ -1,5 +1,7 @@
 # API and tokens
 
+**XtraPEC 1.0.0:** native Android push is unavailable. Do not install or configure a gateway; the central relay is not contacted. Optional self-hosted configuration is planned for 1.1.0. Browser Web Push, in-app notifications, email and passkeys do not depend on this channel. References to contract 2 and the 0.8.3 candidates below are historical, not activation instructions for 1.0.0.
+
 ## Integrate with least privilege
 
 From admin token management create dedicated credentials, restrict scope/mailboxes, set expiry if supported, store in secret manager. Never put token in URLs, logs or public scripts. See [endpoint reference](endpoints.md) and instance OpenAPI if exposed/authorized. Do not infer that a UI route accepts tokens. Current bearer scope is restricted by backend policy; do not use historical write scopes. Test successful access and denial on unrelated mailbox. Handle 401/403/404 and pagination; for 429/5xx back off without blindly retrying non-idempotent requests. Revoke token when integration ends.
@@ -43,6 +45,10 @@ Define use case, Business mode and actually required mailboxes. Check [endpoint 
 
 `GET /api/v1/workflow/mailboxes/{box_id}/rule-runs/{run_id}/report.xlsx?lang=en` (or `it`, default) returns XLSX to an authorized owner of a confirmed terminal job. 409 if unavailable; do not fabricate a report; revoked rights deny access. New status fields: `total` (integer/null legacy), `confirmed_at` (timestamp/null), `failed_count` (integer), `error_code` (string/null), `report_available` (boolean). See [historical runs](rule-executions.md) and [rejection](assignment-rejection.md).
 
+
+## Android push in 1.0.0
+
+`GET /api/v1/mobile/capabilities` retains `push: false` and compatibility field `push_contract: 2`; authenticated `GET /api/v1/mobile/push-status` returns `{"contract":2,"push":false}`. Valid registrations are rejected with HTTP 503; authentication, CSRF and validation remain mandatory. Authorized push previews return `{"items":[]}` and no new Android jobs are queued. The worker suppresses existing unexpired pending jobs without decrypting grants or contacting a gateway. Local unregistration remains available. No change to schema, browser Web Push, email, passkeys or in-app notifications.
 
 ## Android 0.8.3
 

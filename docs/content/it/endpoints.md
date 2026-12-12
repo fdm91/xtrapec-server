@@ -275,8 +275,8 @@ Questa tabella elenca dichiarazioni statiche delle route della versione, non è 
 | Method | Path | Authorization / contract |
 |---|---|---|
 | GET | /api/v1/mobile/capabilities | Discovery legacy, push false; push_contract 2 |
-| GET | /api/v1/mobile/push-status | Sessione valida; disponibilità gateway |
-| PUT | /api/v1/mobile/devices/current | Sessione, CSRF, grant e binding verificati; solo contract 2 |
+| GET | /api/v1/mobile/push-status | Sessione valida; push false nella 1.0.0 |
+| PUT | /api/v1/mobile/devices/current | Sessione valida, CSRF e validazione contract 2; indisponibile (503) nella 1.0.0 |
 | DELETE | /api/v1/mobile/devices/current | Sessione e CSRF; revoca registrazione locale |
 
 Nessun endpoint di invio arbitrario. Vedi [note 0.8.3](release-notes.md).
