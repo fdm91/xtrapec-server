@@ -11,6 +11,8 @@
 
 These are planned distribution channels, not evidence images already exist. Exact version is immutable; alpha/beta/rc never production. `latest` and `stable` will point to latest approved stable. Production Compose must use exact **digests** from verified published manifest, not mutable aliases. Local QA builds are not GitHub releases.
 
+The first public release, 1.0.0, is planned to use exactly three Docker Hub repositories: `fdm91/xtrapec-api` (API, migrator and worker), `fdm91/xtrapec-web` (web interface) and `fdm91/xtrapec-postgres` (integrated PostgreSQL). No fourth repository or monolithic image is planned. Each component's exact tag must remain immutable and match the approved digest. For each component, `stable` and `latest` must resolve to the same manifest as the verified stable release and may be updated only after the release is published and verified. Tag availability has not yet been established. For external PostgreSQL, follow the approved Compose variant; do not arbitrarily replace the integrated database image. This distribution decision does not change historical versions or authorize publication.
+
 ## Install an approved version
 
 1. Open matching GitHub release (project repository when published) and exact manual. Verify platform compatibility and migration path. Download manifest and checksum; validate signature/attestation if distributed.

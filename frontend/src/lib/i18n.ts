@@ -1,3 +1,4 @@
+// IT/EN review: three-component publication contract and packaging regressions only; all UI labels, translation keys and user-facing errors are unchanged. / Contratto di pubblicazione a tre componenti e regressioni di packaging; etichette, chiavi IT/EN e messaggi utente invariati.
 // IT/EN review 2026-12-10: repository URLs use the canonical fdm91 owner; no localized strings added or changed.
 // IT/EN review: new PEC copy localized server-side; authenticated Android preview uses existing session errors. No new web labels.
 // IT/EN review: private PostgreSQL QA temporary filesystem only; UI/error strings unchanged.
