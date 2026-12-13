@@ -3,8 +3,8 @@
 ## English
 
 This internal first-release engine complements `publisher.py`. It invokes an
-adapter rather than merely predicting the next phase. It is not enrolled in
-`release.yaml`: the protected workflow remains read-only. No publication
+adapter rather than merely predicting the next phase. The read-only entry point in `release.yaml` is proposed for protected review;
+production execution remains unenrolled. No publication
 credentials, rule changes, production dispatch, or real publication are part of
 this development increment. The application version and frozen image source
 remain unchanged.
@@ -47,8 +47,8 @@ executor is qualified and no release is authorized.
 ## Italiano
 
 Questo motore interno della prima release affianca `publisher.py`. Invoca un
-adapter operativo anziche' limitarsi a prevedere la fase successiva. Non e'
-collegato a `release.yaml`: il workflow protetto rimane in sola lettura. Questo
+adapter operativo anziche' limitarsi a prevedere la fase successiva. Il punto di ingresso in sola lettura in `release.yaml` e' proposto per
+review protetta; l'esecuzione di produzione non e' ancora collegata. Questo
 incremento non introduce credenziali, modifiche alle regole, dispatch di
 produzione o pubblicazioni reali. Versione applicativa e sorgente congelato
 delle immagini rimangono invariati.
@@ -127,3 +127,82 @@ Protocol references / Riferimenti: https://docs.github.com/en/rest/git/tags ,
 https://docs.github.com/en/rest/releases , https://docs.docker.com/reference/api/registry/latest/ ,
 https://docs.docker.com/reference/api/registry/auth/ ,
 https://docs.docker.com/docker-hub/usage/pulls/ .
+
+
+## Protected read-only enrollment / Collegamento protetto in sola lettura
+
+EN: `release.yaml` provides only `qualify` (default) and `signed-preflight`.
+The original maintainer, repository, exact protected stable checkout,
+approval, tag-creation hold and post-merge CI checks still run first. The
+protected job uses an Ubuntu 24.04 x64 hosted runner, read-only Actions,
+Contents and Deployments permissions, a pinned checkout action, no persisted
+Git credentials, and the existing concurrency group. Qualification checks the
+actual Docker server, Compose, OpenSSL and Skopeo copy options and the concrete
+GitHub read-only transport. It never uses private inputs. Signed preflight
+accepts the manifest SHA256 and OCI manifest digest as data, not shell code.
+Its separately enrolled environment secrets provide the input repository,
+read-only GHCR and Docker Hub authfiles, independently pinned trust JSON and
+maintainer public key. No credentials are enrolled by this change.
+
+Input contract: a private GHCR data-only OCI image manifest, one regular
+`bundle.zip` member in its single tar layer (compressed or uncompressed),
+ordinary OCI image config, no extra manifest fields/descriptor URLs. The ZIP
+contains the exact flat signed bundle accepted by the existing verifier. No
+image is executed. Check the authenticated package identity and privacy and
+classic GHCR `read:packages`-only scope, pin the manifest, check every blob and
+safe archive member, then verify the Ed25519 signature, evidence and assets
+against independent trust. Use isolated temporary storage outside Git, never
+upload these bytes or credentials as public Actions artifacts. Then reread
+the private staging package identity and exact source manifests, authenticated
+Git tags/releases and all three destination inventories through the existing
+transports. HTTP/format/permission failure or any occupied first-release
+state blocks; absence is not inferred from a failed lookup. The maintainer
+must separately establish Docker Hub credential scope and package access.
+
+The offline `bundle_layout.py` helper verifies the existing signed bundle
+and creates a new digest-addressed OCI layout with a gzip layer. It does
+not execute an image, sign data, upload an artifact or hold credentials.
+The input package is a data transport, not a second release controller or
+application rebuild. Successful preflight verifies bytes and the documented
+readbacks only. It does NOT prove semantic gate acceptance, live public Docs,
+exclusive writer, GitHub App/tag creation enrollment, durable journal, real
+public smoke, or authorization to mutate. There is deliberately no `publish`
+mode, write permission, rule change or writer secret. The permanent release
+path must be separately reviewed and explicitly authorized.
+
+IT: `release.yaml` prevede soltanto `qualify` (default) e `signed-preflight`.
+Restano obbligatori identita', checkout protetto stable, approvazione,
+blocco creazione tag e CI post-merge esatta. Il job hosted Ubuntu 24.04 x64
+usa permessi Actions, Contents e Deployments di sola lettura, checkout
+pinnato senza credenziali persistenti e il lock di concorrenza esistente.
+La qualifica controlla Docker server, Compose, OpenSSL, opzioni Skopeo e
+trasporto GitHub reale, senza input privati. Il preflight firmato riceve
+SHA256 manifest e digest OCI come dati, mai come comandi shell. I secret
+dell'environment, da configurare separatamente, forniscono repository input,
+authfile GHCR/Docker Hub di sola lettura, trust JSON e chiave pubblica del
+manutentore indipendenti dal bundle. Questa modifica non configura secret.
+
+Contratto input: manifest OCI in GHCR privato contenente un solo layer tar
+(compresso o meno) con il solo file regolare `bundle.zip`, config OCI normale,
+nessun campo aggiuntivo o URL esterno nei descriptor. Lo ZIP contiene il
+bundle firmato flat esatto. Non eseguire l'immagine. Verificare identita',
+privacy package e scope classico GHCR esclusivamente `read:packages`, pin del
+manifest, hash dei blob e sicurezza dei membri, poi firma Ed25519, evidenze e
+asset con trust indipendente. Usare storage temporaneo isolato esterno al Git,
+mai caricare input privati/credenziali negli artifact pubblici. Rileggere poi
+privacy dello staging, manifest sorgenti, inventario tag/release e tre
+repository Docker Hub con i trasporti gia' integrati. Errori HTTP, permessi,
+formato o prima release gia' occupata bloccano: nessuna assenza dedotta da
+una richiesta fallita. Scope credenziali Docker Hub e accesso package da
+confermare separatamente dal manutentore.
+
+Il preparatore offline `bundle_layout.py` verifica il bundle gia' firmato
+e crea un nuovo layout OCI con layer gzip identificato dal digest. Non
+esegue immagini, firma dati, carica artifact o gestisce credenziali. Il
+package input e' solo trasporto dati, non un secondo controller o una
+nuova build applicativa. PASS verifica byte e readback nel perimetro indicato,
+non l'accettazione semantica dei gate, Docs HTTPS live, writer esclusivo,
+identita' GitHub App e regole creazione tag, journal durevole, smoke reale o
+autorizzazione alla pubblicazione. Non esiste modalita' `publish`, permesso di
+scrittura, cambio regole o secret writer. Il collegamento di produzione resta
+subordinato a review e autorizzazione esplicita.
