@@ -129,20 +129,79 @@ class RegistryTests(unittest.TestCase):
         self.src.write_text('{}');self.src.chmod(0o600)
         self.dst.write_text(json.dumps({'auths':{'docker.io':{'auth':base64.b64encode(b'fdm91:synthetic').decode()}}}));self.dst.chmod(0o600)
         self.r=t.Registry(self.src,self.dst,send=self.send);self.calls=[];self.tags=[];self.bad=False;self.page=False
+        self.registry_code=200;self.errors=[{'code':'NAME_UNKNOWN'}];self.hub_code=200
+        self.meta_patch={};self.hub_tags={'count':0,'next':None,'previous':None,'results':[]};self.hub_page=False
         self.man=raw({'schemaVersion':2,'mediaType':'application/vnd.oci.image.manifest.v1+json'})
 
     def send(self,host,path,**kw):
         self.calls.append((host,path,kw))
         if host==t.AUTH:return 200,{},raw({'token':'synthetic-bearer'})
+        if host==t.HUB_CONTROL:
+            if path=='/v2/auth/token':
+                self.assertEqual(kw['method'],'POST')
+                self.assertEqual(json.loads(kw['body']),{'identifier':'fdm91','secret':'synthetic'})
+                return self.hub_code,{},raw({'access_token':'synthetic-hub'})
+            self.assertEqual(kw['headers']['Authorization'],'Bearer synthetic-hub')
+            if '/tags?' in path:
+                return 200,{'link':'next'} if self.hub_page else {},raw(self.hub_tags)
+            return 200,{},raw({'name':path.rsplit('/',1)[1],'namespace':'fdm91','is_private':False,**self.meta_patch})
         if '/tags/list?' in path:
             repo=path.split('/v2/')[1].split('/tags/')[0]
-            return 200,{'link':'next'} if self.page else {},raw({'name':repo,'tags':self.tags})
+            return self.registry_code,{'link':'next'} if self.page else {},raw({'name':repo,'tags':self.tags} if self.registry_code==200 else {'errors':self.errors})
         return 200,{'docker-content-digest':'sha256:'+'0'*64 if self.bad else t.sha(self.man)},self.man
 
     def test_authenticated_empty_inventory(self):
         self.assertEqual(self.r.observe(self.p),{})
         self.assertEqual(len([c for c in self.calls if '/tags/list?' in c[1]]),3)
         self.assertTrue(all(c[2]['headers']['Authorization'].startswith('Basic ') for c in self.calls if c[0]==t.AUTH))
+
+    def test_first_push_name_unknown_requires_positive_empty_hub(self):
+        self.registry_code=404
+        self.assertEqual(self.r.observe(self.p),{})
+        self.assertEqual(sum(c[0]==t.HUB_CONTROL and c[1]=='/v2/auth/token' for c in self.calls),3)
+        self.assertEqual(sum(c[0]==t.HUB_CONTROL and '/tags?' in c[1] for c in self.calls),3)
+
+    def test_other_registry_errors_never_fallback(self):
+        for code, errors in [(401,[{'code':'UNAUTHORIZED'}]),(403,[{'code':'DENIED'}]),
+                             (404,[{'code':'DENIED'}]),(404,[]),(404,[{'code':'NAME_UNKNOWN'},{'code':'DENIED'}])]:
+            with self.subTest(code=code,errors=errors):
+                self.registry_code=code;self.errors=errors;self.calls.clear()
+                with self.assertRaises(e.ExecutionBlocked):self.r.observe(self.p)
+                self.assertFalse(any(c[0]==t.HUB_CONTROL for c in self.calls))
+
+    def test_name_unknown_with_paginated_registry_denied(self):
+        self.registry_code=404;self.page=True
+        with self.assertRaises(e.ExecutionBlocked):self.r.observe(self.p)
+        self.assertFalse(any(c[0]==t.HUB_CONTROL for c in self.calls))
+
+    def test_hub_auth_failure_denied(self):
+        self.registry_code=404;self.hub_code=401
+        with self.assertRaises(e.ExecutionBlocked):self.r.observe(self.p)
+
+    def test_hub_wrong_owner_private_or_name_denied(self):
+        self.registry_code=404
+        for row in ({'namespace':'other'},{'is_private':True},{'name':'other'},{'user':'other'}):
+            with self.subTest(row=row):
+                self.meta_patch=row
+                with self.assertRaises(e.ExecutionBlocked):self.r.observe(self.p)
+
+    def test_hub_nonempty_incomplete_or_paginated_denied(self):
+        self.registry_code=404
+        original=self.hub_tags.copy()
+        for row in ({'count':1},{'results':[{'name':'1.0.0'}]},{'next':'next'},{'previous':'previous'},{'count':False}):
+            with self.subTest(row=row):
+                self.hub_tags={**original,**row}
+                with self.assertRaises(e.ExecutionBlocked):self.r.observe(self.p)
+        self.hub_tags=original;self.hub_page=True
+        with self.assertRaises(e.ExecutionBlocked):self.r.observe(self.p)
+
+    def test_registry_disappearance_after_tag_seen_denied(self):
+        self.tags=['1.0.0'];self.assertEqual(len(self.r.observe(self.p)),3)
+        self.tags=[]
+        with self.assertRaises(e.ExecutionBlocked):self.r.observe(self.p)
+        self.registry_code=404;self.calls.clear()
+        with self.assertRaises(e.ExecutionBlocked):self.r.observe(self.p)
+        self.assertFalse(any(c[0]==t.HUB_CONTROL for c in self.calls))
 
     def test_unexpected_tags_and_pagination_rejected(self):
         self.tags=['unknown']
