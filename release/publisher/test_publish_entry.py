@@ -1,0 +1,172 @@
+"""Offline negative/positive tests for the protected writer; no network or credentials."""
+import datetime as dt
+import hashlib
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch, Mock
+import publish_entry as q
+import executor as e
+import transport as t
+import workflow_entry as w
+
+
+class WriterTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
+        self.work = Path(self.tmp.name)
+        self.en = {'controller':'a'*40, 'maintainer_id':149594646, 'app_id':5,
+                   'installation_id':7, 'exact_rule_id':9, 'input_repository':'ghcr.io/fdm91/synthetic',
+                   'input_package_id':3, 'rule_updated_at':{str(x):'t' for x in (29362341,29362346,29362347,29362349,9)},
+                   'environment_updated_at':'t', 'observed_at':dt.datetime.now(dt.timezone.utc).isoformat()}
+
+    def test_enrollment_scope_and_age(self):
+        self.assertEqual(q.enrollment(json.dumps(self.en),'a'*40),self.en)
+        for delta in ({'controller':'b'*40},{'maintainer_id':0},{'app_id':0},{'exact_rule_id':29362341},
+                      {'input_repository':'ghcr.io/other/synthetic'},{'rule_updated_at':{}},
+                      {'observed_at':'2000-01-01T00:00:00Z'},{'unexpected':'field'}):
+            with self.subTest(delta=delta), self.assertRaises((e.ExecutionBlocked, ValueError)):
+                q.enrollment(json.dumps({**self.en,**delta}),'a'*40)
+
+    def test_private_package_permissions(self):
+        row={'id':3,'name':'synthetic','package_type':'container','visibility':'private','owner':{'id':149594646}}
+        send=Mock(return_value=(200,{'x-oauth-scopes':'read:packages'},json.dumps(row).encode()))
+        q.check_package(self.en['input_repository'],'synthetic',3,send=send)
+        for scopes in ('','repo','write:packages','read:packages, repo'):
+            send.return_value=(200,{'x-oauth-scopes':scopes},json.dumps(row).encode())
+            with self.assertRaises(e.ExecutionBlocked):q.check_package(self.en['input_repository'],'synthetic',3,send=send)
+        for scopes in ('write:packages','read:packages, write:packages'):
+            send.return_value=(200,{'x-oauth-scopes':scopes},json.dumps(row).encode())
+            q.check_package(self.en['input_repository'],'synthetic',3,write=True,send=send)
+        for scopes in ('read:packages','write:packages, delete:packages','write:packages, repo'):
+            send.return_value=(200,{'x-oauth-scopes':scopes},json.dumps(row).encode())
+            with self.assertRaises(e.ExecutionBlocked):q.check_package(self.en['input_repository'],'synthetic',3,write=True,send=send)
+        send.return_value=(200,{'x-oauth-scopes':'write:packages'},json.dumps({**row,'visibility':'public'}).encode())
+        with self.assertRaises(e.ExecutionBlocked):q.check_package(self.en['input_repository'],'synthetic',3,write=True,send=send)
+
+    def test_journal_prior_attempt_blocks(self):
+        j=q.RemoteJournal(self.work,self.en,self.work/'auth','synthetic',123)
+        with patch.object(q,'check_package'),patch.object(j,'tags',return_value={'input'}):j.preflight()
+        with patch.object(q,'check_package'),patch.object(j,'tags',return_value={'input',q.JOURNAL_PREFIX+'previous'}):
+            with self.assertRaises(e.ExecutionBlocked):j.preflight()
+
+    def test_journal_real_layout_and_readback(self):
+        import shutil
+        j=q.RemoteJournal(self.work,self.en,self.work/'auth','synthetic',123)
+        journal=self.work/'journal';journal.write_text('{"state":"intent"}\n')
+        remote={}; calls=[]
+        def run(args, work, **kw):
+            calls.append(args[1]); mode=args[1]
+            if mode=='list-tags':return json.dumps({'Repository':j.repo,'Tags':['input',*remote]}).encode()
+            if mode=='copy' and args[-2].startswith('oci:'):
+                root=Path(args[-2][4:].rsplit(':',1)[0]); idx=json.loads((root/'index.json').read_bytes())['manifests'][0]
+                manifest=(root/'blobs'/'sha256'/idx['digest'][7:]).read_bytes(); self.assertEqual(t.sha(manifest),idx['digest'])
+                row=json.loads(manifest); tag=args[-1].rsplit(':',1)[1]
+                remote[tag]=(manifest,{d['digest'][7:]:(root/'blobs'/'sha256'/d['digest'][7:]).read_bytes() for d in [row['config'],*row['layers']]})
+                Path(args[args.index('--digestfile')+1]).write_text(idx['digest']);return b''
+            if mode=='inspect':return remote[args[-1].rsplit(':',1)[1]][0]
+            if mode=='copy' and args[-1].startswith('dir:'):
+                dest=Path(args[-1][4:]); manifest,blobs=next(v for v in remote.values() if t.sha(v[0])==args[-2].rsplit('@',1)[1]); (dest/'manifest.json').write_bytes(manifest)
+                for name,raw in blobs.items():(dest/name).write_bytes(raw)
+                return b''
+            raise AssertionError('unexpected command')
+        with patch.object(q,'check_package'),patch.object(w,'run',side_effect=run):
+            j.preflight();j.persist(journal)
+            self.assertEqual(j.sequence,1);self.assertEqual(len(remote),1)
+            self.assertEqual(calls.count('copy'),2)
+            journal.write_text('{"state":"verified"}\n');j.persist(journal)
+            self.assertEqual(j.sequence,2);self.assertEqual(len(remote),2)
+            remote[q.JOURNAL_PREFIX+'unexpected']=(b'',{})
+            with self.assertRaises(e.ExecutionBlocked):j.persist(journal)
+
+    def test_docs_content_and_negative_paths(self):
+        content=b'<html>synthetic</html>'; digest=hashlib.sha256(content).hexdigest()
+        site=self.work/'site';site.write_text(''.join(f'{digest}  file{i}.html\n' for i in range(166)))
+        sha=hashlib.sha256(site.read_bytes()).hexdigest()
+        import io,urllib.error
+        class Response(io.BytesIO):
+            status=200;headers={'Content-Security-Policy':"default-src 'self'; script-src 'self'",'X-Content-Type-Options':'nosniff'}
+            def geturl(self):return self.url
+        class Opener:
+            def __init__(self):self.urls=[];self.bad=False
+            def open(self,url,timeout):
+                self.urls.append(url)
+                if url.split('https://docs.xtrapec.it/')[1] in q.NEGATIVE:raise urllib.error.HTTPError(url,404,'',{},None)
+                r=Response(b'bad' if self.bad else content);r.url=url;return r
+        opener=Opener()
+        with patch.object(q,'SITE_SHA',sha):
+            q.verify_docs(site,opener);self.assertEqual(len(opener.urls),175)
+            opener.bad=True
+            with self.assertRaises(e.ExecutionBlocked):q.verify_docs(site,opener)
+        with self.assertRaises(e.ExecutionBlocked):q.verify_docs(site,opener)
+
+    def test_app_token_scope(self):
+        expires=(dt.datetime.now(dt.timezone.utc)+dt.timedelta(hours=1)).isoformat()
+        perm={'contents':'write','metadata':'read'}
+        replies=[{'id':5,'owner':{'id':149594646},'public':False,'permissions':perm},
+                 {'id':7,'app_id':5,'account':{'id':149594646},'repository_selection':'selected','permissions':perm,'suspended_at':None},
+                 {'token':'synthetic','expires_at':expires,'permissions':perm},
+                 {'total_count':1,'repositories':[{'id':1492693106}]}]
+        res=Mock(returncode=0,stdout=b'x'*256)
+        with patch.object(q.subprocess,'run',return_value=res),patch.object(q,'app_api',side_effect=replies) as api:
+            token,_=q.mint_app(self.en,'synthetic',self.work)
+            self.assertEqual(token,'synthetic');self.assertFalse((self.work/'app.pem').exists())
+            self.assertEqual(api.call_args_list[2].kwargs['data']['repository_ids'],[1492693106])
+        for bad in ({**replies[0],'public':True},{**replies[0],'permissions':{**perm,'administration':'write'}}):
+            with patch.object(q.subprocess,'run',return_value=res),patch.object(q,'app_api',return_value=bad):
+                with self.assertRaises(e.ExecutionBlocked):q.mint_app(self.en,'synthetic',self.work)
+                self.assertFalse((self.work/'app.pem').exists())
+
+    def test_exact_rule_enrollment_and_drift(self):
+        import sys,types,copy
+        import writer_admin as admin
+        policy=types.SimpleNamespace(BASE='repos/fdm91/xtrapec-server',BRANCH_RULE=29362349,
+            TAG_RULES={29362341:({'creation'},{'~ALL'}),29362346:({'update','deletion'},{'refs/tags/v*'}),
+                       29362347:({'update','deletion'},{'refs/tags/'+x for x in ('stable','latest','develop','stage','alpha','beta','rc')})},
+            BRANCHES={'refs/heads/develop','refs/heads/stable','refs/heads/release/*','refs/heads/release/**/*','refs/heads/fix/1.0.0-repository-urls'},
+            CHECKS={('public-ci-gate',15368),('GitGuardian Security Checks',46505)})
+        rows={}
+        for ident,(rules,refs) in policy.TAG_RULES.items():
+            rows[ident]={'id':ident,'target':'tag','enforcement':'active','updated_at':'t','bypass_actors':[],
+                'conditions':{'ref_name':{'include':sorted(refs),'exclude':sorted(q.EXACT_TAGS) if ident==29362341 else []}},
+                'rules':[{'type':r} for r in sorted(rules)]}
+        rows[9]={**admin.exact_rule(5),'id':9,'updated_at':'t'}
+        rows[29362349]={'id':29362349,'target':'branch','enforcement':'active','updated_at':'t','bypass_actors':[],
+            'conditions':{'ref_name':{'include':sorted(policy.BRANCHES),'exclude':[]}},
+            'rules':[{'type':'deletion'},{'type':'non_fast_forward'},{'type':'pull_request','parameters':{
+                'required_approving_review_count':0,'require_last_push_approval':False,'required_review_thread_resolution':True,'allowed_merge_methods':['merge']}},
+                {'type':'required_status_checks','parameters':{'strict_required_status_checks_policy':True,'do_not_enforce_on_create':False,
+                    'required_status_checks':[{'context':c,'integration_id':i} for c,i in policy.CHECKS]}}]}
+        def get(path):
+            return list(rows.values()) if '?' in path else rows[int(path.rsplit('/',1)[1])]
+        baseline=copy.deepcopy(rows)
+        with patch.dict(sys.modules,{'publisher':policy}):
+            q.check_rules(get,self.en,admin=True)
+            rows[9].pop('bypass_actors');q.check_rules(get,self.en)
+            with self.assertRaises(e.ExecutionBlocked):q.check_rules(get,self.en,admin=True)
+            rows=copy.deepcopy(baseline);rows[29362341]['conditions']['ref_name']['exclude']=[]
+            q.check_rules(get,self.en,admin=True,allow_initial_hold=True)
+            with self.assertRaises(e.ExecutionBlocked):q.check_rules(get,self.en)
+            with self.assertRaises(e.ExecutionBlocked):q.check_rules(get,self.en,allow_initial_hold=True)
+            for ident,field,value in ((9,'bypass_actors',[]),(29362346,'bypass_actors',[{'actor_id':5}]),
+                                       (29362349,'updated_at','drift'),(29362347,'enforcement','disabled')):
+                rows=copy.deepcopy(baseline);rows[ident][field]=value
+                with self.assertRaises(e.ExecutionBlocked):q.check_rules(get,self.en,admin=True)
+            rows=copy.deepcopy(baseline);rows[9]['conditions']['ref_name']['include'].append('refs/tags/v9.0.0')
+            with self.assertRaises(e.ExecutionBlocked):q.check_rules(get,self.en,admin=True)
+
+    def test_local_journal_persistence_failure_prevents_writes(self):
+        from test_executor import EngineTests
+        case=EngineTests('test_complete_order_and_readback');case.setUp();self.addCleanup(case.doCleanups)
+        def persist(path):
+            if json.loads(path.read_text().splitlines()[-1])['state']=='intent':
+                raise OSError('synthetic remote journal failure')
+        with self.assertRaises(e.ExecutionBlocked):
+            e.execute(case.backend,bundle=case.bundle,trust=case.trust,approval_sha=case.plan.approval_sha256,
+                      controller=case.plan.controller,journal=case.journal,persist_journal=persist)
+        self.assertEqual(case.backend.writes,[])
+
+
+
+if __name__ == '__main__':unittest.main()
