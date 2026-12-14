@@ -18,8 +18,8 @@ class WriterTests(unittest.TestCase):
         self.work = Path(self.tmp.name)
         self.en = {'controller':'a'*40, 'maintainer_id':149594646, 'app_id':5,
                    'installation_id':7, 'exact_rule_id':9, 'input_repository':'ghcr.io/fdm91/synthetic',
-                   'input_package_id':3, 'rule_updated_at':{str(x):'t' for x in (29362341,29362346,29362347,29362349,9)},
-                   'environment_updated_at':'t', 'observed_at':dt.datetime.now(dt.timezone.utc).isoformat()}
+                   'input_package_id':3, 'rule_updated_at':{str(x):'2025-01-02T13:14:15.123+01:00' for x in (29362341,29362346,29362347,29362349,9)},
+                   'environment_updated_at':'2025-01-02T13:14:15.123+01:00', 'observed_at':dt.datetime.now(dt.timezone.utc).isoformat()}
 
     def test_enrollment_scope_and_age(self):
         self.assertEqual(q.enrollment(json.dumps(self.en),'a'*40),self.en)
@@ -28,6 +28,54 @@ class WriterTests(unittest.TestCase):
                       {'observed_at':'2000-01-01T00:00:00Z'},{'unexpected':'field'}):
             with self.subTest(delta=delta), self.assertRaises((e.ExecutionBlocked, ValueError)):
                 q.enrollment(json.dumps({**self.en,**delta}),'a'*40)
+
+    def test_modification_instant_equivalent_offsets(self):
+        for left, right in (
+                ('2025-01-02T13:14:15.123+01:00', '2025-01-02T12:14:15.123Z'),
+                ('2025-01-01T23:30:00-02:00', '2025-01-02T01:30:00+00:00'),
+                ('2025-01-02T12:14:15.123456789Z', '2025-01-02T13:14:15.123456789+01:00'),
+                ('2025-01-02T12:14:15.1230Z', '2025-01-02T12:14:15.123Z'),
+                ('2025-01-02T12:14:15Z', '2025-01-02T12:14:15.000+00:00')):
+            with self.subTest(left=left, right=right):
+                self.assertTrue(q.same_modification_instant(left, right))
+
+    def test_modification_instant_no_precision_loss_or_tolerance(self):
+        base='2025-01-02T12:14:15.123456789Z'
+        for changed in ('2025-01-02T12:14:15.123456788Z',
+                        '2025-01-02T12:14:15.124Z', '2025-01-02T12:14:16.123456789Z',
+                        '2025-01-02T12:14:15.123456Z', '2025-01-02T12:14:15.123456789+01:00'):
+            with self.subTest(changed=changed):
+                self.assertFalse(q.same_modification_instant(base, changed))
+
+    def test_modification_instant_invalid_even_if_both_values_equal(self):
+        for invalid in (None, 0, '', 't', '2025-01-02T12:14:15',
+                        '2025-01-02 12:14:15Z', '2025-02-30T12:14:15Z',
+                        '2025-01-02T12:14:60Z', '2025-01-02T12:14:15-00:00',
+                        '2025-01-02T12:14:15+01:99', '2025-01-02T12:14:15+24:00',
+                        '2025-01-02T12:14:15.1234567890Z', '2025-01-02T12:14:15Z\n'):
+            with self.subTest(invalid=invalid), self.assertRaises(e.ExecutionBlocked):
+                q.same_modification_instant(invalid, invalid)
+
+    def test_enrollment_rejects_malformed_modification_timestamp(self):
+        for changed in ({'environment_updated_at':'2025-01-02T12:14:15'},
+                        {'rule_updated_at':{**self.en['rule_updated_at'], '9':'t'}}):
+            with self.subTest(changed=changed), self.assertRaises(e.ExecutionBlocked):
+                q.enrollment(json.dumps({**self.en, **changed}), 'a'*40)
+
+    def test_environment_modification_instant_and_bypass(self):
+        import sys,types
+        policy=types.SimpleNamespace(BASE='repos/fdm91/xtrapec-server', ENVIRONMENT='release-production',
+                                     check_environment=Mock())
+        row={'updated_at':'2025-01-02T12:14:15.123Z','can_admins_bypass':False}
+        with patch.dict(sys.modules, {'publisher':policy}):
+            q.check_environment(lambda path:row, self.en, admin=True)
+            q.check_environment(lambda path:{'updated_at':row['updated_at']}, self.en)
+            for changed in ({'updated_at':'2025-01-02T12:14:15.124Z'}, {'updated_at':'t'},
+                            {'can_admins_bypass':True}):
+                with self.subTest(changed=changed), self.assertRaises(e.ExecutionBlocked):
+                    q.check_environment(lambda path:{**row, **changed}, self.en, admin=True)
+            with self.assertRaises(e.ExecutionBlocked):
+                q.check_environment(lambda path:{'updated_at':row['updated_at']}, self.en, admin=True)
 
     def test_private_package_permissions(self):
         row={'id':3,'name':'synthetic','package_type':'container','visibility':'private','owner':{'id':149594646}}
@@ -173,11 +221,11 @@ class WriterTests(unittest.TestCase):
             CHECKS={('public-ci-gate',15368),('GitGuardian Security Checks',46505)})
         rows={}
         for ident,(rules,refs) in policy.TAG_RULES.items():
-            rows[ident]={'id':ident,'target':'tag','enforcement':'active','updated_at':'t','bypass_actors':[],
+            rows[ident]={'id':ident,'target':'tag','enforcement':'active','updated_at':'2025-01-02T13:14:15.123+01:00','bypass_actors':[],
                 'conditions':{'ref_name':{'include':sorted(refs),'exclude':sorted(q.EXACT_TAGS) if ident==29362341 else []}},
                 'rules':[{'type':r} for r in sorted(rules)]}
-        rows[9]={**admin.exact_rule(5),'id':9,'updated_at':'t'}
-        rows[29362349]={'id':29362349,'target':'branch','enforcement':'active','updated_at':'t','bypass_actors':[],
+        rows[9]={**admin.exact_rule(5),'id':9,'updated_at':'2025-01-02T13:14:15.123+01:00'}
+        rows[29362349]={'id':29362349,'target':'branch','enforcement':'active','updated_at':'2025-01-02T13:14:15.123+01:00','bypass_actors':[],
             'conditions':{'ref_name':{'include':sorted(policy.BRANCHES),'exclude':[]}},
             'rules':[{'type':'deletion'},{'type':'non_fast_forward'},{'type':'pull_request','parameters':{
                 'required_approving_review_count':0,'require_last_push_approval':False,'required_review_thread_resolution':True,'allowed_merge_methods':['merge']}},
@@ -188,6 +236,7 @@ class WriterTests(unittest.TestCase):
         baseline=copy.deepcopy(rows)
         with patch.dict(sys.modules,{'publisher':policy}):
             q.check_rules(get,self.en,admin=True)
+            for row in rows.values():row['updated_at']='2025-01-02T12:14:15.123Z'
             rows[9].pop('bypass_actors');q.check_rules(get,self.en)
             with self.assertRaises(e.ExecutionBlocked):q.check_rules(get,self.en,admin=True)
             rows=copy.deepcopy(baseline);rows[29362341]['conditions']['ref_name']['exclude']=[]
@@ -195,7 +244,7 @@ class WriterTests(unittest.TestCase):
             with self.assertRaises(e.ExecutionBlocked):q.check_rules(get,self.en)
             with self.assertRaises(e.ExecutionBlocked):q.check_rules(get,self.en,allow_initial_hold=True)
             for ident,field,value in ((9,'bypass_actors',[]),(29362346,'bypass_actors',[{'actor_id':5}]),
-                                       (29362349,'updated_at','drift'),(29362347,'enforcement','disabled')):
+                                       (29362349,'updated_at','2025-01-02T12:14:15.124Z'),(29362347,'enforcement','disabled')):
                 rows=copy.deepcopy(baseline);rows[ident][field]=value
                 with self.assertRaises(e.ExecutionBlocked):q.check_rules(get,self.en,admin=True)
             rows=copy.deepcopy(baseline);rows[9]['conditions']['ref_name']['include'].append('refs/tags/v9.0.0')
