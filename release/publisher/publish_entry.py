@@ -62,6 +62,31 @@ def now():
     return dt.datetime.now(dt.timezone.utc)
 
 
+def modification_instant(value):
+    """Strict offset-aware timestamp, preserving up to nine fractional digits.
+
+    GitHub can serialize the same instant with a local offset or UTC Z.
+    Compare the UTC second and exact fractional nanoseconds, never a float,
+    truncated datetime, naive timestamp or a tolerance window.
+    """
+    need(isinstance(value, str), 'invalid modification timestamp type')
+    m = re.fullmatch(r'([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})'
+                     r'(?:\.([0-9]{1,9}))?(Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])', value)
+    need(m is not None, 'invalid modification timestamp format')
+    second, fraction, offset = m.groups()
+    need(offset != '-00:00', 'unknown modification timestamp offset')
+    try:
+        instant = dt.datetime.fromisoformat(second + ('+00:00' if offset == 'Z' else offset))
+        utc = instant.astimezone(dt.timezone.utc)
+    except (ValueError, OverflowError):
+        raise e.ExecutionBlocked('invalid modification timestamp value') from None
+    return utc, int((fraction or '').ljust(9, '0'))
+
+
+def same_modification_instant(observed, enrolled):
+    return modification_instant(observed) == modification_instant(enrolled)
+
+
 def enrollment(raw, controller):
     data = t.strict_json(raw)
     need(set(data) == {'controller', 'app_id', 'installation_id', 'exact_rule_id',
@@ -79,6 +104,8 @@ def enrollment(raw, controller):
     ids = {str(x) for x in (29362341, 29362346, 29362347, 29362349, data['exact_rule_id'])}
     need(set(data['rule_updated_at']) == ids and all(isinstance(v, str) and v for v in data['rule_updated_at'].values())
          and isinstance(data['environment_updated_at'], str) and data['environment_updated_at'], 'enrollment inventory')
+    for value in (*data['rule_updated_at'].values(), data['environment_updated_at']):
+        modification_instant(value)
     return data
 
 
@@ -94,11 +121,11 @@ def check_rules(get, en, *, admin=False, allow_initial_hold=False):
     for ident in sorted(expected):
         row = get(base + '/' + str(ident))
         need(row['id'] == ident and row['enforcement'] == 'active'
-             and row['updated_at'] == en['rule_updated_at'][str(ident)], 'ruleset updated after enrollment')
+             and same_modification_instant(row['updated_at'], en['rule_updated_at'][str(ident)]), 'ruleset updated after enrollment')
         actors = ([{'actor_id': en['app_id'], 'actor_type': 'Integration', 'bypass_mode': 'always'}]
                   if ident == en['exact_rule_id'] else [])
         # GitHub hides bypass_actors from read-only callers. The independently
-        # enrolled full administrator readback is bound to the exact updated_at.
+        # enrolled full administrator readback is bound to the exact modification instant.
         if admin or 'bypass_actors' in row:
             need(row.get('bypass_actors') == actors, 'ruleset actor drift')
         refs = row['conditions']['ref_name']
@@ -127,7 +154,7 @@ def check_environment(get, en, *, admin=False):
     import publisher as p
     p.check_environment(get, None if admin else [])
     row = get(p.BASE + '/environments/' + p.ENVIRONMENT)
-    need(row['updated_at'] == en['environment_updated_at'], 'environment updated after enrollment')
+    need(same_modification_instant(row['updated_at'], en['environment_updated_at']), 'environment updated after enrollment')
     if admin or 'can_admins_bypass' in row:
         need(row.get('can_admins_bypass') is False, 'environment bypass drift')
 
