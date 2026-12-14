@@ -206,3 +206,84 @@ identita' GitHub App e regole creazione tag, journal durevole, smoke reale o
 autorizzazione alla pubblicazione. Non esiste modalita' `publish`, permesso di
 scrittura, cambio regole o secret writer. Il collegamento di produzione resta
 subordinato a review e autorizzazione esplicita.
+
+## Proposed protected writer enrollment / Collegamento writer protetto
+
+The `publish` mode integrates the existing executor, signature verifier,
+GitHub/registry transports and public runtime smoke. The other modes remain
+read-only, and are deliberately limited to the original creation hold. This
+change is subject to protected PR/CI review and real enrollment; it does not
+activate credentials, authorize publication or qualify a live write path.
+
+Only a manual first-attempt dispatch on the reviewed protected `stable` ref
+and the approved `release-production` environment is accepted. The workflow
+GITHUB_TOKEN remains read-only. The writer is a private GitHub App installed
+only on the canonical repository, with Contents write and Metadata read;
+no Administration permission. Its short-lived installation token is verified
+for exact repository/permissions and revoked at the end. The App is the sole
+actor authorized for creation of `v1.0.0`, `stable` and `latest` tags. The
+separate immutable-version and alias update/deletion holds and branch rules
+remain active with no bypass. No other tag creation is allowed. The local
+`writer_admin.py` defaults to a read-only plan; an explicit local enrollment
+confirmation is required. It first creates the narrow exact creation rule,
+then excludes only those refs from the global creation hold. A failure before
+that second step still blocks creation of all tags. It never writes application
+refs, configures secrets or publishes artifacts. The full administrator
+readback is pinned separately in the environment and bound into the signed
+manifest; live visible rule fields and modification timestamps are compared
+throughout publication. This does not eliminate trust in the repository owner.
+
+Enrollment requires an existing **private** data-only GHCR input package,
+separate from application staging; read-only input/staging credentials,
+a distinct journal-only write-packages credential, separate read/write Docker
+Hub credentials, the App private key and independently enrolled Ed25519 public
+trust. The same input package retains a private OCI snapshot of every fsynced
+journal record, under unique first-release tags. Each snapshot is copied back
+by digest and its manifest/config/layer bytes verified **before** the next
+public mutation. No previous release journal or populated destination is
+accepted. Workflow concurrency plus exclusive writer attestation are required;
+registry tag existence checks alone are not a distributed lock. A partial write
+or journal/permission/readback failure stops, preserves evidence and requires
+explicit reconciliation. Do not retry the first-release executor blindly.
+
+The manifest must reference the exact twelve approved public assets. In
+addition to the existing signed evidence contract, `docs_approval` is the
+exact private Docs release-manifest JSON; `docs_https` is the exact published
+site SHA256 list. The runtime verifies all 166 HTTPS files and nine denied
+paths before the first public write, again before release publication, and at
+closeout. `protected_execution` is the byte-identical local administrator
+snapshot separately enrolled as `XTRAPEC_ENROLLMENT_JSON`.
+`exclusive_writer` is the exact JSON operator attestation validated by
+`gate_semantics`; its assertion is not a provider API certification of the
+Docker Hub access list. `technical_review` contains `source_commit`,
+`reviewer`, `decision` (`APPROVE`), `gate_evidence` (all other gate names to
+signed SHA256 values), and `accepted_scope` (explicit reviewed limitations for
+security, measured DR, provider acceptance, source delivery, Web attribution
+and exclusive writer). Existing raw evidence remains mandatory. Neither code
+nor a successful byte check supplies the maintainer's missing decisions. The
+separate read-only and writer credentials are never placed in the signed input
+or public artifacts; only use protected environment secrets. The final live
+preflight runs within the one approved `publish` execution; no app rebuild.
+
+IT: la modalità `publish` collega il motore esistente al workflow manuale
+protetto, con GITHUB_TOKEN di sola lettura e App privata limitata al solo
+repository, Contents write/Metadata read. L'enrollment locale esplicito
+consente all'App soltanto la creazione dei tre tag della prima release; le
+regole di immutabilità, blocco aggiornamento/eliminazione e protezione branch
+restano invariate. Prima si crea la regola esatta e solo dopo si restringe
+l'hold generale. Nessuna modifica alle regole live da parte del workflow.
+Il journal preventivo viene scritto su package GHCR privato di input e
+riscaricato per digest con verifica byte prima di ogni scrittura pubblica.
+Niente runner self-hosted collegato al repository pubblico, nessun secret in
+CI ordinaria, nessun retry/overwrite/cancellazione impliciti. Confronto
+amministrativo, approvazione manifest Ed25519, 12 asset esatti, verifica
+HTTPS completa, sorgenti e destinazioni, smoke pubblico prima di Latest e
+alias. Il revisore attesta esplicitamente le evidenze e il perimetro misurato;
+la firma non inventa un test mancante. Il publisher resta non qualificato per
+la scrittura reale fino a review, CI e enrollment effettivo. Non attivare i
+secret o modificare le regole prima della qualifica pertinente. In caso di
+stop conservare draft, tag, digest e journal e riconciliare prima di procedere.
+
+References: https://docs.github.com/en/rest/repos/rules ;
+https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app ;
+https://docs.github.com/en/actions/reference/security/secure-use .
