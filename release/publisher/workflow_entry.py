@@ -42,7 +42,18 @@ def need(ok, label):
 
 def readonly(send=t.request):
     def request(host, path, *, method='GET', **kw):
-        need(method in ('GET', 'HEAD') and kw.get('body') is None,
+        # Token issuance is authentication, not a repository mutation.
+        # This is the only permitted POST, to a fixed host and exact path.
+        body = kw.get('body')
+        auth_exchange = (host == t.HUB_CONTROL and path == '/v2/auth/token'
+                         and method == 'POST' and isinstance(body,bytes) and 0<len(body)<=16384
+                         and kw.get('headers',{}).get('Content-Type')=='application/json')
+        if auth_exchange:
+            row=t.strict_json(body)
+            need(isinstance(row,dict) and set(row)=={'identifier','secret'} and row['identifier']=='fdm91'
+                 and isinstance(row['secret'],str) and bool(row['secret']) and row['secret'].isascii()
+                 and not any(c.isspace() for c in row['secret']), 'invalid Hub authentication exchange')
+        need(auth_exchange or (method in ('GET', 'HEAD') and body is None),
              'preflight transport refuses mutation')
         return send(host, path, method=method, **kw)
     return request
