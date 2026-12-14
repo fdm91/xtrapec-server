@@ -33,6 +33,19 @@ class EnrollmentTests(unittest.TestCase):
         with self.assertRaises(e.ExecutionBlocked): get(t.API, '/test', body=b'x')
         self.assertEqual(send.call_count, 2)
 
+    def test_readonly_exact_hub_auth_exchange(self):
+        send=Mock(return_value=(200,{},b'{}')); get=w.readonly(send)
+        body=json.dumps({'identifier':'fdm91','secret':'synthetic'}).encode()
+        headers={'Content-Type':'application/json'}
+        get(t.HUB_CONTROL,'/v2/auth/token',method='POST',body=body,headers=headers)
+        for host,path,data in [(t.API,'/v2/auth/token',body),(t.HUB_CONTROL,'/v2/auth/token?x=1',body),
+             (t.HUB_CONTROL,'/v2/namespaces/fdm91/repositories',body),
+             (t.HUB_CONTROL,'/v2/auth/token',b'{}'),(t.HUB_CONTROL,'/v2/auth/token',None),
+             (t.HUB_CONTROL,'/v2/auth/token',json.dumps({'identifier':'other','secret':'synthetic'}).encode())]:
+            with self.subTest(host=host,path=path):
+                with self.assertRaises(e.ExecutionBlocked):get(host,path,method='POST',body=data,headers=headers)
+        self.assertEqual(send.call_count,1)
+
     def test_dispatch_inputs(self):
         self.assertEqual(w.inputs({'XTRAPEC_MODE':'qualify'}, 'qualify'), ('',''))
         with self.assertRaises(e.ExecutionBlocked): w.inputs({'XTRAPEC_MODE':'publish'}, 'qualify')

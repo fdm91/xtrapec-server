@@ -26,6 +26,8 @@ REPO = '/repos/fdm91/xtrapec-server'
 RELEASE_NAMES = {e.TAG, *e.CHANNELS}
 HUB = 'registry-1.docker.io'
 AUTH = 'auth.docker.io'
+HUB_CONTROL = 'hub.docker.com'
+HUB_DESTINATIONS = frozenset('fdm91/xtrapec-'+x for x in ('api','web','postgres'))
 ACCEPT = ', '.join(('application/vnd.oci.image.manifest.v1+json',
                     'application/vnd.docker.distribution.manifest.v2+json',
                     'application/vnd.oci.image.index.v1+json',
@@ -77,7 +79,7 @@ def request(host, path, *, method='GET', headers=None, body=None,
     Never report an exception's raw body, URL query, token or response headers.
     Content-Length is set by the caller for streamed upload bodies.
     """
-    need(host in {API, UPLOADS, HUB, AUTH, *ASSET_HOSTS}, 'unexpected HTTPS host')
+    need(host in {API, UPLOADS, HUB, AUTH, HUB_CONTROL, *ASSET_HOSTS}, 'unexpected HTTPS host')
     need(path.startswith('/') and not path.startswith('//') and '\r' not in path and '\n' not in path,
          'unexpected HTTPS path')
     conn = http.client.HTTPSConnection(host, timeout=90, context=ssl.create_default_context())
@@ -265,6 +267,7 @@ class Registry:
     def __init__(self, src_auth: Path, dst_auth: Path, *, send=request):
         self.src_auth, self.dst_auth, self._send = src_auth, dst_auth, send
         self._verified_manifests = set()
+        self._observed_nonempty = set()
 
     def _auth(self):
         p = self.dst_auth
@@ -312,17 +315,59 @@ class Registry:
             self._verified_manifests.add(key)
         return digest
 
+    def _confirm_empty_hub(self, repo):
+        # Registry V2 can return NAME_UNKNOWN before the first image is
+        # pushed to an existing Hub repository. A 404 alone proves nothing.
+        need(repo in HUB_DESTINATIONS and repo not in self._observed_nonempty,
+             'unexpected empty repository fallback')
+        try:
+            secret = base64.b64decode(self._auth().removeprefix('Basic '), validate=True).split(b':',1)[1].decode('ascii')
+        except (ValueError, UnicodeError, IndexError):
+            raise e.ExecutionBlocked('invalid Docker Hub authfile') from None
+        need(secret and not any(c.isspace() for c in secret), 'invalid Docker Hub authfile')
+        status, _, raw = self._send(HUB_CONTROL, '/v2/auth/token', method='POST',
+            headers={'Accept':'application/json','Content-Type':'application/json'},
+            body=json.dumps({'identifier':'fdm91','secret':secret}).encode())
+        row = strict_json(raw)
+        token = row.get('access_token') if isinstance(row,dict) else None
+        need(status==200 and isinstance(token,str) and token and token.isascii()
+             and not any(c.isspace() for c in token), 'Hub authentication failed')
+        path = '/v2/namespaces/'+repo.split('/')[0]+'/repositories/'+repo.split('/')[1]
+        headers={'Accept':'application/json','Authorization':'Bearer '+token}
+        status, h, raw = self._send(HUB_CONTROL,path,headers=headers)
+        row = strict_json(raw)
+        owners = [row[k] for k in ('namespace','user') if k in row] if isinstance(row,dict) else []
+        need(status==200 and 'link' not in h and isinstance(row,dict) and row.get('name')==repo.split('/')[1]
+             and owners and all(x=='fdm91' for x in owners) and row.get('is_private') is False,
+             'Hub destination identity mismatch')
+        status, h, raw = self._send(HUB_CONTROL,path+'/tags?page=1&page_size=100',headers=headers)
+        row = strict_json(raw)
+        need(status==200 and 'link' not in h and isinstance(row,dict)
+             and type(row.get('count')) is int and row['count']==0 and row.get('results')==[]
+             and 'next' in row and row['next'] is None and 'previous' in row and row['previous'] is None,
+             'Hub destination is not confirmed empty')
+
     def observe(self, plan):
         allowed={**plan.images,**plan.aliases}; out={}
         for repo in sorted({r.rsplit(':',1)[0] for r in plan.images}):
             token=self.token(repo)
-            # Authenticated successful repository-scoped enumeration, not a
-            # guessed 404. Ambiguous absence, pagination or extras block.
-            _,h,raw=self._send(HUB,'/v2/'+repo+'/tags/list?n=100',headers={'Authorization':'Bearer '+token})
+            status,h,raw=self._send(HUB,'/v2/'+repo+'/tags/list?n=100',headers={'Authorization':'Bearer '+token},expected=(200,404))
             row=strict_json(raw)
-            need('link' not in h and row['name']==repo and isinstance(row['tags'],list)
+            if status==404:
+                errors=row.get('errors') if isinstance(row,dict) else None
+                need('link' not in h and isinstance(errors,list) and len(errors)==1
+                     and isinstance(errors[0],dict) and errors[0].get('code')=='NAME_UNKNOWN',
+                     'registry absence is ambiguous')
+                self._confirm_empty_hub(repo)
+                continue
+            need(status==200 and isinstance(row,dict) and 'link' not in h and row.get('name')==repo
+                 and isinstance(row.get('tags'),list)
                  and all(isinstance(t,str) for t in row['tags']) and len(set(row['tags']))==len(row['tags'])
                  and len(row['tags'])<100,'registry inventory incomplete')
+            if row['tags']:
+                self._observed_nonempty.add(repo)
+            else:
+                need(repo not in self._observed_nonempty,'registry inventory disappeared')
             for tag in row['tags']:
                 ref=repo+':'+tag
                 need(ref in allowed,'unexpected registry tag')
