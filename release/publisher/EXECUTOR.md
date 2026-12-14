@@ -310,3 +310,21 @@ https://docs.github.com/en/actions/reference/security/secure-use .
 EN: The registry can answer `404 NAME_UNKNOWN` for a pre-created public Hub repository with no tags. Only this structured error, without pagination, permits a separate authenticated Hub control-plane check: exact owner/name and public visibility, HTTP 200 on the complete tag inventory with integer count zero, empty results and no next/previous page. Every other error blocks; a previously observed nonempty registry may not disappear. The read-only transport permits only the exact Hub token-issuance POST, not any repository or tag mutation. Credentials and bearer responses are never logged. This verifies read access and emptiness, not push permission. Existing exclusive writer, immutable tags, digest, journal and approval checks remain mandatory.
 
 IT: Il registry puo rispondere `404 NAME_UNKNOWN` per un repository Hub pubblico gia creato ma senza tag. Solo questo errore strutturato, senza paginazione, consente il controllo autenticato separato sul control plane Hub: owner/nome esatti e visibilita pubblica, HTTP 200 sull'inventario tag completo con conteggio intero zero, risultati vuoti e nessuna pagina successiva/precedente. Ogni altro errore blocca; un inventario registry gia osservato non vuoto non puo scomparire. Il trasporto in sola lettura consente esclusivamente il POST esatto di emissione del token Hub, non modifiche a repository o tag. Credenziali e risposte bearer non vengono registrate. Si verificano lettura e assenza di tag, non il diritto di push. Restano obbligatori writer esclusivo, immutabilita dei tag, digest, journal e approvazione.
+
+
+## Protected publication diagnostics / Diagnostica pubblicazione protetta
+
+EN: The protected writer emits fixed CHECK/PASS/BLOCKED phase records. Failure
+records contain only an enumerated category, trusted publisher module names and
+source line numbers, and (where recognized) a numeric HTTP status. No raw
+exception, response, credential, filesystem path or private evidence is logged.
+The original exception still stops execution; there is no fallback or automatic
+retry. The App installation token is revoked even if writer inventory fails
+before execution. On any failure reconcile remote state and the private journal.
+
+IT: Il publisher emette record CHECK/PASS/BLOCKED per fasi predefinite, con
+categoria, moduli e numeri di riga del solo sorgente publisher e, se riconosciuto,
+stato HTTP numerico. Nessuna eccezione grezza, risposta, credenziale, percorso
+privato o evidenza nei log. Nessun gate rimosso, fallback o retry automatico.
+Revoca del token App anche se fallisce l'inventario iniziale del writer; in caso
+di arresto riconciliare stato remoto e journal privato.
