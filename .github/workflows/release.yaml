@@ -3,17 +3,17 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: Read-only qualification or signed input preflight
+        description: Read-only qualification, signed input preflight or approved publication
         type: choice
-        options: [qualify, signed-preflight]
+        options: [qualify, signed-preflight, publish]
         default: qualify
         required: true
       manifest_sha256:
-        description: Signed manifest SHA256 (signed-preflight only)
+        description: Signed manifest SHA256 (signed-preflight or publish)
         type: string
         required: false
       bundle_digest:
-        description: Private OCI input manifest digest (signed-preflight only)
+        description: Private OCI input manifest digest (signed-preflight or publish)
         type: string
         required: false
   push:
@@ -55,7 +55,7 @@ jobs:
           test "$PUBLIC_REPO" = true
           test "$GITHUB_RUN_ATTEMPT" = 1
           case "$RELEASE_MODE" in
-            qualify|signed-preflight) ;;
+            qualify|signed-preflight|publish) ;;
             *) exit 1 ;;
           esac
           echo 'PASS_BOUNDARY; no credentials or writes'
@@ -63,7 +63,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/stable' && github.event.repository.id == 1492693106 && github.actor_id == '149594646'
     needs: boundary
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 120
     environment: release-production
     permissions:
       contents: read
@@ -95,3 +95,20 @@ jobs:
           XTRAPEC_TRUST_JSON: ${{ secrets.XTRAPEC_TRUST_JSON }}
           XTRAPEC_TRUST_PEM: ${{ secrets.XTRAPEC_TRUST_PEM }}
         run: python3 -B release/publisher/workflow_entry.py signed-preflight
+      - name: Execute the approved first release (protected writer only)
+        if: inputs.mode == 'publish'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          XTRAPEC_MODE: ${{ inputs.mode }}
+          XTRAPEC_MANIFEST_SHA256: ${{ inputs.manifest_sha256 }}
+          XTRAPEC_BUNDLE_DIGEST: ${{ inputs.bundle_digest }}
+          XTRAPEC_INPUT_REPOSITORY: ${{ secrets.XTRAPEC_INPUT_REPOSITORY }}
+          XTRAPEC_READ_GHCR_AUTH: ${{ secrets.XTRAPEC_READ_GHCR_AUTH }}
+          XTRAPEC_READ_HUB_AUTH: ${{ secrets.XTRAPEC_READ_HUB_AUTH }}
+          XTRAPEC_TRUST_JSON: ${{ secrets.XTRAPEC_TRUST_JSON }}
+          XTRAPEC_TRUST_PEM: ${{ secrets.XTRAPEC_TRUST_PEM }}
+          XTRAPEC_ENROLLMENT_JSON: ${{ secrets.XTRAPEC_ENROLLMENT_JSON }}
+          XTRAPEC_APP_PEM: ${{ secrets.XTRAPEC_APP_PEM }}
+          XTRAPEC_WRITE_HUB_AUTH: ${{ secrets.XTRAPEC_WRITE_HUB_AUTH }}
+          XTRAPEC_JOURNAL_AUTH: ${{ secrets.XTRAPEC_JOURNAL_AUTH }}
+        run: python3 -B release/publisher/publish_entry.py

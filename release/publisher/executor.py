@@ -146,9 +146,10 @@ class Backend(Protocol):
 
 class Journal:
     """Private write-ahead record. Never resume from or overwrite a journal."""
-    def __init__(self, path, plan):
+    def __init__(self, path, plan, persist=None):
         self.path = path
         self.plan = plan
+        self.persist = persist
         self.file = None
 
     def __enter__(self):
@@ -177,13 +178,15 @@ class Journal:
         self.file.write(json.dumps(row, sort_keys=True) + '\n')
         self.file.flush()
         os.fsync(self.file.fileno())
+        if self.persist is not None:
+            self.persist(self.path)
 
     def __exit__(self, *exc):
         self.file.close()
 
 
 def execute(backend: Backend, *, bundle: Path, trust: Path, approval_sha: str,
-            controller: str, journal: Path):
+            controller: str, journal: Path, persist_journal=None):
     """Orchestrate real adapter calls only after approval and live preflight.
 
     First publication only. Partial success is intentionally NOT resumable by
@@ -236,7 +239,7 @@ def execute(backend: Backend, *, bundle: Path, trust: Path, approval_sha: str,
         need(type(ident) is int and ident > 0, 'invalid release id')
         return replace(s, release=Release(ident, TAG, TAG, True, False, plan.assets[NOTES], {}))
 
-    with Journal(journal, plan) as log:
+    with Journal(journal, plan, persist_journal) as log:
         try:
             authorize()
             need(backend.verify_sources(plan) is None, 'unexpected source verification result')
