@@ -214,4 +214,56 @@ class WriterTests(unittest.TestCase):
 
 
 
+class DiagnosticTests(unittest.TestCase):
+    def test_phase_success_and_no_return_value_logged(self):
+        import contextlib, io
+        log = io.StringIO()
+        with contextlib.redirect_stdout(log):
+            value = q.phase('input_package', lambda: 'never-log-this-return-value')
+        self.assertEqual(value, 'never-log-this-return-value')
+        self.assertEqual([json.loads(x) for x in log.getvalue().splitlines()], [
+            {'status':'CHECK_PHASE','phase':'input_package'},
+            {'status':'PASS_PHASE','phase':'input_package'}])
+
+    def test_phase_failure_is_sanitized_and_preserves_exception(self):
+        import contextlib, io
+        log = io.StringIO(); err = ValueError('synthetic sensitive value /private/path')
+        def fail(): raise err
+        with contextlib.redirect_stdout(log), self.assertRaises(ValueError) as caught:
+            q.phase('rulesets', fail)
+        self.assertIs(caught.exception, err)
+        out = log.getvalue(); self.assertNotIn(str(err), out)
+        row = json.loads(out.splitlines()[-1]); self.assertEqual(row['status'], 'BLOCKED_PHASE')
+        self.assertEqual(row['phase'], 'rulesets'); self.assertEqual(row['kind'], 'invalid_value')
+        self.assertTrue(row['locations'])
+        self.assertTrue(all(x['module'] == 'publish_entry.py' and type(x['line']) is int for x in row['locations']))
+
+    def test_http_status_is_numeric_only(self):
+        import contextlib, io
+        for message, expected in [('required GET failed (HTTP 403)',403),('required GET failed (HTTP 403) synthetic private suffix',None)]:
+            log=io.StringIO()
+            with contextlib.redirect_stdout(log), self.assertRaises(ValueError):
+                q.phase('approval', Mock(side_effect=ValueError(message)))
+            row=json.loads(log.getvalue().splitlines()[-1]);self.assertEqual(row.get('http_status'),expected)
+            self.assertNotIn(message,log.getvalue())
+
+    def test_wrapped_http_status_keeps_no_raw_context(self):
+        import contextlib, io
+        log=io.StringIO()
+        def fail():
+            try:
+                raise e.ExecutionBlocked('unexpected HTTP status 429')
+            except e.ExecutionBlocked:
+                raise e.ExecutionBlocked('private synthetic context') from None
+        with contextlib.redirect_stdout(log), self.assertRaises(e.ExecutionBlocked):
+            q.phase('execute',fail)
+        row=json.loads(log.getvalue().splitlines()[-1]);self.assertEqual(row['http_status'],429)
+        self.assertNotIn('private synthetic context',log.getvalue())
+
+    def test_unknown_phase_never_runs_callable(self):
+        callback=Mock()
+        with self.assertRaises(e.ExecutionBlocked):q.phase('synthetic unknown phase',callback)
+        callback.assert_not_called()
+
+
 if __name__ == '__main__':unittest.main()
