@@ -149,14 +149,14 @@ class WriterTests(unittest.TestCase):
             with self.assertRaises(e.ExecutionBlocked):q.verify_docs(site,opener)
         with self.assertRaises(e.ExecutionBlocked):q.verify_docs(site,opener)
 
-    def app_replies(self, *, public_field=True):
+    def app_replies(self, *, public_field=True, tag_write=False):
         expires=(dt.datetime.now(dt.timezone.utc)+dt.timedelta(hours=1)).isoformat()
-        perm={'contents':'write','metadata':'read'}
+        perm={'contents':'write','metadata':'read','workflows':'write'}
         app={'id':5,'owner':{'id':149594646},'slug':'synthetic-app','permissions':perm}
         if public_field:app['public']=False
         return [app,[{'id':7}],
                 {'id':7,'app_id':5,'account':{'id':149594646},'repository_selection':'selected','permissions':perm,'suspended_at':None},
-                {'token':'synthetic','expires_at':expires,'permissions':perm},
+                {'token':'synthetic','expires_at':expires,'permissions':perm if tag_write else {'contents':'write','metadata':'read'}},
                 {'total_count':1,'repositories':[{'id':1492693106}]}]
 
     def test_app_token_scope(self):
@@ -166,12 +166,72 @@ class WriterTests(unittest.TestCase):
             token,_=q.mint_app(self.en,'synthetic',self.work)
             self.assertEqual(token,'synthetic');self.assertFalse((self.work/'app.pem').exists())
             self.assertEqual(api.call_args_list[3].kwargs['data']['repository_ids'],[1492693106])
+            self.assertEqual(api.call_args_list[3].kwargs['data']['permissions'],{'contents':'write','metadata':'read'})
         for bad in ({**replies[0],'public':True},{**replies[0],'public':None},
+                    {**replies[0],'permissions':{'contents':'write','metadata':'read'}},
                     {**replies[0],'permissions':{**perm,'administration':'write'}}):
             with patch.object(q.subprocess,'run',return_value=res),patch.object(q,'app_api',return_value=bad) as api:
                 with self.assertRaises(e.ExecutionBlocked):q.mint_app(self.en,'synthetic',self.work)
                 self.assertEqual(api.call_count,1)
                 self.assertFalse((self.work/'app.pem').exists())
+
+    def test_app_separate_tag_scope_and_ordinary_scope(self):
+        res=Mock(returncode=0,stdout=b'x'*256)
+        replies=self.app_replies(tag_write=True)
+        with patch.object(q.subprocess, 'run',return_value=res),patch.object(q,'app_api',side_effect=replies) as api:
+            token,_=q.mint_app(self.en,'synthetic',self.work,tag_write=True)
+            self.assertEqual(token,'synthetic')
+            self.assertEqual(api.call_args_list[3].kwargs['data']['permissions'],q.APP_PERMISSIONS)
+        # An ordinary token unexpectedly carrying Workflows must be revoked.
+        with patch.object(q.subprocess,'run',return_value=res),patch.object(q,'app_api',side_effect=[*replies[:4],None]) as api:
+            with self.assertRaises(e.ExecutionBlocked):q.mint_app(self.en,'synthetic',self.work)
+            self.assertEqual(api.call_args.args,('synthetic','/installation/token'))
+            self.assertEqual(api.call_args.kwargs['method'],'DELETE')
+
+    def test_tag_token_revoked_on_success_and_failure(self):
+        from types import SimpleNamespace
+        plan=SimpleNamespace(source='a'*40)
+        for failure in (False,True):
+            github=Mock()
+            if failure:github.create_tag.side_effect=e.ExecutionBlocked('synthetic')
+            with patch.object(q,'mint_app',return_value=('synthetic-tag',None)) as mint,patch.object(t,'GitHub',return_value=github),patch.object(q,'app_api') as api:
+                def create():
+                    q.create_protected_tag(plan,e.TAG,plan.source,annotated=True,en=self.en,pem='synthetic',work=self.work)
+                if failure:
+                    with self.assertRaises(e.ExecutionBlocked):create()
+                else:create()
+                self.assertEqual(mint.call_args.kwargs,{'tag_write':True})
+                github.create_tag.assert_called_once_with(plan,e.TAG,plan.source,annotated=True)
+                self.assertEqual(api.call_args.args,('synthetic-tag','/installation/token'))
+                self.assertEqual(api.call_args.kwargs['method'],'DELETE')
+        with patch.object(q,'mint_app') as mint:
+            with self.assertRaises(e.ExecutionBlocked):
+                q.create_protected_tag(plan,'unapproved',plan.source,annotated=True,en=self.en,pem='synthetic',work=self.work)
+            mint.assert_not_called()
+
+    def test_backend_routes_only_tag_to_privileged_writer(self):
+        from types import SimpleNamespace
+        plan=SimpleNamespace(source='a'*40)
+        github=Mock();tag_writer=Mock()
+        backend=t.PublicationBackend(github,Mock(),guard=Mock(return_value=None),smoke=Mock(),tag_writer=tag_writer)
+        backend.authorize(plan,'exact_git_tag')
+        backend.create_tag(e.TAG,plan.source,annotated=True)
+        tag_writer.assert_called_once_with(plan,e.TAG,plan.source,annotated=True)
+        github.create_tag.assert_not_called()
+        backend.create_draft(e.TAG,e.TAG,b'notes')
+        github.create_draft.assert_called_once_with(plan,e.TAG,e.TAG,b'notes')
+
+    def test_journal_reconciled_attempt_is_retained(self):
+        j=q.RemoteJournal(self.work,self.en,self.work/'auth','synthetic',123)
+        prior={q.JOURNAL_PREFIX+'synthetic':'sha256:'+'a'*64}
+        record={'synthetic':True};plan=object();get=Mock()
+        with patch.object(q,'check_package'),patch.object(j,'tags',return_value=set(prior)),patch.object(q.rcv,'verify',return_value=prior) as verify,patch.object(q.rcv,'verify_retained') as retained:
+            j.preflight(record,plan,get)
+            verify.assert_called_once_with(record,plan,123,get,j.repo,j.auth,j.work,set(prior))
+            self.assertEqual(j.expected,set(prior))
+            self.assertEqual(j.retained,prior)
+            j.closeout()
+            retained.assert_called_once_with(prior,j.repo,j.auth,j.work)
 
     def test_app_missing_public_field_requires_anonymous_denial(self):
         replies=self.app_replies(public_field=False)

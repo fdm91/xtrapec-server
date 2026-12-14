@@ -218,9 +218,14 @@ activate credentials, authorize publication or qualify a live write path.
 Only a manual first-attempt dispatch on the reviewed protected `stable` ref
 and the approved `release-production` environment is accepted. The workflow
 GITHUB_TOKEN remains read-only. The writer is a private GitHub App installed
-only on the canonical repository, with Contents write and Metadata read;
-no Administration permission. Its short-lived installation token is verified
-for exact repository/permissions and revoked at the end. Verify private
+only on the canonical repository, with Contents write, Metadata read and
+Workflows write; no Administration permission. The ordinary short-lived
+installation token is restricted to Contents write and Metadata read. A
+separate token with Workflows write is minted only for each exact authorized
+tag creation (historical workflow trees can require that permission) and
+revoked immediately even on failure. Every token is checked for its exact
+repository and requested permission set; the ordinary token is revoked at
+closeout. Verify private
 visibility in the App owner's settings during enrollment. The documented
 GET /app response may omit `public`; the publisher rejects explicit non-false
 values and, when absent, requires a 404 from an unauthenticated GET /apps/{slug}
@@ -253,8 +258,17 @@ Hub credentials, the App private key and independently enrolled Ed25519 public
 trust. The same input package retains a private OCI snapshot of every fsynced
 journal record, under unique first-release tags. Each snapshot is copied back
 by digest and its manifest/config/layer bytes verified **before** the next
-public mutation. No previous release journal or populated destination is
-accepted. Workflow concurrency plus exclusive writer attestation are required;
+public mutation. Populated destinations are never accepted. An existing
+journal normally blocks execution. A freshly approved, controller-bound
+signed preflight may include a `prior_tag_creation_failure` record only for
+one completed failed first attempt with exactly four verified snapshots:
+begin, verified preflight, intent for the exact tag, and blocked at that tag.
+The publisher checks the previous run identity, original input digest, exact
+snapshot inventory, OCI bytes and cumulative record sequence. It retains all
+four snapshots and appends under the new run namespace; it never deletes or
+replays an old journal or resumes any completed public mutation. A missing,
+extra or altered snapshot, prior tag, release or image blocks the attempt.
+Workflow concurrency plus exclusive writer attestation are required;
 registry tag existence checks alone are not a distributed lock. A partial write
 or journal/permission/readback failure stops, preserves evidence and requires
 explicit reconciliation. Do not retry the first-release executor blindly.
@@ -280,7 +294,10 @@ preflight runs within the one approved `publish` execution; no app rebuild.
 
 IT: la modalità `publish` collega il motore esistente al workflow manuale
 protetto, con GITHUB_TOKEN di sola lettura e App privata limitata al solo
-repository, Contents write/Metadata read. Verificare la visibilita privata
+repository, Contents write/Metadata read/Workflows write. Il token ordinario
+richiede solo Contents write/Metadata read; il privilegio Workflows write
+serve esclusivamente a un token separato per ciascuna creazione tag autorizzata,
+revocato subito anche in caso di errore. Verificare la visibilita privata
 nelle impostazioni dell'App durante l'enrollment. GET /app puo omettere il
 campo `public`: in tal caso si richiede un HTTP 404 da GET /apps/{slug}
 non autenticata, con slug ottenuto dall'API autenticata; non si presume
@@ -294,6 +311,13 @@ restano invariate. Prima si crea la regola esatta e solo dopo si restringe
 l'hold generale. Nessuna modifica alle regole live da parte del workflow.
 Il journal preventivo viene scritto su package GHCR privato di input e
 riscaricato per digest con verifica byte prima di ogni scrittura pubblica.
+Il journal precedente blocca di norma il rilascio. Una nuova approvazione
+firmata e legata al nuovo controller puo includere `prior_tag_creation_failure`
+per un solo tentativo fallito prima del primo tag: quattro snapshot esatti,
+identita run, digest input, byte OCI e sequenza cumulativa verificati. Si
+conserva il journal originale e si aggiungono soltanto i record del nuovo run.
+Nessun recupero di scritture pubbliche completate, nessuna cancellazione o
+replay; qualsiasi destinazione non vuota o evidenza diversa blocca.
 Niente runner self-hosted collegato al repository pubblico, nessun secret in
 CI ordinaria, nessun retry/overwrite/cancellazione impliciti. Confronto
 amministrativo, approvazione manifest Ed25519, 12 asset esatti, verifica
@@ -304,7 +328,8 @@ la scrittura reale fino a review, CI e enrollment effettivo. Non attivare i
 secret o modificare le regole prima della qualifica pertinente. In caso di
 stop conservare draft, tag, digest e journal e riconciliare prima di procedere.
 
-References: https://docs.github.com/en/rest/apps/apps ;
+References: https://docs.github.com/en/rest/git/refs#create-a-reference ;
+https://docs.github.com/en/rest/apps/apps ;
 https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/making-a-github-app-public-or-private ;
 https://docs.github.com/en/rest/repos/rules ;
 https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app ;

@@ -23,6 +23,7 @@ import urllib.request
 from pathlib import Path
 
 import executor as e
+import recovery as rcv
 import transport as t
 import workflow_entry as w
 import bundle_layout as b
@@ -39,6 +40,8 @@ NEGATIVE = ('internal/DOCUMENTATION_POLICY.md', 'internal/PUBLISH_POLICY.md',
 PRIVATE_NAMES = (*w.SECRET_NAMES, 'XTRAPEC_ENROLLMENT_JSON', 'XTRAPEC_APP_PEM',
                  'XTRAPEC_WRITE_HUB_AUTH', 'XTRAPEC_JOURNAL_AUTH')
 JOURNAL_PREFIX = 'journal-v1-0-0-'
+WRITER_PERMISSIONS = {'contents':'write', 'metadata':'read'}
+APP_PERMISSIONS = {**WRITER_PERMISSIONS, 'workflows':'write'}
 # Exact public asset hashes of the frozen release; no private evidence uploads.
 ASSETS = {'RELEASE_NOTES.md': '765b37319d7333d09a602dd5d8c697964a3f6309bb82d6f4becacf6ed6d6e3e9',
  'SHA256SUMS.txt': '456003dfed57bb9e58e4bd582da105103e6a826dd109f295ec4b306125919e6e',
@@ -246,7 +249,7 @@ def b64(raw):
     return base64.urlsafe_b64encode(raw).rstrip(b'=').decode('ascii')
 
 
-def mint_app(en, pem, work, send=t.request):
+def mint_app(en, pem, work, send=t.request, *, tag_write=False):
     ts = int(time.time())
     signing = b64(b'{"alg":"RS256","typ":"JWT"}') + '.' + b64(json.dumps({'iat': ts-60, 'exp': ts+540, 'iss': str(en['app_id'])}, separators=(',', ':')).encode())
     key = work / 'app.pem'
@@ -261,7 +264,7 @@ def mint_app(en, pem, work, send=t.request):
         key.unlink()
     app = app_api(jwt, '/app', send=send)
     need(app['id'] == en['app_id'] and app['owner']['id'] == 149594646
-         and app['permissions'] == {'contents':'write', 'metadata':'read'}, 'App identity or permission scope')
+         and app['permissions'] == APP_PERMISSIONS, 'App identity or permission scope')
     # GET /app does not guarantee a public field. An omitted field is not
     # evidence of privacy. GET /apps/{slug} only exposes public resources
     # without authentication; require an explicit 404, never a 403 or 200.
@@ -281,13 +284,14 @@ def mint_app(en, pem, work, send=t.request):
     need(install['id'] == en['installation_id'] and install['app_id'] == en['app_id']
          and install['account']['id'] == 149594646 and install['repository_selection'] == 'selected'
          and install['permissions'] == app['permissions'] and install.get('suspended_at') is None, 'App installation scope')
+    requested = APP_PERMISSIONS if tag_write else WRITER_PERMISSIONS
     access = app_api(jwt, '/app/installations/'+str(en['installation_id'])+'/access_tokens', method='POST', expected=(201,),
-                     data={'repository_ids':[1492693106], 'permissions':{'contents':'write','metadata':'read'}}, send=send)
+                     data={'repository_ids':[1492693106], 'permissions':requested}, send=send)
     token = access['token']
     need(isinstance(token, str) and token and not any(c.isspace() for c in token), 'App token shape')
     try:
         expires = dt.datetime.fromisoformat(access['expires_at'].replace('Z','+00:00'))
-        need(access['permissions'] == app['permissions'] and now()+dt.timedelta(minutes=45) < expires <= now()+dt.timedelta(minutes=65), 'App token scope or expiry')
+        need(access['permissions'] == requested and now()+dt.timedelta(minutes=45) < expires <= now()+dt.timedelta(minutes=65), 'App token scope or expiry')
         rows = app_api(token, '/installation/repositories?per_page=100', send=send)
         need(rows['total_count'] == 1 and len(rows['repositories']) == 1 and rows['repositories'][0]['id'] == 1492693106, 'App token repository scope')
         return token, expires
@@ -297,6 +301,18 @@ def mint_app(en, pem, work, send=t.request):
         except Exception:
             raise e.ExecutionBlocked('App token validation failed; revocation could not be verified') from None
         raise
+
+
+def create_protected_tag(plan, name, commit, *, annotated, en, pem, work):
+    # Workflows write is needed for refs targeting historical workflow trees.
+    # Request it only for the tag operation; the ordinary writer never has it.
+    need(name in t.RELEASE_NAMES and commit == plan.source and annotated == (name == e.TAG),
+         'unexpected privileged tag request')
+    token, _ = phase('tag_token', mint_app, en, pem, work, tag_write=True)
+    try:
+        t.GitHub(token).create_tag(plan, name, commit, annotated=annotated)
+    finally:
+        phase('tag_revoke', app_api, token, '/installation/token', method='DELETE', expected=(204,))
 
 
 def check_package(repo, token, package_id, *, write=False, send=t.request):
@@ -320,7 +336,7 @@ class RemoteJournal:
     def __init__(self, work, en, auth, token, run_id):
         self.work, self.en, self.auth, self.token = work, en, auth, token
         self.repo, self.run_id = en['input_repository'], str(run_id)
-        self.sequence = 0; self.expected = set()
+        self.sequence = 0; self.expected = set(); self.retained = {}
 
     def tags(self):
         row = t.strict_json(w.run(['/usr/bin/skopeo','list-tags','--tls-verify=true','--authfile',str(self.auth), 'docker://'+self.repo], self.work, timeout=90))
@@ -328,17 +344,33 @@ class RemoteJournal:
              and all(isinstance(x,str) for x in row['Tags']) and len(set(row['Tags'])) == len(row['Tags']), 'journal tag inventory')
         return set(row['Tags'])
 
-    def preflight(self):
+    def preflight(self, prior_failure=None, plan=None, get=None):
         check_package(self.repo, self.token, self.en['input_package_id'], write=True)
-        need(not any(x.startswith(JOURNAL_PREFIX) for x in self.tags()), 'prior first-release journal exists; reconcile')
+        observed = {x for x in self.tags() if x.startswith(JOURNAL_PREFIX)}
+        need(self.sequence == 0 and not self.expected and not self.retained, 'journal already initialized')
+        if prior_failure is None:
+            need(not observed, 'prior first-release journal exists; reconcile')
+        else:
+            need(plan is not None and get is not None, 'missing recovery verification context')
+            self.retained = rcv.verify(prior_failure, plan, int(self.run_id), get,
+                                       self.repo, self.auth, self.work, observed)
+            self.expected = set(self.retained)
+
+    def closeout(self):
+        need({x for x in self.tags() if x.startswith(JOURNAL_PREFIX)} == self.expected,
+             'journal closeout inventory mismatch')
+        rcv.verify_retained(self.retained, self.repo, self.auth, self.work)
 
     def persist(self, path):
         raw = path.read_bytes(); need(0 < len(raw) <= 256*1024, 'journal size')
         check_package(self.repo,self.token,self.en['input_package_id'],write=True)
         existing = {x for x in self.tags() if x.startswith(JOURNAL_PREFIX)}
         need(existing == self.expected, 'journal tag drift')
+        if self.sequence == 0:
+            rcv.verify_retained(self.retained, self.repo, self.auth, self.work)
         self.sequence += 1
         tag = JOURNAL_PREFIX + self.run_id + '-' + str(self.sequence).zfill(4) + '-' + hashlib.sha256(raw).hexdigest()[:16]
+        need(tag not in self.expected, 'journal snapshot collision')
         with tempfile.TemporaryDirectory(prefix='journal-layout-', dir=self.work) as tmp:
             root = Path(tmp); blobs = root/'blobs'/'sha256'; blobs.mkdir(parents=True, mode=0o700)
             stream = io.BytesIO()
@@ -378,6 +410,7 @@ PHASES = frozenset({
     'credential_separation', 'input_package', 'input_bundle', 'signature', 'gate_semantics',
     'staging_package', 'docs_https', 'source_manifests', 'read_inventory',
     'journal_preflight', 'app_token', 'writer_inventory', 'execute', 'app_revoke',
+    'tag_token', 'tag_revoke', 'journal_closeout',
 })
 
 
@@ -392,7 +425,7 @@ def report_failure(label, exc):
             kind = code; break
     root = Path(__file__).resolve().parent
     modules = {'publish_entry.py', 'publisher.py', 'workflow_entry.py', 'transport.py',
-               'executor.py', 'bundle_layout.py', 'public_smoke.py'}
+               'executor.py', 'bundle_layout.py', 'public_smoke.py', 'recovery.py'}
     locations = []
     row = {'status': 'BLOCKED_PHASE', 'phase': label, 'kind': kind}
     # An executor error may deliberately suppress its chained exception. Inspect
@@ -473,7 +506,14 @@ def main():
         phase('source_manifests', ro.verify_sources, plan)
         phase('read_inventory', lambda: need(reader.tags(plan)=={} and reader.release(plan)==(None,None) and ro.observe(plan)=={}, 'destination inventory is not empty'))
         journal = RemoteJournal(work,en,journal_auth,jtoken,run_id)
-        phase('journal_preflight', journal.preflight)
+        def prepare_journal():
+            manifest = p.strict_json(p.read(bundle/'manifest.json'))
+            preflight = p.strict_json(p.read(evidence_file(bundle, manifest, 'tag_and_registry_preflight')))
+            need(isinstance(preflight, dict), 'invalid signed preflight evidence')
+            prior = preflight.get('prior_tag_creation_failure')
+            need('prior_tag_creation_failure' not in preflight or prior is not None, 'missing signed recovery record')
+            journal.preflight(prior, plan, p.api)
+        phase('journal_preflight', prepare_journal)
         token, expiry = phase('app_token', mint_app, en, data['XTRAPEC_APP_PEM'], work)
         try:
             gh = t.GitHub(token); registry = t.Registry(src,dst)
@@ -494,10 +534,15 @@ def main():
                     gh._token = token
             def public_smoke(active):
                 smoke.run_public_smoke(active,bundle=bundle,installation_asset='xtrapec-1.0.0-installation.zip',workspace=work)
-            backend = t.PublicationBackend(gh,registry,guard=guard,smoke=public_smoke)
+            def tag_writer(active, name, commit, *, annotated):
+                need(active == plan, 'tag plan drift')
+                create_protected_tag(active, name, commit, annotated=annotated,
+                                     en=en, pem=data['XTRAPEC_APP_PEM'], work=work)
+            backend = t.PublicationBackend(gh,registry,guard=guard,smoke=public_smoke,tag_writer=tag_writer)
             result = phase('execute', e.execute, backend,bundle=bundle,trust=trust,approval_sha=manifest_sha,controller=controller,
                                journal=work/'journal.jsonl',persist_journal=journal.persist)
             need(result['status']=='SEQUENCE_COMPLETE','publication incomplete')
+            phase('journal_closeout', journal.closeout)
         finally:
             phase('app_revoke', app_api, token, '/installation/token', method='DELETE', expected=(204,))
         print(json.dumps({'status':'PASS_PUBLIC_RELEASE_SEQUENCE','version':'1.0.0','manifest_sha256':manifest_sha},sort_keys=True))
