@@ -239,7 +239,12 @@ that second step still blocks creation of all tags. It never writes application
 refs, configures secrets or publishes artifacts. The full administrator
 readback is pinned separately in the environment and bound into the signed
 manifest; live visible rule fields and modification timestamps are compared
-throughout publication. This does not eliminate trust in the repository owner.
+throughout publication. Offset-aware modification timestamps from the admin
+and read-only API views are compared as exact UTC instants (up to nine
+fractional digits), not as strings. Invalid, offset-less, unsupported precision
+or genuinely changed timestamps fail closed. No tolerance or rounding is used;
+the signed enrollment bytes and every other protection check remain unchanged.
+This does not eliminate trust in the repository owner.
 
 Enrollment requires an existing **private** data-only GHCR input package,
 separate from application staging; read-only input/staging credentials,
