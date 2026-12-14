@@ -16,6 +16,7 @@ import subprocess
 import tarfile
 import tempfile
 import time
+import traceback
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -340,78 +341,145 @@ class RemoteJournal:
         need({x for x in self.tags() if x.startswith(JOURNAL_PREFIX)} == self.expected,'journal remote inventory mismatch')
 
 
+
+# Public Actions logs must never contain a raw exception, API response,
+# credential, path outside this source directory, or arbitrary phase label.
+PHASES = frozenset({
+    'entry', 'environment_input', 'dispatch_inputs', 'event_file', 'workflow_context',
+    'enrollment', 'checkout', 'remote', 'ci', 'rulesets', 'environment', 'approval',
+    'runner', 'ghcr_read_auth', 'hub_read_auth', 'hub_write_auth', 'journal_auth',
+    'credential_separation', 'input_package', 'input_bundle', 'signature', 'gate_semantics',
+    'staging_package', 'docs_https', 'source_manifests', 'read_inventory',
+    'journal_preflight', 'app_token', 'writer_inventory', 'execute', 'app_revoke',
+})
+
+
+def report_failure(label, exc):
+    if label not in PHASES:
+        label = 'entry'
+    kind = 'unexpected_error'
+    for cls, code in ((e.ExecutionBlocked, 'guard_rejected'), (KeyError, 'schema_field_missing'),
+                      (urllib.error.HTTPError, 'http_error'), (subprocess.SubprocessError, 'subprocess_error'),
+                      (ValueError, 'invalid_value'), (TypeError, 'invalid_type'), (OSError, 'os_error')):
+        if isinstance(exc, cls):
+            kind = code; break
+    root = Path(__file__).resolve().parent
+    modules = {'publish_entry.py', 'publisher.py', 'workflow_entry.py', 'transport.py',
+               'executor.py', 'bundle_layout.py', 'public_smoke.py'}
+    locations = []
+    row = {'status': 'BLOCKED_PHASE', 'phase': label, 'kind': kind}
+    # An executor error may deliberately suppress its chained exception. Inspect
+    # only trusted source locations and bounded numeric status, not its text.
+    current = exc
+    seen = set()
+    while current is not None and id(current) not in seen and len(seen) < 4:
+        seen.add(id(current))
+        for frame, lineno in traceback.walk_tb(current.__traceback__):
+            path = Path(frame.f_code.co_filename)
+            if path.name in modules and path.resolve().parent == root:
+                locations.append({'module': path.name, 'line': lineno})
+        if type(current) in (ValueError, e.ExecutionBlocked) and len(current.args) == 1 and isinstance(current.args[0], str):
+            status = re.fullmatch(r'(?:required GET failed \(HTTP ([1-5][0-9]{2})\)|unexpected HTTP status ([1-5][0-9]{2}))', current.args[0])
+            if status:
+                row['http_status'] = int(status.group(1) or status.group(2))
+        elif isinstance(current, urllib.error.HTTPError) and type(current.code) is int and 100 <= current.code <= 599:
+            row['http_status'] = current.code
+        current = current.__cause__ or current.__context__
+    row['locations'] = locations[-16:]
+    print(json.dumps(row, sort_keys=True), flush=True)
+
+
+def phase(label, func, *args, **kwargs):
+    need(label in PHASES, 'unknown publisher diagnostic phase')
+    print(json.dumps({'status': 'CHECK_PHASE', 'phase': label}, sort_keys=True), flush=True)
+    try:
+        value = func(*args, **kwargs)
+    except Exception as exc:
+        report_failure(label, exc)
+        raise
+    print(json.dumps({'status': 'PASS_PHASE', 'phase': label}, sort_keys=True), flush=True)
+    return value
+
+
 def main():
     import publisher as p
     import public_smoke as smoke
     os.umask(0o077)
     data = {k: os.environ.pop(k,'') for k in PRIVATE_NAMES}
-    need(all(data.values()), 'writer environment enrollment incomplete')
-    manifest_sha, digest = w.inputs(os.environ,'publish')
-    event = p.strict_json(p.read(Path(os.environ['GITHUB_EVENT_PATH']),4*1024**2))
-    controller = p.context(os.environ,event)
+    phase('environment_input', need, all(data.values()), 'writer environment enrollment incomplete')
+    manifest_sha, digest = phase('dispatch_inputs', w.inputs, os.environ, 'publish')
+    event = phase('event_file', lambda: p.strict_json(p.read(Path(os.environ['GITHUB_EVENT_PATH']),4*1024**2)))
+    controller = phase('workflow_context', p.context, os.environ, event)
     need(event['inputs']['mode'] == 'publish' and event['inputs']['manifest_sha256'] == manifest_sha
          and event['inputs']['bundle_digest'] == digest, 'approved dispatch input mismatch')
     run_id = int(os.environ['GITHUB_RUN_ID'])
-    en_raw = data['XTRAPEC_ENROLLMENT_JSON'].encode(); en = enrollment(en_raw,controller)
+    en_raw = data['XTRAPEC_ENROLLMENT_JSON'].encode(); en = phase('enrollment', enrollment, en_raw, controller)
     need(en['input_repository'] == data['XTRAPEC_INPUT_REPOSITORY'], 'input enrollment mismatch')
-    p.check_checkout(controller); p.check_remote(p.api,controller); p.check_ci(p.api,controller)
-    check_rules(p.api,en); check_environment(p.api,en); p.check_approval(p.api,run_id,controller,[])
+    phase('checkout', p.check_checkout, controller)
+    phase('remote', p.check_remote, p.api, controller)
+    phase('ci', p.check_ci, p.api, controller)
+    phase('rulesets', check_rules, p.api, en)
+    phase('environment', check_environment, p.api, en)
+    phase('approval', p.check_approval, p.api, run_id, controller, [])
     with tempfile.TemporaryDirectory(prefix='protected-publish-',dir=os.environ['RUNNER_TEMP']) as tmp:
         work = Path(tmp); need(not work.resolve().is_relative_to(Path(__file__).resolve().parents[2]),'private input inside checkout')
-        w.runtime(work)
+        phase('runner', w.runtime, work)
         src, read_hub, dst, journal_auth = [work/x for x in ('ghcr-read.json','hub-read.json','hub-write.json','journal-write.json')]
-        read_token = w.authfile(data['XTRAPEC_READ_GHCR_AUTH'],{'ghcr.io'},src)
+        read_token = phase('ghcr_read_auth', w.authfile, data['XTRAPEC_READ_GHCR_AUTH'], {'ghcr.io'}, src)
         hubs = {'docker.io','registry-1.docker.io','https://index.docker.io/v1/','index.docker.io'}
-        read_hub_token = w.authfile(data['XTRAPEC_READ_HUB_AUTH'],hubs,read_hub)
-        write_hub_token = w.authfile(data['XTRAPEC_WRITE_HUB_AUTH'],hubs,dst)
-        jtoken = w.authfile(data['XTRAPEC_JOURNAL_AUTH'],{'ghcr.io'},journal_auth)
-        need(read_token!=jtoken and read_hub_token!=write_hub_token,'read and writer credentials must be distinct')
-        check_package(en['input_repository'],read_token,en['input_package_id'])
-        bundle = w.fetch_bundle(en['input_repository'],digest,src,work)
+        read_hub_token = phase('hub_read_auth', w.authfile, data['XTRAPEC_READ_HUB_AUTH'], hubs, read_hub)
+        write_hub_token = phase('hub_write_auth', w.authfile, data['XTRAPEC_WRITE_HUB_AUTH'], hubs, dst)
+        jtoken = phase('journal_auth', w.authfile, data['XTRAPEC_JOURNAL_AUTH'], {'ghcr.io'}, journal_auth)
+        phase('credential_separation', need, read_token!=jtoken and read_hub_token!=write_hub_token, 'read and writer credentials must be distinct')
+        phase('input_package', check_package, en['input_repository'], read_token, en['input_package_id'])
+        bundle = phase('input_bundle', w.fetch_bundle, en['input_repository'], digest, src, work)
         trust = work/'trust.json'; trust.write_text(data['XTRAPEC_TRUST_JSON'])
         need(p.strict_json(trust.read_bytes())['public_key']=='maintainer.pub.pem','trust key filename')
         (work/'maintainer.pub.pem').write_text(data['XTRAPEC_TRUST_PEM'])
-        plan = e.verify_approval(bundle,trust,manifest_sha,controller)
+        plan = phase('signature', e.verify_approval, bundle, trust, manifest_sha, controller)
         need(plan.staging_repository!=en['input_repository'],'input/journal must not be application staging')
-        site = gate_semantics(bundle,plan,en_raw)
-        w.check_private_package(plan.staging_repository,read_token)
-        verify_docs(site)
+        site = phase('gate_semantics', gate_semantics, bundle, plan, en_raw)
+        phase('staging_package', w.check_private_package, plan.staging_repository, read_token)
+        phase('docs_https', verify_docs, site)
         reader = t.GitHub(os.environ['GH_TOKEN'],send=w.readonly())
-        ro = t.Registry(src,read_hub,send=w.readonly()); ro.verify_sources(plan)
-        need(reader.tags(plan)=={} and reader.release(plan)==(None,None) and ro.observe(plan)=={},'destination inventory is not empty')
-        journal = RemoteJournal(work,en,journal_auth,jtoken,run_id); journal.preflight()
-        token, expiry = mint_app(en,data['XTRAPEC_APP_PEM'],work)
-        gh = t.GitHub(token); registry = t.Registry(src,dst)
-        need(gh.tags(plan)=={} and gh.release(plan)==(None,None) and registry.observe(plan)=={},'writer inventory not empty')
-        docs_phase = 'preflight'
-        def guard(active,phase):
-            nonlocal token, expiry, docs_phase
-            need(active==plan and now()<plan.expires,'publication approval drift')
-            p.check_remote(p.api,controller); check_rules(p.api,en); check_environment(p.api,en)
-            p.check_approval(p.api,run_id,controller,[])
-            w.check_private_package(plan.staging_repository,read_token)
-            if phase in ('publish_release','closeout') and phase!=docs_phase:
-                verify_docs(site)
-                docs_phase = phase
-            if now()+dt.timedelta(minutes=12)>=expiry:
-                app_api(token,'/installation/token',method='DELETE',expected=(204,))
-                token, expiry = mint_app(en,data['XTRAPEC_APP_PEM'],work)
-                gh._token = token
-        def public_smoke(active):
-            smoke.run_public_smoke(active,bundle=bundle,installation_asset='xtrapec-1.0.0-installation.zip',workspace=work)
-        backend = t.PublicationBackend(gh,registry,guard=guard,smoke=public_smoke)
+        ro = t.Registry(src,read_hub,send=w.readonly())
+        phase('source_manifests', ro.verify_sources, plan)
+        phase('read_inventory', lambda: need(reader.tags(plan)=={} and reader.release(plan)==(None,None) and ro.observe(plan)=={}, 'destination inventory is not empty'))
+        journal = RemoteJournal(work,en,journal_auth,jtoken,run_id)
+        phase('journal_preflight', journal.preflight)
+        token, expiry = phase('app_token', mint_app, en, data['XTRAPEC_APP_PEM'], work)
         try:
-            result = e.execute(backend,bundle=bundle,trust=trust,approval_sha=manifest_sha,controller=controller,
+            gh = t.GitHub(token); registry = t.Registry(src,dst)
+            phase('writer_inventory', lambda: need(gh.tags(plan)=={} and gh.release(plan)==(None,None) and registry.observe(plan)=={}, 'writer inventory not empty'))
+            docs_phase = 'preflight'
+            def guard(active,phase):
+                nonlocal token, expiry, docs_phase
+                need(active==plan and now()<plan.expires,'publication approval drift')
+                p.check_remote(p.api,controller); check_rules(p.api,en); check_environment(p.api,en)
+                p.check_approval(p.api,run_id,controller,[])
+                w.check_private_package(plan.staging_repository,read_token)
+                if phase in ('publish_release','closeout') and phase!=docs_phase:
+                    verify_docs(site)
+                    docs_phase = phase
+                if now()+dt.timedelta(minutes=12)>=expiry:
+                    app_api(token,'/installation/token',method='DELETE',expected=(204,))
+                    token, expiry = mint_app(en,data['XTRAPEC_APP_PEM'],work)
+                    gh._token = token
+            def public_smoke(active):
+                smoke.run_public_smoke(active,bundle=bundle,installation_asset='xtrapec-1.0.0-installation.zip',workspace=work)
+            backend = t.PublicationBackend(gh,registry,guard=guard,smoke=public_smoke)
+            result = phase('execute', e.execute, backend,bundle=bundle,trust=trust,approval_sha=manifest_sha,controller=controller,
                                journal=work/'journal.jsonl',persist_journal=journal.persist)
             need(result['status']=='SEQUENCE_COMPLETE','publication incomplete')
         finally:
-            app_api(token,'/installation/token',method='DELETE',expected=(204,))
+            phase('app_revoke', app_api, token, '/installation/token', method='DELETE', expected=(204,))
         print(json.dumps({'status':'PASS_PUBLIC_RELEASE_SEQUENCE','version':'1.0.0','manifest_sha256':manifest_sha},sort_keys=True))
 
 
 if __name__ == '__main__':
     try:
         main()
-    except Exception:
-        print(json.dumps({'status':'BLOCKED_RECONCILIATION_REQUIRED','reason':'protected publication stopped; inspect private evidence and remote state'}))
+    except Exception as exc:
+        report_failure('entry', exc)
+        print(json.dumps({'status':'BLOCKED_RECONCILIATION_REQUIRED','reason':'protected publication stopped; inspect private evidence and remote state'}), flush=True)
         raise SystemExit(1) from None
