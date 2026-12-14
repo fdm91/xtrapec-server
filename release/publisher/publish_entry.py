@@ -232,8 +232,23 @@ def mint_app(en, pem, work, send=t.request):
     finally:
         key.unlink()
     app = app_api(jwt, '/app', send=send)
-    need(app['id'] == en['app_id'] and app['owner']['id'] == 149594646 and app['public'] is False
+    need(app['id'] == en['app_id'] and app['owner']['id'] == 149594646
          and app['permissions'] == {'contents':'write', 'metadata':'read'}, 'App identity or permission scope')
+    # GET /app does not guarantee a public field. An omitted field is not
+    # evidence of privacy. GET /apps/{slug} only exposes public resources
+    # without authentication; require an explicit 404, never a 403 or 200.
+    if 'public' in app:
+        need(app['public'] is False, 'App must be private')
+    else:
+        slug = app.get('slug')
+        need(isinstance(slug, str) and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9-]{0,99}', slug), 'App slug missing or invalid')
+        status, _, _ = send(t.API, '/apps/'+slug, headers={
+            'Accept':'application/vnd.github+json', 'X-GitHub-Api-Version':'2026-03-10',
+            'User-Agent':'xtrapec-release-app'}, expected=(200,403,404))
+        need(status == 404, 'App privacy could not be established by anonymous lookup')
+    installs = app_api(jwt, '/app/installations?per_page=100', send=send)
+    need(isinstance(installs, list) and len(installs) == 1 and isinstance(installs[0], dict)
+         and installs[0].get('id') == en['installation_id'], 'App must have exactly the enrolled installation')
     install = app_api(jwt, '/app/installations/'+str(en['installation_id']), send=send)
     need(install['id'] == en['installation_id'] and install['app_id'] == en['app_id']
          and install['account']['id'] == 149594646 and install['repository_selection'] == 'selected'
@@ -242,11 +257,18 @@ def mint_app(en, pem, work, send=t.request):
                      data={'repository_ids':[1492693106], 'permissions':{'contents':'write','metadata':'read'}}, send=send)
     token = access['token']
     need(isinstance(token, str) and token and not any(c.isspace() for c in token), 'App token shape')
-    expires = dt.datetime.fromisoformat(access['expires_at'].replace('Z','+00:00'))
-    need(access['permissions'] == app['permissions'] and now()+dt.timedelta(minutes=45) < expires <= now()+dt.timedelta(minutes=65), 'App token scope or expiry')
-    rows = app_api(token, '/installation/repositories?per_page=100', send=send)
-    need(rows['total_count'] == 1 and len(rows['repositories']) == 1 and rows['repositories'][0]['id'] == 1492693106, 'App token repository scope')
-    return token, expires
+    try:
+        expires = dt.datetime.fromisoformat(access['expires_at'].replace('Z','+00:00'))
+        need(access['permissions'] == app['permissions'] and now()+dt.timedelta(minutes=45) < expires <= now()+dt.timedelta(minutes=65), 'App token scope or expiry')
+        rows = app_api(token, '/installation/repositories?per_page=100', send=send)
+        need(rows['total_count'] == 1 and len(rows['repositories']) == 1 and rows['repositories'][0]['id'] == 1492693106, 'App token repository scope')
+        return token, expires
+    except Exception:
+        try:
+            app_api(token, '/installation/token', method='DELETE', expected=(204,), send=send)
+        except Exception:
+            raise e.ExecutionBlocked('App token validation failed; revocation could not be verified') from None
+        raise
 
 
 def check_package(repo, token, package_id, *, write=False, send=t.request):

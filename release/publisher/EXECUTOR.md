@@ -220,7 +220,15 @@ and the approved `release-production` environment is accepted. The workflow
 GITHUB_TOKEN remains read-only. The writer is a private GitHub App installed
 only on the canonical repository, with Contents write and Metadata read;
 no Administration permission. Its short-lived installation token is verified
-for exact repository/permissions and revoked at the end. The App is the sole
+for exact repository/permissions and revoked at the end. Verify private
+visibility in the App owner's settings during enrollment. The documented
+GET /app response may omit `public`; the publisher rejects explicit non-false
+values and, when absent, requires a 404 from an unauthenticated GET /apps/{slug}
+with the slug returned by the authenticated endpoint. A 200, 403, other error
+or ambiguous response blocks execution. This negative lookup is not a substitute
+for the administrator's visibility setting. The JWT must also expose exactly
+one installation, matching enrollment; the token is requested only for the
+canonical repository and revoked on failed post-mint validation. The App is the sole
 actor authorized for creation of `v1.0.0`, `stable` and `latest` tags. The
 separate immutable-version and alias update/deletion holds and branch rules
 remain active with no bypass. No other tag creation is allowed. The local
@@ -267,7 +275,14 @@ preflight runs within the one approved `publish` execution; no app rebuild.
 
 IT: la modalità `publish` collega il motore esistente al workflow manuale
 protetto, con GITHUB_TOKEN di sola lettura e App privata limitata al solo
-repository, Contents write/Metadata read. L'enrollment locale esplicito
+repository, Contents write/Metadata read. Verificare la visibilita privata
+nelle impostazioni dell'App durante l'enrollment. GET /app puo omettere il
+campo `public`: in tal caso si richiede un HTTP 404 da GET /apps/{slug}
+non autenticata, con slug ottenuto dall'API autenticata; non si presume
+privata l'App, e 200, 403 o altri esiti ambigui bloccano. Il JWT deve
+mostrare una sola installazione, coincidente con l'enrollment; il token
+limitato al solo repository viene revocato se falliscono i controlli dopo
+la sua generazione. L'enrollment locale esplicito
 consente all'App soltanto la creazione dei tre tag della prima release; le
 regole di immutabilità, blocco aggiornamento/eliminazione e protezione branch
 restano invariate. Prima si crea la regola esatta e solo dopo si restringe
@@ -284,6 +299,8 @@ la scrittura reale fino a review, CI e enrollment effettivo. Non attivare i
 secret o modificare le regole prima della qualifica pertinente. In caso di
 stop conservare draft, tag, digest e journal e riconciliare prima di procedere.
 
-References: https://docs.github.com/en/rest/repos/rules ;
+References: https://docs.github.com/en/rest/apps/apps ;
+https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/making-a-github-app-public-or-private ;
+https://docs.github.com/en/rest/repos/rules ;
 https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app ;
 https://docs.github.com/en/actions/reference/security/secure-use .

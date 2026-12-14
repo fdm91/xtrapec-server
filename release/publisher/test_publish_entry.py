@@ -101,22 +101,67 @@ class WriterTests(unittest.TestCase):
             with self.assertRaises(e.ExecutionBlocked):q.verify_docs(site,opener)
         with self.assertRaises(e.ExecutionBlocked):q.verify_docs(site,opener)
 
-    def test_app_token_scope(self):
+    def app_replies(self, *, public_field=True):
         expires=(dt.datetime.now(dt.timezone.utc)+dt.timedelta(hours=1)).isoformat()
         perm={'contents':'write','metadata':'read'}
-        replies=[{'id':5,'owner':{'id':149594646},'public':False,'permissions':perm},
-                 {'id':7,'app_id':5,'account':{'id':149594646},'repository_selection':'selected','permissions':perm,'suspended_at':None},
-                 {'token':'synthetic','expires_at':expires,'permissions':perm},
-                 {'total_count':1,'repositories':[{'id':1492693106}]}]
+        app={'id':5,'owner':{'id':149594646},'slug':'synthetic-app','permissions':perm}
+        if public_field:app['public']=False
+        return [app,[{'id':7}],
+                {'id':7,'app_id':5,'account':{'id':149594646},'repository_selection':'selected','permissions':perm,'suspended_at':None},
+                {'token':'synthetic','expires_at':expires,'permissions':perm},
+                {'total_count':1,'repositories':[{'id':1492693106}]}]
+
+    def test_app_token_scope(self):
+        replies=self.app_replies();perm=replies[0]['permissions']
         res=Mock(returncode=0,stdout=b'x'*256)
         with patch.object(q.subprocess,'run',return_value=res),patch.object(q,'app_api',side_effect=replies) as api:
             token,_=q.mint_app(self.en,'synthetic',self.work)
             self.assertEqual(token,'synthetic');self.assertFalse((self.work/'app.pem').exists())
-            self.assertEqual(api.call_args_list[2].kwargs['data']['repository_ids'],[1492693106])
-        for bad in ({**replies[0],'public':True},{**replies[0],'permissions':{**perm,'administration':'write'}}):
-            with patch.object(q.subprocess,'run',return_value=res),patch.object(q,'app_api',return_value=bad):
+            self.assertEqual(api.call_args_list[3].kwargs['data']['repository_ids'],[1492693106])
+        for bad in ({**replies[0],'public':True},{**replies[0],'public':None},
+                    {**replies[0],'permissions':{**perm,'administration':'write'}}):
+            with patch.object(q.subprocess,'run',return_value=res),patch.object(q,'app_api',return_value=bad) as api:
                 with self.assertRaises(e.ExecutionBlocked):q.mint_app(self.en,'synthetic',self.work)
+                self.assertEqual(api.call_count,1)
                 self.assertFalse((self.work/'app.pem').exists())
+
+    def test_app_missing_public_field_requires_anonymous_denial(self):
+        replies=self.app_replies(public_field=False)
+        res=Mock(returncode=0,stdout=b'x'*256)
+        send=Mock(return_value=(404,{},b'{}'))
+        with patch.object(q.subprocess,'run',return_value=res),patch.object(q,'app_api',side_effect=replies):
+            token,_=q.mint_app(self.en,'synthetic',self.work,send=send)
+        self.assertEqual(token,'synthetic')
+        self.assertEqual(send.call_args.args,(t.API,'/apps/synthetic-app'))
+        self.assertNotIn('Authorization',send.call_args.kwargs['headers'])
+        for status in (200,403):
+            send.return_value=(status,{},b'{}')
+            with patch.object(q.subprocess,'run',return_value=res),patch.object(q,'app_api',return_value=replies[0]) as api:
+                with self.assertRaises(e.ExecutionBlocked):q.mint_app(self.en,'synthetic',self.work,send=send)
+                self.assertEqual(api.call_count,1)
+        for slug in (None,'../other','foo?query=1'):
+            send.reset_mock()
+            with patch.object(q.subprocess,'run',return_value=res),patch.object(q,'app_api',return_value={**replies[0],'slug':slug}):
+                with self.assertRaises(e.ExecutionBlocked):q.mint_app(self.en,'synthetic',self.work,send=send)
+            send.assert_not_called()
+
+    def test_app_rejects_extra_installations(self):
+        replies=self.app_replies();res=Mock(returncode=0,stdout=b'x'*256)
+        for installs in ([],[{'id':8}],[{'id':7},{'id':8}]):
+            with patch.object(q.subprocess,'run',return_value=res),patch.object(q,'app_api',side_effect=[replies[0],installs]) as api:
+                with self.assertRaises(e.ExecutionBlocked):q.mint_app(self.en,'synthetic',self.work)
+                self.assertEqual(api.call_count,2)
+
+    def test_app_revokes_token_on_invalid_scope(self):
+        replies=self.app_replies();res=Mock(returncode=0,stdout=b'x'*256)
+        replies[-1]={'total_count':2,'repositories':[{'id':1492693106},{'id':1}]}
+        with patch.object(q.subprocess,'run',return_value=res),patch.object(q,'app_api',side_effect=[*replies,None]) as api:
+            with self.assertRaises(e.ExecutionBlocked):q.mint_app(self.en,'synthetic',self.work)
+            self.assertEqual(api.call_args.args,('synthetic','/installation/token'))
+            self.assertEqual(api.call_args.kwargs['method'],'DELETE')
+        with patch.object(q.subprocess,'run',return_value=res),patch.object(q,'app_api',side_effect=[*replies,OSError('synthetic')]):
+            with self.assertRaisesRegex(e.ExecutionBlocked,'revocation could not be verified'):
+                q.mint_app(self.en,'synthetic',self.work)
 
     def test_exact_rule_enrollment_and_drift(self):
         import sys,types,copy
