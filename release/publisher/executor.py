@@ -40,6 +40,11 @@ class Plan:
     images: Mapping[str, str]
     assets: Mapping[str, str]
     staging_repository: str
+    retained_tag: tuple[str, str] | None = None  # exact annotated object SHA, original approval SHA256
+
+    @property
+    def initial_tags(self):
+        return {TAG: self.source} if self.retained_tag is not None else {}
 
     @property
     def aliases(self):
@@ -82,9 +87,21 @@ def verify_approval(bundle, trust, approval_sha, controller):
     staging = repositories.pop()
     need(re.fullmatch(r'ghcr\.io/fdm91/[a-z0-9][a-z0-9._-]{0,99}', staging) is not None,
          'staging namespace mismatch')
+    preflight = p.strict_json(p.read(p.safe_child(bundle, m['gates']['tag_and_registry_preflight']['file'])))
+    need(isinstance(preflight, dict), 'invalid signed preflight evidence')
+    retained_tag = None
+    if 'prior_draft_creation_failure' in preflight:
+        record = preflight['prior_draft_creation_failure']
+        first = preflight.get('prior_tag_creation_failure')
+        need(isinstance(record, dict) and isinstance(first, dict), 'missing signed two-attempt reconciliation')
+        obj, approval = record.get('tag_object'), record.get('approval_sha256')
+        need(isinstance(obj, str) and re.fullmatch(r'[a-f0-9]{40}', obj) is not None
+             and isinstance(approval, str) and re.fullmatch(r'[a-f0-9]{64}', approval) is not None
+             and approval != approval_sha, 'invalid retained tag identity')
+        retained_tag = (obj, approval)
     return Plan(approval_sha, controller, m['source_commit'], m['docs_commit'],
                 m['docs_tree'], m['docs_public_manifest_sha256'], p.time_utc(m['expires_at']),
-                MappingProxyType(dict(m['images'])), MappingProxyType(dict(m['assets'])), staging)
+                MappingProxyType(dict(m['images'])), MappingProxyType(dict(m['assets'])), staging, retained_tag)
 
 
 def hash_asset(path):
@@ -189,16 +206,16 @@ def execute(backend: Backend, *, bundle: Path, trust: Path, approval_sha: str,
             controller: str, journal: Path, persist_journal=None):
     """Orchestrate real adapter calls only after approval and live preflight.
 
-    First publication only. Partial success is intentionally NOT resumable by
-    replay: leave the draft/tags/images intact and reconcile under fresh review.
-    There is no force, delete, rollback-by-overwrite or gate-skipping option.
+    First publication or the narrowly signed recovery of an exact verified tag.
+    The live boundary must validate both retained journals before execution.
+    No replay, draft/image adoption, force, deletion or gate-skipping option.
     The journal must be stored outside the signed bundle and source checkout.
     """
     plan = verify_approval(bundle, trust, approval_sha, controller)
     need(not journal.resolve().is_relative_to(bundle.resolve()), 'journal inside bundle')
     need(not journal.resolve().is_relative_to(Path(__file__).resolve().parents[2]),
          'journal inside controller checkout')
-    expected = State({}, {}, None, None)
+    expected = State(plan.initial_tags, {}, None, None)
     phase = 'preflight'
 
     def authorize():
@@ -248,8 +265,14 @@ def execute(backend: Backend, *, bundle: Path, trust: Path, approval_sha: str,
             for name, digest in plan.assets.items():
                 need(hash_asset(bundle / name) == digest, 'asset drift before first write')
             log.record('verified', phase)
-            step('exact_git_tag', lambda: backend.create_tag(TAG, plan.source, annotated=True),
-                 lambda s, _: replace(s, tags={TAG: plan.source}))
+            if plan.retained_tag is None:
+                step('exact_git_tag', lambda: backend.create_tag(TAG, plan.source, annotated=True),
+                     lambda s, _: replace(s, tags={TAG: plan.source}))
+            else:
+                phase = 'retained_git_tag'
+                authorize()
+                readback()
+                log.record('verified', phase)
             step('draft', lambda: backend.create_draft(TAG, TAG, notes), release_state)
             for name, digest in sorted(plan.assets.items()):
                 def upload():
