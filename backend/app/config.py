@@ -6,7 +6,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file='.env', extra='ignore', case_sensitive=False)
-    app_version: str = '0.8.3'
+    app_version: str = '1.0.0'
     database_mode: Literal['integrated', 'external'] = 'integrated'
     postgres_port: int = Field(default=5432, ge=1, le=65535)
     postgres_password_file: str = ''
@@ -22,6 +22,9 @@ class Settings(BaseSettings):
     backup_rclone_config: str = '/run/backup-config/rclone.conf'
     backup_max_bytes: int = Field(default=107374182400,ge=1048576)
     backup_min_free_bytes: int = Field(default=2147483648,ge=1048576)
+    # Explicit opt-in; independently provisioned recovery vault.
+    provider_retention_enabled: bool = False
+    provider_recovery_root: str = ''
     backup_enabled: bool = False
     backup_restore_enabled: bool = False
     backup_restore_url_file: str = '/run/secrets/xtrapec_restore_url'

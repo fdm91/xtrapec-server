@@ -12,7 +12,7 @@ from app.models import (MailboxFolder, MailboxArchive, MailboxArchiveFolder, Mes
                         MessageImapLocation, MessageArchiveLocation, MessageLabel)
 from app.services.auditing import audit
 from app.services.connections import imap_connect, imap_connect_archive
-from app.services.imap_sync import BATCH_SIZE, _fetch_eml, _fetch_metadata, _imap_response_integer, _search_uids
+from app.services.imap_sync import BATCH_SIZE, _fetch_eml, _fetch_metadata, _imap_response_integer, _search_uids, check_restored_ingestion
 from app.services.initial_import import is_initial_message, should_auto_manage
 from app.services.mime import parse_email
 from app.services.receipts import correlate_inbound_receipt, reconcile_for_outbound
@@ -51,6 +51,10 @@ def _import_folder_batch(db, connection, box, folder, validity, uids, *, archive
             continue
         if len(raw) > get_settings().max_message_bytes:
             raise RuntimeError('IMAP folder message exceeds MAX_MESSAGE_BYTES')
+        if not archive and check_restored_ingestion(db, connection, box, folder.id, folder.remote_name, validity, uid, raw, received_at):
+            folder.next_uid = uid + 1
+            db.commit()
+            continue
         digest = hashlib.sha256(raw).hexdigest()
         # Deduplicate only byte-identical EMLs for the same mailbox: Message-ID
         # alone is not reliable as a uniqueness constraint across providers.

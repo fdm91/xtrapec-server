@@ -27,10 +27,10 @@ export function AppFooter({authenticated=false,admin=false}:{authenticated?:bool
     return()=>{live=false;window.clearInterval(timer);document.removeEventListener('visibilitychange',load)}
   },[authenticated,admin])
   return <footer className="app-footer">
-    <span>{tr('© 2026 XtraPEC')}</span>
-    {authenticated?<button className="footer-version" type="button" onClick={()=>setVersionOpen(true)}>{tr('Versione 0.8.3')}</button>:<span>{tr('Versione 0.8.3')}</span>}
+    <span>{tr('© 2026 xtraPEC')}</span>
+    {authenticated?<button className="footer-version" type="button" onClick={()=>setVersionOpen(true)}>{tr('Versione 1.0.0')}</button>:<span>{tr('Versione 1.0.0')}</span>}
     {authenticated&&admin&&updateAvailable&&<button className="footer-version" type="button" onClick={()=>setVersionOpen(true)}>{tr('Aggiornamento disponibile')}</button>}
-    <span>{tr('Developed by FDM91')}</span>
+    <a className="footer-attribution" href="https://github.com/fdm91" target="_blank" rel="noopener noreferrer">{tr('Developed by FDM91')}</a>
     <img className="footer-brand" src="/xtrapec-icon.png" alt="XtraPEC"/>
     {PROJECT_DONATION_URL&&<a className="footer-donation" href={PROJECT_DONATION_URL} target="_blank" rel="noopener noreferrer">{tr('Donate me')}</a>}
     {authenticated&&versionOpen&&<VersionDialog onClose={()=>setVersionOpen(false)}/>}

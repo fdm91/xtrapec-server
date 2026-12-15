@@ -76,6 +76,8 @@ from app.routes import admin_actions
 app.include_router(admin_actions.router, prefix='/api/v1')
 app.include_router(users.router, prefix='/api/v1')
 app.include_router(mailboxes.router, prefix='/api/v1')
+from app.routes import provider_retention
+app.include_router(provider_retention.router, prefix='/api/v1')
 app.include_router(messages.router, prefix='/api/v1')
 app.include_router(audit.router, prefix='/api/v1')
 app.include_router(contacts.router, prefix='/api/v1')

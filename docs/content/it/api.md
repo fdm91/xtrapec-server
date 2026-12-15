@@ -1,5 +1,7 @@
 # API e token
 
+**XtraPEC 1.0.0:** le notifiche push native Android sono indisponibili. Non installare né configurare un gateway; non viene effettuata alcuna richiesta al relay centrale. La configurazione opzionale self-hosted è pianificata per la 1.1.0. Web Push del browser, notifiche interne, email e passkey non dipendono da questo canale. I riferimenti al contract 2 e alle candidate 0.8.3 qui sotto sono storici, non istruzioni di attivazione per la 1.0.0.
+
 ## Integrare senza concedere privilegi eccessivi
 
 Dalla gestione token amministrativa crea una credenziale dedicata per integrazione, limita scope e caselle, imposta scadenza se prevista e conserva il valore in secret manager. Non inserire token in URL, log o script pubblici. Consulta il [riferimento endpoint](endpoints.md) e lo schema OpenAPI dell'istanza se esposto/autorizzato. Non dedurre che una rotta UI accetti token. In questa versione il perimetro dei bearer token è ristretto secondo le policy effettive del backend; non usare scope storici per scritture. Verifica sempre un test positivo e un accesso negato su casella estranea. Gestisci 401/403/404 e paginazione; per 429/5xx applica backoff senza ripetere alla cieca richieste non idempotenti. Revoca il token al termine del progetto.
@@ -44,6 +46,10 @@ Definisci un caso d'uso, la modalità Business e le caselle effettivamente neces
 `GET /api/v1/workflow/mailboxes/{box_id}/rule-runs/{run_id}/report.xlsx?lang=it` (oppure `en`) restituisce XLSX al proprietario autorizzato di un job confermato e terminale. 409 se non disponibile, non creare un report fittizio; permessi revocati impediscono l’accesso. Nuovi campi di stato: `total` (intero/null legacy), `confirmed_at` (timestamp/null), `failed_count` (intero), `error_code` (stringa/null), `report_available` (booleano). Vedere [esecuzioni storiche](rule-executions.md) e [rifiuto](assignment-rejection.md).
 
 
+## Push Android nella 1.0.0
+
+`GET /api/v1/mobile/capabilities` mantiene `push: false` e il campo di compatibilità `push_contract: 2`; `GET /api/v1/mobile/push-status` autenticato restituisce `{"contract":2,"push":false}`. Le registrazioni valide sono rifiutate con HTTP 503; autenticazione, CSRF e validazione restano obbligatorie. Le anteprime push autorizzate restituiscono `{"items":[]}` e non vengono accodati nuovi job Android. Il worker sopprime i job pendenti preesistenti non scaduti senza decifrare grant o contattare il gateway. La disiscrizione locale resta disponibile. Nessuna modifica allo schema o a Web Push, email, passkey e notifiche interne.
+
 ## Android 0.8.3
 
 Nuove route /api/v1/mobile/capabilities, /push-status, PUT/DELETE /devices/current. Discovery locale legacy false e push_contract 2; sessione autentica, CSRF sulle mutazioni, grant e binding opachi verificati dal gateway. Nessun raw FCM token, impersonificazione o API di invio arbitrario. Contratto completo, formati ed errori in [note 0.8.3](release-notes.md).
@@ -82,3 +88,7 @@ Aurora è la grafica predefinita delle schede riepilogative e delle caselle PEC:
 ### Ottimizzazione paginazione profonda
 
 Con PostgreSQL e offset da 10.000 senza cursore, il conteggio esatto e la pagina condividono una CTE materializzata delle sole chiavi autorizzate (ID e timestamp). ACL, filtri, ordinamento, conteggio anche oltre l'ultima pagina e limite rimangono invariati. Prime pagine, cursori e SQLite mantengono il percorso precedente. La nuova latenza va verificata sulla candidata con il benchmark canonico da 500.000 PEC; nessuna soglia è stata ridotta.
+
+## API amministrative retention provider (candidata privata 0.8.3)
+
+Base `/api/v1/mailboxes/{box_id}/provider-retention`. Tutte le rotte richiedono admin con autenticazione forte; POST richiede CSRF. GET restituisce policy/generazione, blocchi recupero, candidate potenziali e journal; `message_id`, `offset`, `limit` opzionali. POST `/preview` con `action` (`provider-policy`, `provider-delete`, `provider-restore`) e `generation` corrente; policy richiede `enabled` booleano e `days` intero 0–36500; delete richiede `message_id`, `source_key`, `validity`, `uid`; restore richiede `entry_id`. L'anteprima restituisce `target_id` opaco, valido cinque minuti, e campione/posizione. POST `/begin` con `action,target_id`; `/verify` con gli stessi campi più `challenge_token,method,code` (TOTP) oppure `credential` (passkey); `/confirm` con `action,target_id` e header `X-XtraPEC-Admin-Proof` monouso. Nessun token va salvato o loggato. 409 su revisione, identità, lock o recupero non validi, 403 su autorizzazione/prova. La conferma registra la policy o accoda il lavoro, non indica successo remoto; leggere GET. Nessuna mutazione IMAP nelle rotte HTTP; ulteriori verifiche runtime in [IMAP](imap.md).

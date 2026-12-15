@@ -66,7 +66,7 @@ def test_archive_guard_current_schema(tmp_path,monkeypatch):
     from app.config import get_settings
     from app.services import storage
     from app.services.backup_format import SCHEMA, ENCRYPTED_SCHEMAS
-    assert storage.ARCHIVE_SCHEMA == SCHEMA == '037_mobile_push'
+    assert storage.ARCHIVE_SCHEMA == SCHEMA == '038_provider_retention'
     assert set(storage.OFFLINE_ARCHIVE_SCHEMAS) == ENCRYPTED_SCHEMAS
     cfg=get_settings()
     root=tmp_path/'mail'
@@ -75,36 +75,36 @@ def test_archive_guard_current_schema(tmp_path,monkeypatch):
     db=MagicMock()
     db.bind.dialect.name='postgresql'
     marker=root/storage.MARKER
-    for revision in ('032_pec_encryption','036_rule_run_reports','038_unknown',None):
+    for revision in ('032_pec_encryption','036_rule_run_reports','037_mobile_push','038_unknown',None):
         db.scalar.return_value=revision
         with pytest.raises(RuntimeError,match='PEC encryption migration required'):
             storage.require_archive_ready(db)
         assert not marker.exists()
-    db.scalar.side_effect=['037_mobile_push',None,None]
+    db.scalar.side_effect=['038_provider_retention',None,None]
     storage.require_archive_ready(db)
     original=marker.read_bytes()
     assert original == storage.blind('archive-marker','version-1').encode()
-    db.scalar.side_effect=['037_mobile_push']
+    db.scalar.side_effect=['038_provider_retention']
     storage.require_archive_ready(db)
     assert marker.read_bytes()==original
     marker.write_bytes(b'tampered')
-    db.scalar.side_effect=['037_mobile_push']
+    db.scalar.side_effect=['038_provider_retention']
     with pytest.raises(RuntimeError,match='Run offline PEC archive encryption'):
         storage.require_archive_ready(db)
     assert marker.read_bytes()==b'tampered'
     marker.unlink()
     unexpected=root/'unexpected.eml'
     unexpected.write_bytes(b'plaintext sentinel')
-    db.scalar.side_effect=['037_mobile_push',None,None]
+    db.scalar.side_effect=['038_provider_retention',None,None]
     with pytest.raises(RuntimeError,match='Run offline PEC archive encryption'):
         storage.require_archive_ready(db)
     assert not marker.exists() and unexpected.read_bytes()==b'plaintext sentinel'
     unexpected.unlink()
-    db.scalar.side_effect=['037_mobile_push','existing-message']
+    db.scalar.side_effect=['038_provider_retention','existing-message']
     with pytest.raises(RuntimeError,match='Run offline PEC archive encryption'):
         storage.require_archive_ready(db)
     assert not marker.exists()
-    db.scalar.side_effect=['037_mobile_push',None,'existing-draft']
+    db.scalar.side_effect=['038_provider_retention',None,'existing-draft']
     with pytest.raises(RuntimeError,match='Run offline PEC archive encryption'):
         storage.require_archive_ready(db)
     assert not marker.exists()
@@ -135,7 +135,7 @@ def test_offline_encryption_current_schema(tmp_path,monkeypatch):
     with pytest.raises(RuntimeError,match='Migrate DB first'):
         migrate(db,root,True)
     assert message.read_bytes()==raw and not marker.exists()
-    db.scalar.return_value='037_mobile_push'
+    db.scalar.return_value='038_provider_retention'
     db.execute.side_effect=[refs,[]]
     assert migrate(db,root,True)=={'verified':1,'plaintext':1,'encrypted':0}
     assert message.read_bytes()!=raw and storage.decode_file(message.read_bytes(),relative)==raw

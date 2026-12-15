@@ -30,6 +30,7 @@ console.log('XtraPEC branding, icons and legacy-stack compatibility: OK');
 
 const brand=fs.readFileSync(path.join(root,'frontend/src/components/Brand.tsx'),'utf8');
 const footer=brand.split('export function AppFooter(')[1]||'';
-if(!footer.includes('Versione '+version)||!footer.includes('© 2026 XtraPEC')||!footer.includes('Developed by FDM91')||!footer.includes('src="/xtrapec-icon.png"')||footer.includes('branding/logo'))throw Error('Missing or mutable static footer attribution');
+if(footer.split("tr('Versione "+version+"')").length!==3||!footer.includes('© 2026 xtraPEC')||!footer.includes(`<a className="footer-attribution" href="https://github.com/fdm91" target="_blank" rel="noopener noreferrer">{tr('Developed by FDM91')}</a>`)||!footer.includes('src="/xtrapec-icon.png"')||footer.includes('branding/logo'))throw Error('Missing or mutable static footer attribution');
 const appText=fs.readFileSync(path.join(root,'frontend/src/App.tsx'),'utf8');
+if(!appText.includes("tr('v"+version+"')"))throw Error('Login chip and package version differ');
 if(!footer.includes('authenticated=false')||!footer.includes('authenticated?<button')||!footer.includes('authenticated&&versionOpen&&<VersionDialog')||(appText.match(/<AppFooter authenticated admin=\{user\.role===\x27admin\x27\}\/>/g)||[]).length!==1)throw Error('Version dialog must be available only in the authenticated workspace');

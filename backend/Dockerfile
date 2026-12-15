@@ -22,7 +22,7 @@ FROM system_dependencies AS dependencies
 ENV PSYCOPG_IMPL=c
 COPY --from=rclone_build /out/rclone /usr/local/bin/rclone
 COPY --from=rclone_build /out/LICENSE /usr/local/share/licenses/rclone/LICENSE
-RUN rclone version | grep -Fx 'rclone v1.76.0-xtrapec.lab2'
+RUN rclone version | grep -Fx 'rclone v1.76.0-xtrapec.lab3'
 COPY requirements.txt constraints-amd64.txt /app/
 RUN --mount=type=bind,from=psycopg_build,source=/wheelhouse,target=/tmp/psycopg-wheelhouse,readonly \
     cd /tmp/psycopg-wheelhouse && sha256sum -c SHA256SUMS \

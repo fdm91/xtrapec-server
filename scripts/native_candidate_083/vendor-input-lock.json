@@ -44,6 +44,13 @@
     "/usr/lib/libssl.so.3": "8209a47c8a56c45ff5499e34b4e4a583520eb920ed3da76650bd3185ffe1b31c",
     "/usr/lib/ossl-modules/legacy.so": "8e3fbf4a434bfe2ead627e5bcbc080fa3923b39ca36a250d64255352512bd4c6"
   },
+  "sqlite_apk": {
+    "name": "sqlite-libs-3.54.1-r0.apk",
+    "sha256": "af2609a06b57442f410b6e49d8037243d6fd4a5d9810449ba29f7f00383217a9",
+    "size": 891644,
+    "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/sqlite-libs-3.54.1-r0.apk",
+    "signature_verified_with": "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+  },
   "target": "0.8.3",
   "wheels": {
     "cryptography-51.0.0-cp311-abi3-musllinux_1_2_x86_64.whl": {

@@ -107,3 +107,7 @@ XTRAPEC_WEB_ALIAS=CHANGE_ME_UNIQUE_WEB_ALIAS
 Keep a private inventory of three layers: Compose infrastructure variables (images, DB, ports, mounts), backend Settings (limits/paths) and persistent GUI settings (mailboxes, roles, providers and policies). A model/API or Settings default can differ from a value imposed by Compose; identify which applies. Never change `APP_VERSION` to simulate an upgrade or `APP_ENCRYPTION_KEY` to fix decryption errors. Retain original key and protected copies independent of server.
 
 For infrastructure changes record baseline, identify consumers (migrate/API/worker), assess effect and downtime, validate YAML with `config --quiet` without printing secrets, apply only to intended services and recheck health/schema. Restarting a container does not automatically acquire changed env: controlled recreation is required when definition changes. A GUI setting should instead be saved and reread; application may occur on the next worker cycle rather than immediately. Verify feature with synthetic data and record result. See [environment reference](environment-reference.md).
+
+## Operator provider retention gate (private candidate)
+
+`PROVIDER_RETENTION_ENABLED=false` (secure default); `PROVIDER_RECOVERY_ROOT=` (empty by default). Configure the same independent mount and recovery key on API and worker. The mount must not share the EML storage filesystem. These parameters do not replace per-mailbox GUI policies. Backup, recent restore, permissions and marker requirements: [IMAP](imap.md).

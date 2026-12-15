@@ -1,5 +1,7 @@
 # Preparazione della prima release
 
+**1.0.0 — candidata privata.** La versione attuale richiede il runner locale autorizzato, non il workflow hosted storico. Riferimento schema 038, PostgreSQL 17 e AMD64. Build esatta, test, DR, licenze, documentazione verificata e publisher restano obbligatori. Non utilizzare artefatti o digest delle candidate precedenti come 1.0.0. I paragrafi successivi sono storico tecnico.
+
 Questa è una candidata 0.8.2 (REV2) e non una versione pubblicata. Il workflow `candidate.yaml` può essere eseguito manualmente sul repository privato, dopo il successo della CI del commit esatto. Compila API, web e PostgreSQL 17 su un runner AMD64, registra le basi risolte per digest, esegue una prima installazione sintetica isolata, verifica health, versione e schema, conserva le immagini esatte in un archivio privato e le evidenze. Non effettua push a registri, non crea release o tag e non aggiorna alcuna istanza. L'archivio contiene immagini candidate, non digesti di manifest remoti. Non ricompilare per una successiva promozione; prima occorrono staging privato, verifica dei digest remoti, QA completa, sicurezza, DR, approvazioni e gate HTTPS della documentazione. L'archivio ha conservazione limitata, va custodito dal manutentore. La build non costituisce un'approvazione al rilascio. Non pubblicare log o artefatti privati. Il Compose ufficiale e l'env pubblico saranno asset della release approvata.
 
 La prima importazione conserva la licenza e il comportamento della REV2; normalizzazione di soli whitespace, documenti di progetto e strumenti CI separati.
@@ -8,7 +10,7 @@ Il repository contiene esclusivamente i manuali della candidata corrente e gli s
 
 ## Avvio esplicito della CI
 
-Dal repository privato eseguire `gh workflow run ci.yaml --ref develop -R fdm91/xtrapec`. Controllare `gh run list -R fdm91/xtrapec --workflow ci.yaml --branch develop`. La CI deve terminare con successo sul commit esatto prima di avviare `candidate.yaml`. Nessuna pubblicazione automatica.
+Dal repository privato eseguire `gh workflow run ci.yaml --ref develop -R fdm91github/xtrapec`. Controllare `gh run list -R fdm91github/xtrapec --workflow ci.yaml --branch develop`. La CI deve terminare con successo sul commit esatto prima di avviare `candidate.yaml`. Nessuna pubblicazione automatica.
 
 Il job frontend usa `NODE_PATH` verso `frontend/node_modules` dopo `npm ci`. Un controllo preliminare confronta il percorso e la versione TypeScript risolta dalla root con il lockfile; non richiede installazioni globali. In caso di errore correggere la CI e rieseguirla sul nuovo commit, senza saltare controlli.
 

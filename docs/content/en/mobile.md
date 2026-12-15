@@ -1,5 +1,7 @@
 # Mobile, PWA and preferences
 
+**XtraPEC 1.0.0:** native Android push is unavailable. Do not install or configure a gateway; the central relay is not contacted. Optional self-hosted configuration is planned for 1.1.0. Browser Web Push, in-app notifications, email and passkeys do not depend on this channel. References to contract 2 and the 0.8.3 candidates below are historical, not activation instructions for 1.0.0.
+
 ## Use on phones and tablets
 
 Open HTTPS origin in the browser and sign in normally. If PWA installation is offered, install/add to Home; do not download third-party APKs. PWA does not mean the complete PEC archive is offline. After updates reopen if frontend appears stale; do not clear local data before checking drafts. In Preferences choose language, theme, notifications and allowed personal options. Enable push only on trusted devices, check disabled/revoked notifications and lock screen. Avoid Remember me on shared devices and log out.

@@ -1,16 +1,18 @@
-"""Private lab: allow only the upstream-required five module updates."""
+"""Private lab: allow only the six pinned security module updates from upstream."""
 import json
 import sys
 from pathlib import Path
 
 TARGET = {
-    "golang.org/x/crypto": ("v0.58.0", "v0.59.0"),
+    "golang.org/x/crypto": ("v0.58.0", "v0.60.0"),
+    "golang.org/x/net": ("v0.62.0", "v0.64.0"),
     "golang.org/x/sys": ("v0.49.0", "v0.50.0"),
     "golang.org/x/term": ("v0.47.0", "v0.48.0"),
     "golang.org/x/text": ("v0.43.0", "v0.44.0"),
     "golang.org/x/sync": ("v0.24.0", "v0.25.0"),
 }
 LEGACY = "golang.org/x/crypto/openpgp"
+RCLONE_MANDATORY = {"GO-2026-5932", "CVE-2026-97044", "CVE-2026-97047", "CVE-2026-97048", "CVE-2026-97049", "CVE-2026-97050", "CVE-2026-97053"}
 def require(ok, message):
     if not ok:
         raise ValueError(message)
@@ -75,7 +77,8 @@ def binary(text):
         if row and row[0] == "dep":
             require(len(row) >= 3 and row[1] not in deps, "invalid binary dependency")
             deps[row[1]] = row[2]
-    require(deps.get("golang.org/x/crypto") == TARGET["golang.org/x/crypto"][1], "wrong binary crypto version")
+    for name in ("golang.org/x/crypto", "golang.org/x/net"):
+        require(deps.get(name) == TARGET[name][1], "wrong binary security module version: " + name)
     require(not any(m == LEGACY or m.startswith(LEGACY + "/") for m in deps), "legacy binary module")
     for name, (_, target) in TARGET.items():
         require(name not in deps or deps[name] == target, "wrong linked version " + name)
@@ -86,14 +89,15 @@ def scan(report, source, sbom):
     require(isinstance(results, list) and results, "empty image scan")
     go = [r for r in results if r.get("Type") == "gobinary" and r.get("Target", "").lstrip("/") == "usr/local/bin/rclone"]
     require(len(go) == 1, "rclone scan inventory absent")
-    crypto = [p for p in go[0].get("Packages", []) if p.get("Name") == "golang.org/x/crypto"]
-    require(len(crypto) == 1 and crypto[0].get("Version") == TARGET["golang.org/x/crypto"][1], "scanner did not identify expected crypto")
+    for name, version in {"stdlib":"1.27.5", "golang.org/x/net":"0.64.0", "golang.org/x/crypto":"0.60.0"}.items():
+        require([p["Version"].removeprefix("v") for p in go[0].get("Packages", []) if p.get("Name") == name] == [version], "scanner did not identify expected version: " + name)
     require(not any(p.get("Name", "") == LEGACY or p.get("Name", "").startswith(LEGACY + "/") for p in go[0].get("Packages", [])), "legacy module in scan")
-    require(any(c.get("purl", "").startswith("pkg:golang/golang.org/x/crypto@v0.59.0") for c in sbom.get("components", [])), "crypto absent from SBOM")
+    for name in ("golang.org/x/net", "golang.org/x/crypto"):
+        require(any(c.get("purl", "").split("?")[0] == "pkg:golang/" + name + "@" + TARGET[name][1] for c in sbom.get("components", [])), "security module absent from SBOM: " + name)
     findings = []
     for r in results + (source.get("Results") or []):
         for v in r.get("Vulnerabilities") or []:
-            if v.get("VulnerabilityID") == "GO-2026-5932" or v.get("Severity") in ("HIGH", "CRITICAL", "UNKNOWN"):
+            if v.get("VulnerabilityID") in RCLONE_MANDATORY or v.get("Severity", "UNKNOWN") in ("HIGH", "CRITICAL", "UNKNOWN"):
                 findings.append(v.get("VulnerabilityID", "unknown"))
         for v in r.get("Misconfigurations") or []:
             if v.get("Status") == "FAIL" and v.get("Severity") in ("HIGH", "CRITICAL", "UNKNOWN"):

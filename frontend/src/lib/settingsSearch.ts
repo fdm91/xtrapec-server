@@ -162,6 +162,12 @@ export const searchSections:SearchSection[] = [
   },
   {
     "page": "mailboxes",
+    "section": "Conservazione PEC sul provider",
+    "adminOnly": true,
+    "labels": ["Cancella PEC dal server", "Giorni di conservazione sul server", "Ripristina PEC sul server", "Registro operazioni provider"]
+  },
+  {
+    "page": "mailboxes",
     "section": "Preferenze personali della casella",
     "adminOnly": true,
     "labels": []

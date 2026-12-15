@@ -1,0 +1,23 @@
+{
+  "scope": "PRIVATE_RCLONE_INPUT_ONLY",
+  "source_commit": "37b52ef6dd4bbb78341303ce06dd9c47b3a2e27b",
+  "run": "local-20261209T222847Z-37b52ef6dd4b",
+  "upstream_commit": "e982ff36668f5130d94b4f70409babb3d964df42",
+  "archive_name": "rclone-input-go1.27.5.zip",
+  "archive_sha256": "68025bc931f57fe5c86c54ed023f65a6c1917d1a2fc1e3bce960b3b00979ceac",
+  "compact_evidence_sha256": "0cf93d7fff7d2d148fd2f750d8862733ff199a03b6ccf7ebf8364487dcb98133",
+  "manifest_sha256": "2b8222f6d64b28383cb6f7b8a7de7f9d70f84307aac15f8202f16b4caeb9084e",
+  "member_count": 31,
+  "binary_sha256": "fc184360ed8db12b87acca27bc225ff55e1b752eadd8e495686adf2451f719c6",
+  "license_sha256": "8cd2e9e750b90a04b7d82dbbca3930c696ae0309d7c10464f90a44f45754cd04",
+  "go_mod_sha256": "39706c2e7757724758267dc9ff4dd2947047d7eb91e251770e3a2cb628c5d304",
+  "go_sum_sha256": "68975b7a86ed5e64b6c06fa12a5132b603e3d79e29d46aef4ebd0478c87ff005",
+  "patch_sha256": "5c5915f6604000f5a6c004c3fa55718c34d18243e00cd27429bf000c92c85186",
+  "rclone_version": "v1.76.0-xtrapec.lab3",
+  "versions": {
+    "stdlib": "1.27.5",
+    "golang.org/x/net": "0.64.0",
+    "golang.org/x/crypto": "0.60.0"
+  },
+  "public_release": "BLOCKED"
+}

@@ -60,3 +60,10 @@ La candidata 0.8.3 aggiunge due tabelle transitorie con migrazione 037. Il decod
 ## Passkey Android
 
 L'associazione nativa è facoltativa e vuota per default. Prima di abilitarla o disabilitarla verificare i fattori alternativi consentiti, il certificato APK effettivo e DAL HTTPS. Non cambiare RP ID, non cancellare passkey e non disabilitare TLS/MFA per risolvere un errore. Vedere [Mobile](mobile.md) per parametri, verifica e rollback.
+
+
+### Registro retention IMAP (issue #7, candidata privata)
+
+Migrazione additiva `038_provider_retention` da `037_mobile_push`: policy assente/disattivata per le caselle esistenti, generazione della configurazione, registro per posizione con UID/UIDVALIDITY, prova EML, stato tentativo e UID ripristinato. La prova e il tentativo sono impegnati nel DB prima della scrittura IMAP; esiti ambigui si riconciliano esclusivamente in lettura. Il backup logico include policy e registro nelle categorie caselle e messaggi; gli archivi precedenti rimangono leggibili secondo il nuovo decoder, con regressione integrata ancora da eseguire. In un clone ripristinato le policy sono disattivate, i lavori non tentati annullati, gli esiti tentati non confermati restano incerti, le sessioni non riutilizzabili. Conservare separatamente il vault cifrato `.xpr` e la chiave di recupero su storage e backup indipendenti; il solo archivio logico non include il vault. Rollback mediante backup coerente e riconciliazione dello stato remoto, non downgrade automatico. Orchestrazione verificata con DB SQLite e IMAP sintetici; integrazione runtime, API, UI, PostgreSQL e QA provider ancora pendenti. Nessuna cancellazione attivabile.
+
+Gli asset ufficiali Server e `upgrade-manifest.json` sono distribuiti tramite le [release di xtraPEC Server](https://github.com/fdm91/xtrapec-server/releases) dopo il superamento dei gate di rilascio. Non dipendere dai redirect dei repository storici privati. Un manifest non disponibile o non verificato non autorizza un aggiornamento.

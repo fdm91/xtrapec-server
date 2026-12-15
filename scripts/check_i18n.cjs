@@ -37,6 +37,22 @@ const enOnly = [...dict.en].filter(v => !dict.it.has(v))
 for (const key of itOnly) errors.push(`Key missing in EN dictionary: ${key}`)
 for (const key of enOnly) errors.push(`Key missing in IT dictionary: ${key}`)
 function walkFiles(dir) { return fs.readdirSync(dir, {withFileTypes:true}).flatMap(e => e.isDirectory() ? walkFiles(path.join(dir,e.name)) : e.name.endsWith('.tsx') ? [path.join(dir,e.name)] : []) }
+// Protocol identifier and IEC unit are locale-invariant. Keep this exception
+// scoped to the exact provider-retention preview labels; never exempt prose,
+// translated strings, or accessibility attributes.
+function isInvariantProviderLabel(rel, text) {
+  return rel.split(path.sep).join('/') === 'frontend/src/components/ProviderRetentionPanel.tsx' &&
+    (text === '\u00b7 UID' || text === 'KiB')
+}
+const invariantAssert = require('node:assert/strict')
+const previewPath = path.join('frontend', 'src', 'components', 'ProviderRetentionPanel.tsx')
+invariantAssert.equal(isInvariantProviderLabel(previewPath, '\u00b7 UID'), true)
+invariantAssert.equal(isInvariantProviderLabel(previewPath, 'KiB'), true)
+for (const text of ['UID', 'UID PEC', '\u00b7 UID messaggio', 'KiB disponibili', 'KB', 'Conferma']) {
+  invariantAssert.equal(isInvariantProviderLabel(previewPath, text), false)
+}
+invariantAssert.equal(isInvariantProviderLabel('frontend/src/Other.tsx', '\u00b7 UID'), false)
+invariantAssert.equal(isInvariantProviderLabel('frontend/src/Other.tsx', 'KiB'), false)
 let used = 0
 for (const file of walkFiles(front)) {
   const rel = path.relative(root, file)
@@ -44,7 +60,7 @@ for (const file of walkFiles(front)) {
   if(ast.parseDiagnostics.length) errors.push(`${rel}: TSX parse failed`)
   function scan(n) {
     const line=ast.getLineAndCharacterOfPosition(n.pos).line+1
-    if (ts.isJsxText(n) && /[A-Za-zÀ-ž]/.test(n.getText(ast).trim()) && !['Italiano','English','PEC'].includes(n.getText(ast).trim())) {
+    if (ts.isJsxText(n) && /[A-Za-zÀ-ž]/.test(n.getText(ast).trim()) && !['Italiano','English','PEC'].includes(n.getText(ast).trim()) && !isInvariantProviderLabel(rel, n.getText(ast).trim())) {
       errors.push(`${rel}:${line} untranslated JSX literal: ${n.getText(ast).trim().slice(0,100)}`)
     }
     if (ts.isJsxAttribute(n) && ['placeholder','aria-label','title'].includes(n.name.text) && n.initializer && ts.isStringLiteral(n.initializer) && !['XtraPEC','••••••••••••'].includes(n.initializer.text)) {

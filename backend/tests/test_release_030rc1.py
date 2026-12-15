@@ -1,5 +1,6 @@
 """Synthetic compatibility and scheduling contracts; never contact public registries."""
 from copy import deepcopy
+import json
 from types import SimpleNamespace
 import pytest
 from app.services import release_info
@@ -19,6 +20,8 @@ def solve(m,source=BASE,arch='amd64',schema=SCHEMA,digests=None):return plan(m,s
 def test_required_checkpoint():
     result=solve(data());assert result['state']=='checkpoint';assert [s['version'] for s in result['steps']]==[MID,TARGET]
     assert result['steps'][0]['digests']['postgres']==D('c')
+    assert [s['url'] for s in result['steps']]==[
+        'https://github.com/fdm91/xtrapec-server/releases/tag/v'+v for v in (MID,TARGET)]
 
 def test_direct_only_if_tested():
     assert solve(data([edge(BASE,TARGET)]))['state']=='direct'
@@ -49,12 +52,24 @@ def test_manifest_missing_is_not_current(monkeypatch):
     monkeypatch.setattr(release_info,'check',lambda *a,**kw:{'state':'available','latest_version':TARGET,'digests':{'api':D('a'),'web':D('b')}})
     def unavailable(*_):raise OSError('synthetic')
     monkeypatch.setattr(release_info,'get_manifest',unavailable)
-    r=release_info.checked_release('official',BASE,'amd64','latest');assert r['state']=='available' and r['upgrade']['state']=='unverified' and r['release_url']=='https://github.com/fdm91/xtrapec/releases/tag/v'+TARGET
+    r=release_info.checked_release('official',BASE,'amd64','latest');assert r['state']=='available' and r['upgrade']['state']=='unverified' and r['release_url']=='https://github.com/fdm91/xtrapec-server/releases/tag/v'+TARGET
 
 def test_manifest_matching_current(monkeypatch):
     monkeypatch.setattr(release_info,'check',lambda *a,**kw:{'state':'available','latest_version':TARGET,'digests':{'api':D('a'),'web':D('b')}})
-    monkeypatch.setattr(release_info,'get_manifest',lambda _:data())
+    requests=[]
+    class Response:
+        def __enter__(self):return self
+        def __exit__(self,*_):return False
+        def read(self,limit):
+            assert limit==262145
+            return json.dumps(data()).encode('utf-8')
+    class Opener:
+        def open(self,request,timeout):
+            requests.append((request.full_url,timeout))
+            return Response()
+    monkeypatch.setattr(release_info,'build_opener',lambda *args:Opener())
     assert release_info.checked_release('official',BASE,'amd64','latest')['upgrade']['state']=='checkpoint'
+    assert requests==[('https://github.com/fdm91/xtrapec-server/releases/download/v'+TARGET+'/upgrade-manifest.json',5)]
 
 def test_auto_check_cadence_and_manual_cache(monkeypatch):
     cfg=SimpleNamespace(app_version=BASE,update_image_namespace='official',update_channel='latest',update_auto_check=True)
@@ -84,18 +99,3 @@ def test_stable_only_excludes_rc():
 def test_explicit_future_major_transition():
     m=data();m['releases'][MID]['postgres_major']=18;m['releases'][TARGET]['postgres_major']=18;m['tested_edges'][1]['source_postgres_major']=18
     r=solve(m);assert r['state']=='checkpoint' and r['steps'][0]['postgres_major_change'] and not r['steps'][1]['postgres_major_change']
-
-
-def test_manifest_canonical_url(monkeypatch):
-    import json
-    class Response:
-        def __enter__(self): return self
-        def __exit__(self, *args): return False
-        def read(self, size): return json.dumps({'format':1}).encode()
-    class Opener:
-        def open(self, request, timeout):
-            assert request.full_url == 'https://github.com/fdm91/xtrapec/releases/download/v1.0.0/upgrade-manifest.json'
-            assert timeout == 5
-            return Response()
-    monkeypatch.setattr(release_info, 'build_opener', lambda *args: Opener())
-    assert release_info.get_manifest('1.0.0') == {'format':1}

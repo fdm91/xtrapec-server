@@ -3,6 +3,7 @@ import gzip
 import hashlib
 import io
 import json
+import re
 from pathlib import Path, PurePosixPath
 import sys
 import tarfile
@@ -13,6 +14,7 @@ COMPONENTS = ('api', 'web', 'postgres', 'gateway')
 CRYPTO = 'cryptography-51.0.0-cp311-abi3-musllinux_1_2_x86_64.whl'
 PYOPENSSL = 'pyopenssl-26.5.1-py3-none-any.whl'
 NATIVE = 'cryptography/hazmat/bindings/_rust.abi3.so'
+SQLITE_APK = 'sqlite-libs-3.54.1-r0.apk'
 
 
 def require(ok, message):
@@ -94,6 +96,32 @@ def prepare(archive, out):
     print('PASS: closed original evidence, exact six vendor APKs, two wheels and five native payload identities')
 
 
+def stage_sqlite(apk, out):
+    """Stage a separate, hash-locked official APK without altering original evidence."""
+    spec = load_lock()['sqlite_apk']
+    require(spec['name'] == SQLITE_APK and apk.name == SQLITE_APK, 'wrong SQLite APK name')
+    require(apk.is_file() and not apk.is_symlink() and apk.stat().st_size == spec['size'], 'invalid SQLite APK file')
+    raw = apk.read_bytes()
+    require(len(raw) == spec['size'] and sha(raw) == spec['sha256'], 'SQLite APK digest mismatch')
+    # APK v2 has concatenated gzip/tar streams. Only read the regular library
+    # member, never extract arbitrary paths or links from the archive.
+    payloads = {}
+    with tarfile.open(fileobj=io.BytesIO(gzip.decompress(raw)), mode='r:', ignore_zeros=True) as t:
+        for member in t:
+            path = member.name.removeprefix('./')
+            if member.isfile() and re.fullmatch(r'usr/lib/libsqlite3\.so\.[0-9]+(?:\.[0-9]+)*', path):
+                require(path not in payloads and 0 < member.size <= 16 * 1024 * 1024, 'invalid SQLite library')
+                payloads[path] = sha(t.extractfile(member).read())
+    require(len(payloads) == 1, 'SQLite library payload missing or ambiguous')
+    dest = out / 'sqlite'
+    require(out.is_dir() and not out.is_symlink() and not dest.exists() and not dest.is_symlink(), 'invalid SQLite context')
+    dest.mkdir(mode=0o700)
+    (dest / SQLITE_APK).write_bytes(raw)
+    (dest / 'SHA256SUMS').write_text(f"{spec['sha256']}  {SQLITE_APK}\n")
+    (dest / 'installed.sha256').write_text(''.join(f'{h}  /{name}\n' for name, h in payloads.items()))
+    print('PASS: exact supplemental SQLite APK and library payload staged')
+
+
 def once(source, old, new):
     require(source.count(old) == 1, 'recipe marker missing or ambiguous: ' + old[:100])
     return source.replace(old, new, 1)
@@ -114,6 +142,15 @@ def transform_effective(source, component):
     cmd += '(cd /tmp/crypto-apk/packages && sha256sum -c SHA256SUMS && for p in ' + install + '; do apk --no-network verify "$p" || exit 1; done && apk --no-network --repositories-file /dev/null --no-cache add --upgrade ' + install + ')'
     cmd += ''.join(" && apk info -v | grep -Fx '" + n + "'" for n in names)
     cmd += ' && test ! -e /opt/xtrapec-backport && test ! -e /etc/apk/keys/xtrapec-lab.rsa.pub'
+    # Separate bind context and layer preserve the original frozen crypto input
+    # and shared QA/runtime dependency stages. Never allow network or key bypass.
+    if component in ('api', 'gateway'):
+        cmd += '\nRUN --network=none --mount=type=bind,from=crypto_bundle,source=sqlite,target=/tmp/sqlite-apk,readonly '
+        cmd += '(cd /tmp/sqlite-apk && sha256sum -c SHA256SUMS && apk --no-network verify ./' + SQLITE_APK
+        cmd += ' && apk --no-network --repositories-file /dev/null --no-cache add --upgrade ./' + SQLITE_APK + ')'
+        cmd += " && apk info -v | grep -Fx 'sqlite-libs-3.54.1-r0'"
+        cmd += ' && sha256sum -c /tmp/sqlite-apk/installed.sha256'
+        cmd += """ && python -c 'import sqlite3; assert sqlite3.sqlite_version == "3.54.1"; assert sqlite3.connect(":memory:").execute("PRAGMA quick_check").fetchone() == ("ok",)'"""
     source = once(source, lines[0], cmd)
     if component in ('api', 'gateway'):
         marker = '    && python -m pip install --only-binary=:all: /tmp/crypto-wheels/cryptography-50.0.2-*.whl '
@@ -129,9 +166,11 @@ if __name__ == '__main__':
     mode, *args = sys.argv[1:]
     if mode == 'prepare' and len(args) == 2:
         prepare(Path(args[0]), Path(args[1]))
+    elif mode == 'stage-sqlite' and len(args) == 2:
+        stage_sqlite(Path(args[0]), Path(args[1]))
     elif mode == 'recipe' and len(args) == 2:
         component, path = args
         p = Path(path)
         p.write_text(transform_effective(p.read_text(), component))
     else:
-        raise SystemExit('usage: vendor_inputs.py prepare ARCHIVE CONTEXT | recipe COMPONENT DOCKERFILE')
+        raise SystemExit('usage: vendor_inputs.py prepare ARCHIVE CONTEXT | stage-sqlite APK CONTEXT | recipe COMPONENT DOCKERFILE')

@@ -9,18 +9,21 @@ if [[ "${1:-}" == --local-native && "$#" = 1 ]]; then
   test "$(readlink /proc/$$/fd/9)" = "$lab_root/server-build.lock"
   flock -n 9
   ctx="$RUNNER_TEMP/candidate-contexts"
-  test -d "$ctx/crypto/apk" && test -d "$ctx/native/out" && test -d "$ctx/rclone/out"
+  test -d "$ctx/crypto/apk" && test -d "$ctx/crypto/sqlite" && test -d "$ctx/native/out" && test -d "$ctx/rclone/out"
   (cd "$ctx/recipes"; sha256sum -c SHA256SUMS)
 else
   # The hosted publisher-facing path remains explicitly blocked.
-  [[ ${GITHUB_ACTIONS:-} == true && ${RUNNER_ENVIRONMENT:-} == github-hosted && ${GITHUB_REPOSITORY:-} == fdm91/xtrapec && ${GITHUB_REF:-} == refs/heads/develop && $(uname -m) == x86_64 ]] || { echo 'BLOCKED: disposable GitHub AMD64 runner required'; exit 3; }
+  [[ ${GITHUB_ACTIONS:-} == true && ${RUNNER_ENVIRONMENT:-} == github-hosted && ${GITHUB_REPOSITORY:-} == fdm91/xtrapec-server && ${GITHUB_REF:-} == refs/heads/develop && $(uname -m) == x86_64 ]] || { echo 'BLOCKED: disposable GitHub AMD64 runner required'; exit 3; }
   echo "BLOCKED: system and embedded OpenSSL remediation not complete" >&2
   exit 3
 fi
 [[ $GITHUB_SHA =~ ^[0-9a-f]{40}$ && $(git rev-parse HEAD) == "$GITHUB_SHA" && -z $(git status --porcelain) ]]
 sha256sum -c SOURCE_SHA256SUMS.txt >/dev/null
 version=$(python3 -c 'import json; print(json.load(open("frontend/package.json"))["version"])')
-[[ "$version" == 0.8.3 ]]
+case "$GITHUB_REF:$version" in
+  refs/heads/release/1.0.0:1.0.0|refs/heads/fix/1.0.0-repository-urls:1.0.0|refs/heads/develop:0.8.3) ;;
+  *) echo 'STOP: candidate branch/version mismatch' >&2; exit 2;;
+esac
 out="$RUNNER_TEMP/xtrapec-candidate"; work="$RUNNER_TEMP/xtrapec-candidate-work"; mkdir "$out" "$work"
 root="$work/source"; mkdir "$root"
 git archive "$GITHUB_SHA" | tar -xf - -C "$root"
@@ -123,7 +126,7 @@ docker run --rm --pull never --network none --cap-drop ALL --security-opt no-new
   -e APP_ENCRYPTION_KEY=YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE= \
   --mount "type=bind,src=$XTRAPEC_QA_FIXTURES/backend/tests,dst=/qa-tests,readonly" --entrypoint python "$qa" -m pytest -q -rs -p no:cacheprovider /qa-tests > "$out/alpine-regression.log" 2>&1 || { tail -n 60 "$out/alpine-regression.log"; exit 2; }
 tail -n 8 "$out/alpine-regression.log"
-grep -Eq '^451 passed, 5 skipped(, [0-9]+ warnings?)? in [0-9.]+s' "$out/alpine-regression.log"
+grep -Eq '^582 passed, 6 skipped(, [0-9]+ warnings?)? in [0-9.]+s' "$out/alpine-regression.log"
 # Runtime checks (no pip, no test dependencies, exact version and import behavior).
 docker run --rm --network none --entrypoint python "$api" -c 'import importlib.util as u,importlib.metadata as m; assert all(u.find_spec(x) is None for x in ("pip","ensurepip","pytest")); assert m.version("setuptools")=="84.2.1"; assert m.version("http-ece")=="1.2.1"; import ssl,sqlite3,zoneinfo,psycopg,cryptography,ldap3,PIL,openpyxl,webauthn,argon2,pywebpush,http_ece; from cryptography.hazmat.backends.openssl.backend import backend; print(ssl.OPENSSL_VERSION,backend.openssl_version_text(),sqlite3.sqlite_version,psycopg.pq.version(),zoneinfo.ZoneInfo("Europe/Rome"))' > "$out/api-runtime.txt"
 docker run --rm --network none --entrypoint sh "$api" -ec 'test "$(id -u):$(id -g)" = 10001:10001; openssl version; rclone version; apk info -vv' >> "$out/api-runtime.txt"
@@ -136,8 +139,11 @@ cp "$RUNNER_TEMP/combined-inputs.json" "$out/qualified-native-inputs.json"
 cp scripts/security_runtime_083/local-combined-lock.json "$out/native-input-lock.json"
 cp "$ctx/crypto/apk/evidence/installed.sha256" "$out/expected-apk-payload.sha256"
 cp "$ctx/crypto/vendor-input-lock.json" "$out/vendor-input-lock.json"
+cp "$ctx/crypto/sqlite/SHA256SUMS" "$out/sqlite-apk.sha256"
+cp "$ctx/crypto/sqlite/installed.sha256" "$out/sqlite-payload.sha256"
 cp "$ctx/crypto/wheel-native.sha256" "$out/vendor-cryptography-native.sha256"
 cp "$ctx/rclone-evidence/rclone-reuse.txt" "$out/"
+cp scripts/native_candidate_083/rclone-input-lock.json "$out/"
 cp backend/psycopg-build/locked-inputs.json "$out/libpq-input-lock.json"
 # Refuse any occupied host smoke port before Compose starts.
 python3 - <<'PY'
@@ -204,9 +210,9 @@ for i in $(seq 1 90); do
   sleep 2
 done
 [[ "$ready" == true ]]
-python3 - "$out/health.json" <<'PY'
+python3 - "$out/health.json" "$version" <<'PY'
 import json,sys
-x=json.load(open(sys.argv[1])); assert x['status']=='ok' and x['version']=='0.8.3',x
+x=json.load(open(sys.argv[1])); assert x['status']=='ok' and x['version']==sys.argv[2],x
 PY
 for asset in index.html service-worker.js manifest.webmanifest; do
   curl -fsS --max-time 10 "http://127.0.0.1:18088/$asset" > "$work/web-$asset"
@@ -218,7 +224,7 @@ grep -iq '^Content-Security-Policy:' "$out/web-headers.txt"
 compose exec -T db sh -ec 'test "$(id -u)" != 0 && test ! -e /usr/local/bin/gosu'
 compose exec -T web sh -ec 'test "$(id -u)" != 0'
 compose exec -T api sh -ec 'test "$(id -u):$(id -g)" = 10001:10001'
-schema=$(compose exec -T db psql -U xtrapec -d xtrapec -tAc 'SELECT version_num FROM alembic_version'); [[ "$schema" == 037_mobile_push ]]; printf '%s\n' "$schema" > "$out/schema.txt"
+schema=$(compose exec -T db psql -U xtrapec -d xtrapec -tAc 'SELECT version_num FROM alembic_version'); [[ "$schema" == 038_provider_retention ]]; printf '%s\n' "$schema" > "$out/schema.txt"
 compose run --rm --no-deps --pull never migrate alembic upgrade head
 compose exec -T db psql -U xtrapec -d xtrapec -v ON_ERROR_STOP=1 -c 'CREATE TABLE candidate_marker (v integer); INSERT INTO candidate_marker VALUES (82);'
 compose restart db
@@ -241,7 +247,7 @@ for component in api web postgres gateway; do
   case "$component" in api) image=$api;; web) image=$web;; postgres) image=$pg;; gateway) image=$gateway;; esac
   docker save -o "$work/image.tar" "$image"
   python3 scripts/candidate_security.py record-image "$work/image.tar" "$image" "$component" "$out" "$GITHUB_SHA" "$version"
-  "$scanner" image --input "$work/image.tar" --scanners vuln,secret --ignorefile /dev/null --format json --output "$out/$component-scan.json" --exit-code 0 --timeout 10m
+  "$scanner" image --input "$work/image.tar" --scanners vuln,secret --list-all-pkgs --ignorefile /dev/null --format json --output "$out/$component-scan.json" --exit-code 0 --timeout 10m
   "$scanner" image --input "$work/image.tar" --format cyclonedx --output "$out/$component-sbom.cdx.json" --timeout 10m
   rm "$work/image.tar"
 done

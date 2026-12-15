@@ -24,8 +24,8 @@ export XDG_RUNTIME_DIR="/run/user/$(id -u)" DBUS_SESSION_BUS_ADDRESS="unix:path=
 export GH_PROMPT_DISABLED=1 GIT_TERMINAL_PROMPT=0 PYTHONDONTWRITEBYTECODE=1
 export XTRAPEC_LOCAL_LAB=1 RUNNER_ENVIRONMENT=local-private
 branch=$(git branch --show-current)
-case "$branch" in develop|release-integration-083|security/vendor-runtime) ;; *) exit 2;; esac
-export GITHUB_REPOSITORY=fdm91/xtrapec GITHUB_REF="refs/heads/$branch"
+case "$branch" in develop|release/1.0.0|fix/1.0.0-repository-urls) ;; *) exit 2;; esac
+export GITHUB_REPOSITORY=fdm91/xtrapec-server GITHUB_REF="refs/heads/$branch"
 export GITHUB_SHA="$(git rev-parse HEAD)" GITHUB_RUN_ATTEMPT=1
 export GITHUB_RUN_ID="local-$(date -u +%Y%m%dT%H%M%SZ)-$(git rev-parse --short=12 HEAD)"
 for d in server-runs server-inputs; do
@@ -49,6 +49,8 @@ bash scripts/security_runtime_083/local-guard.sh
 sha256sum -c SOURCE_SHA256SUMS.txt >/dev/null
 for s in scripts/native_candidate_083/*.sh scripts/build_private_candidate.sh; do bash -n "$s"; done
 python3 -m unittest discover -s scripts/native_candidate_083 -p 'test_*.py'
+python3 -m unittest discover -s backend/rclone-build -p 'test_*.py'
+python3 -m unittest discover -s scripts -p 'test_candidate_security.py'
 bash scripts/native_candidate_083/prepare-inputs.sh
 if [ "$mode" = preflight ]; then
   echo 'PASS: original input bytes and effective candidate recipes; no image build'

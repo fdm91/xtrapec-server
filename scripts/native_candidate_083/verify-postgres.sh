@@ -44,11 +44,12 @@ common=$(layers "$deps")
 [[ -n "$common" && $(layers "$candidate") == "$common,"* && $(layers "$qa") == "$common,"* ]]
 docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint sh "$candidate" -ec 'test "$(id -u):$(id -g)" = 10001:10001; test -z "$(command -v gcc || true)"; test -z "$(command -v pg_config || true)"; apk info -v | grep -Fx libpq-18.7-r0; cat /app/psycopg-wheel.sha256 /app/psycopg-pg-config.txt; openssl version' > "$out/psycopg-runtime.txt"
 # Reuse the exact candidate QA and PostgreSQL images, not additional builds.
-grep -Eq '^451 passed, 5 skipped(, [0-9]+ warnings?)? in [0-9.]+s' "$out/alpine-regression.log"
+grep -Eq '^582 passed, 6 skipped(, [0-9]+ warnings?)? in [0-9.]+s' "$out/alpine-regression.log"
 docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint sh "$candidate" -ec 'apk info -v | LC_ALL=C sort' > "$out/locked-patched-api-apk-inventory.txt"
-# Only the six exact official OpenSSL/BusyBox packages may differ from the frozen libpq inventory.
+# Only the six exact official OpenSSL/BusyBox packages and supplemental SQLite may differ from the frozen libpq inventory.
+grep -Fxq 'sqlite-libs-3.54.1-r0' "$out/locked-patched-api-apk-inventory.txt"
 # The frozen digest uses Python ASCII lexical order; do not inherit host collation.
-sed -E 's/^(libssl3|libcrypto3|openssl)-3\.5\.10-r0$/\1-3.5.9-r1/; s/^(busybox|busybox-binsh|ssl_client)-1\.37\.0-r32$/\1-1.37.0-r31/' "$out/locked-patched-api-apk-inventory.txt" | LC_ALL=C sort > "$out/locked-api-normalized-inventory.txt"
+sed -E 's/^(libssl3|libcrypto3|openssl)-3\.5\.10-r0$/\1-3.5.9-r1/; s/^(busybox|busybox-binsh|ssl_client)-1\.37\.0-r32$/\1-1.37.0-r31/; s/^sqlite-libs-3\.54\.1-r0$/sqlite-libs-3.53.4-r0/' "$out/locked-patched-api-apk-inventory.txt" | LC_ALL=C sort > "$out/locked-api-normalized-inventory.txt"
 printf '%s  %s\n' 3b3399795bef84bb6d3c72c0f5603d80553815a2c149a04e5fdd11ec5c509c2f "$out/locked-api-normalized-inventory.txt" | sha256sum -c -
 docker image inspect --format '{{.Id}} {{.Os}}/{{.Architecture}}' "$pg_image" > "$out/psycopg-postgres-image.txt"
   certs pg-tls
@@ -75,7 +76,7 @@ docker image inspect --format '{{.Id}} {{.Os}}/{{.Architecture}}' "$pg_image" > 
   fi
   docker run --rm --network "$net" --read-only --cap-drop ALL --security-opt no-new-privileges -e "LAB_OPENSSL_PREFIX=$prefixlib" -e "LAB_SSL_SHA256=$sslsha" -e "LAB_CRYPTO_SHA256=$cryptosha" --mount "type=bind,src=$work/client,dst=/tls,readonly" --mount "type=bind,src=$fixtures/scripts/security_runtime_083/probe-native.py,dst=/probe.py,readonly" --entrypoint python "$candidate" /probe.py > "$out/c-tls.json"
   dburl='postgresql+psycopg://xtrapec:ci-test-only@pg-tls/xtrapec?sslmode=verify-full&sslrootcert=/tls/ca.crt'
-  docker run --rm --network "$net" --cap-drop ALL --security-opt no-new-privileges --mount "type=bind,src=$work/client,dst=/tls,readonly" -e "DATABASE_URL=$dburl" -e APP_ENCRYPTION_KEY=YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE= --entrypoint sh "$qa" -ec 'alembic upgrade head; alembic upgrade head; python -c "from sqlalchemy import create_engine,text; from app.config import get_settings; e=create_engine(get_settings().database_url); c=e.connect(); assert c.execute(text(\"SELECT version_num FROM alembic_version\")).scalar_one()==\"037_mobile_push\"; assert c.execute(text(\"SELECT ssl FROM pg_stat_ssl WHERE pid=pg_backend_pid()\")).scalar_one(); print(\"PASS: migration 037, repeat, TLS\")"' > "$out/migration.log" 2>&1 || { tail -n 60 "$out/migration.log"; exit 1; }
+  docker run --rm --network "$net" --cap-drop ALL --security-opt no-new-privileges --mount "type=bind,src=$work/client,dst=/tls,readonly" -e "DATABASE_URL=$dburl" -e APP_ENCRYPTION_KEY=YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE= --entrypoint sh "$qa" -ec 'alembic upgrade head; alembic upgrade head; python -c "from sqlalchemy import create_engine,text; from app.config import get_settings; e=create_engine(get_settings().database_url); c=e.connect(); assert c.execute(text(\"SELECT version_num FROM alembic_version\")).scalar_one()==\"038_provider_retention\"; assert c.execute(text(\"SELECT ssl FROM pg_stat_ssl WHERE pid=pg_backend_pid()\")).scalar_one(); print(\"PASS: migration 038, repeat, TLS\")"' > "$out/migration.log" 2>&1 || { tail -n 60 "$out/migration.log"; exit 1; }
   docker run --rm --network "$net" --cap-drop ALL --security-opt no-new-privileges --mount "type=bind,src=$work/client,dst=/tls,readonly" -e DATABASE_URL=sqlite+pysqlite:///:memory: -e "XTRAPEC_TEST_PG_URL=$dburl" -e PYTHONPATH=/app --mount "type=bind,src=$fixtures/backend/tests,dst=/app/tests,readonly" --entrypoint python "$qa" -m pytest -v -rs -p no:cacheprovider /app/tests/test_postgres_locks_030b24.py > "$out/pg-locks.log" 2>&1 || { tail -n 60 "$out/pg-locks.log"; exit 1; }
   for name in test_distinct_mailboxes_and_lock_survives_commit test_connection_loss_disallows_reconnect test_concurrent_passkey_removal_preserves_required_factor; do
     grep -Eq "::${name} PASSED" "$out/pg-locks.log"
@@ -124,5 +125,31 @@ docker image inspect --format '{{.Id}} {{.Os}}/{{.Architecture}}' "$pg_image" > 
   done
   grep -Eq '^=+ 2 passed(, [0-9]+ warnings?)? in [0-9.]+s =+$' "$out/pg-query-contract.log"
   if grep -Eq '(^|[[:space:]])[0-9]+ skipped' "$out/pg-query-contract.log"; then exit 1; fi
+
+  # Full journal/EML DR test using two fresh databases on the isolated TLS server.
+  # No host ports, external egress, live credentials or provider operations.
+  docker exec "$pg" psql -X -v ON_ERROR_STOP=1 -U xtrapec -d xtrapec \
+    -c 'CREATE DATABASE provider_source OWNER qa' \
+    -c 'CREATE DATABASE provider_restore OWNER qa' > "$out/pg-provider-setup.log" 2>&1 || { tail -n 40 "$out/pg-provider-setup.log"; exit 1; }
+  provider_source='postgresql+psycopg://qa:ci-test-only@qa-pg/provider_source?sslmode=verify-full&sslrootcert=/tls/ca.crt'
+  provider_restore='postgresql+psycopg://qa:ci-test-only@qa-pg/provider_restore?sslmode=verify-full&sslrootcert=/tls/ca.crt'
+  for url in "$provider_source" "$provider_restore"; do
+    docker run --rm --network "$net" --cap-drop ALL --security-opt no-new-privileges \
+      --mount "type=bind,src=$work/client,dst=/tls,readonly" -e "DATABASE_URL=$url" \
+      -e APP_ENCRYPTION_KEY=YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE= \
+      --entrypoint sh "$qa" -ec 'alembic upgrade head; alembic upgrade head' >> "$out/pg-provider-setup.log" 2>&1 || { tail -n 60 "$out/pg-provider-setup.log"; exit 1; }
+  done
+  docker run --rm --network "$net" --read-only --cap-drop ALL --security-opt no-new-privileges \
+    --tmpfs /tmp:rw,noexec,nosuid,nodev,size=256m,mode=1777 -e TMPDIR=/tmp \
+    --mount "type=bind,src=$work/client,dst=/tls,readonly" \
+    -e DATABASE_URL=sqlite+pysqlite:///:memory: -e PYTHONPATH=/app -e COOKIE_SECURE=false \
+    -e APP_ENCRYPTION_KEY=YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE= \
+    -e "XTRAPEC_PROVIDER_PG_SOURCE=$provider_source" -e "XTRAPEC_PROVIDER_PG_TARGET=$provider_restore" \
+    --mount "type=bind,src=$fixtures/backend/tests,dst=/app/tests,readonly" --entrypoint python "$qa" \
+    -m pytest -v -rs -p no:cacheprovider /app/tests/test_provider_pg.py \
+    > "$out/pg-provider-restore.log" 2>&1 || { tail -n 80 "$out/pg-provider-restore.log"; exit 1; }
+  grep -Fq 'test_pg_provider_journal_lock_and_full_restore PASSED' "$out/pg-provider-restore.log"
+  grep -Eq '^=+ 1 passed(, [0-9]+ warnings?)? in [0-9.]+s =+$' "$out/pg-provider-restore.log"
+  if grep -Eq '(^|[[:space:]])[0-9]+ skipped' "$out/pg-provider-restore.log"; then exit 1; fi
 
 printf 'qualification=PASS_PATCHED_NATIVE_CANDIDATE_TESTS_ONLY\npublic_release=BLOCKED\n' > "$out/psycopg-result.txt"
