@@ -159,6 +159,27 @@ class EngineTests(unittest.TestCase):
         with self.assertRaises(e.ExecutionBlocked): self.run_engine()
         self.assertEqual(self.backend.writes, [])
 
+    def test_signed_retained_tag_skips_only_exact_tag_creation(self):
+        self.plan = replace(self.plan, retained_tag=('e'*40, 'f'*64))
+        self.verify.return_value = self.plan
+        self.backend.state = replace(self.backend.state, tags={e.TAG:self.plan.source})
+        self.assertEqual(self.run_engine()['status'], 'SEQUENCE_COMPLETE')
+        self.assertEqual(self.backend.writes[0], 'draft')
+        self.assertNotIn('tag:v1.0.0', self.backend.writes)
+        self.assertEqual([(r['state'],r['phase']) for r in self.rows()[:3]],
+                         [('begin','verified_bundle'),('verified','preflight'),('verified','retained_git_tag')])
+        self.assertEqual(self.backend.state.tags, {t:self.plan.source for t in (e.TAG,*e.CHANNELS)})
+
+    def test_retained_tag_missing_or_wrong_state_blocks_before_write(self):
+        self.plan = replace(self.plan, retained_tag=('e'*40, 'f'*64))
+        self.verify.return_value = self.plan
+        for i, tags in enumerate(({}, {e.TAG:'0'*40}, {e.TAG:self.plan.source,'stable':self.plan.source})):
+            self.journal = self.root / ('negative-' + str(i))
+            self.backend.state = replace(self.backend.state, tags=tags)
+            with self.assertRaises(e.ExecutionBlocked):
+                self.run_engine()
+            self.assertEqual(self.backend.writes, [])
+
     def test_existing_registry_alias(self):
         self.backend.state = replace(self.backend.state, images=dict(self.plan.aliases))
         with self.assertRaises(e.ExecutionBlocked): self.run_engine()

@@ -77,6 +77,34 @@ class RecoveryTests(unittest.TestCase):
         with patch.object(w,'run',side_effect=self.run_skopeo):
             r.verify_retained(self.record['snapshots'],'ghcr.io/fdm91/synthetic',self.work/'auth',self.work)
 
+    def test_two_attempt_recovery_reads_all_ten_snapshots(self):
+        draft_input=b'synthetic second input'
+        draft={'run_id':11,'controller':'f'*40,'approval_sha256':'1'*64,
+               'bundle_digest':t.sha(draft_input),'tag_object':'2'*40,'snapshots':{}}
+        raw=b''
+        for i,(state,phase) in enumerate(r.DRAFT_STEPS,1):
+            raw+=encoded({'approval_sha256':draft['approval_sha256'],'controller':draft['controller'],
+                          'source':self.plan.source,'state':state,'phase':phase,'utc':f'2025-01-03T03:04:0{i}+00:00'})+b'\n'
+            tag=r.PREFIX+f'11-{i:04d}-'+hashlib.sha256(raw).hexdigest()[:16]
+            manifest,blobs=layout(raw);self.remote[tag]=(manifest,blobs);draft['snapshots'][tag]=t.sha(manifest)
+        self.plan.retained_tag=(draft['tag_object'],draft['approval_sha256'])
+        second={**self.run,'id':11,'head_sha':draft['controller']}
+        def get(path):return self.run if path.endswith('/10') else second
+        def skopeo(args,home,**kw):
+            if args[1]=='inspect' and args[-1].endswith('input-v1-0-0-'+draft['approval_sha256'][:20]):
+                return draft_input
+            return self.run_skopeo(args,home,**kw)
+        def verify(observed):
+            return r.verify_pair(self.record,draft,self.plan,12,get,'ghcr.io/fdm91/synthetic',self.work/'auth',self.work,observed)
+        with patch.object(w,'run',side_effect=skopeo):
+            self.assertEqual(verify(set(self.remote)),{**self.record['snapshots'],**draft['snapshots']})
+            for bad in (set(self.remote)|{'unexpected'},set(list(self.remote)[:-1])):
+                with self.assertRaises(e.ExecutionBlocked):verify(bad)
+            with patch.dict(second,{'conclusion':'success'}), self.assertRaises(e.ExecutionBlocked):
+                verify(set(self.remote))
+            self.plan.retained_tag=('3'*40,draft['approval_sha256'])
+            with self.assertRaises(e.ExecutionBlocked):verify(set(self.remote))
+
     def test_other_journal_inventory_blocks(self):
         for observed in (set(),set(self.remote)|{'unexpected'},set(list(self.remote)[:-1])):
             with self.subTest(observed=observed), self.assertRaises(e.ExecutionBlocked): self.verify(observed)

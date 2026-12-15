@@ -52,6 +52,22 @@ class BindingTests(unittest.TestCase):
     def test_exact_signed_plan(self):
         plan=self.verify();self.assertEqual(plan.staging_repository,self.repo);self.assertEqual(plan.images,p.IMAGES)
 
+    def test_signed_retained_tag_identity_binding(self):
+        first={'synthetic':True}
+        draft={'tag_object':'e'*40,'approval_sha256':'f'*64}
+        self.evidence('tag_and_registry_preflight',{'prior_tag_creation_failure':first,'prior_draft_creation_failure':draft})
+        plan=self.verify()
+        self.assertEqual(plan.retained_tag, ('e'*40,'f'*64))
+        self.assertEqual(plan.initial_tags,{e.TAG:p.SOURCE})
+
+    def test_signed_missing_first_attempt_or_tag_pin_rejected(self):
+        for evidence in ({'prior_draft_creation_failure':{'tag_object':'e'*40,'approval_sha256':'f'*64}},
+                         {'prior_tag_creation_failure':{},'prior_draft_creation_failure':{'tag_object':'bad','approval_sha256':'f'*64}},
+                         {'prior_tag_creation_failure':{},'prior_draft_creation_failure':None}):
+            self.evidence('tag_and_registry_preflight',evidence)
+            with self.assertRaises(e.ExecutionBlocked):
+                self.verify()
+
     def test_signed_wrong_staging_namespace_rejected(self):
         for c,d in p.DIGESTS.items():self.runtime['images'][c]['ref']='ghcr.io/other/synthetic@'+d
         self.evidence('registry_runtime_smoke',self.runtime)
