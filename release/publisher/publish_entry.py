@@ -315,6 +315,35 @@ def create_protected_tag(plan, name, commit, *, annotated, en, pem, work):
         phase('tag_revoke', app_api, token, '/installation/token', method='DELETE', expected=(204,))
 
 
+def create_protected_draft(plan, tag, title, notes, *, en, pem, work):
+    # The historical target's workflow tree also governs POST /releases.
+    need(tag == title == e.TAG and hashlib.sha256(notes).hexdigest() == plan.assets[e.NOTES],
+         'unexpected privileged draft request')
+    token, _ = phase('draft_token', mint_app, en, pem, work, tag_write=True)
+    try:
+        gh = t.GitHub(token)
+        need(gh.tags(plan) == {e.TAG: plan.source} and gh.release(plan) == (None, None)
+             and now() < plan.expires, 'draft pre-write inventory drift')
+        return gh.create_draft(plan, tag, title, notes)
+    finally:
+        phase('draft_revoke', app_api, token, '/installation/token', method='DELETE', expected=(204,))
+
+
+def publish_protected_release(plan, release_id, *, en, pem, work):
+    # PATCH /releases/{id} can require the same elevated historical-target
+    # scope. Verify this exact complete draft; never modify another release.
+    need(type(release_id) is int and release_id > 0, 'unexpected privileged release identifier')
+    token, _ = phase('release_token', mint_app, en, pem, work, tag_write=True)
+    try:
+        gh = t.GitHub(token)
+        expected = e.Release(release_id, e.TAG, e.TAG, True, False, plan.assets[e.NOTES], plan.assets)
+        need(gh.tags(plan) == {e.TAG: plan.source} and gh.release(plan) == (expected, None)
+             and now() < plan.expires, 'release pre-write inventory drift')
+        gh.publish(release_id)
+    finally:
+        phase('release_revoke', app_api, token, '/installation/token', method='DELETE', expected=(204,))
+
+
 def check_package(repo, token, package_id, *, write=False, send=t.request):
     need(w.REPO.fullmatch(repo) is not None, 'wrong package namespace')
     name = repo.rsplit('/',1)[1]
@@ -344,11 +373,16 @@ class RemoteJournal:
              and all(isinstance(x,str) for x in row['Tags']) and len(set(row['Tags'])) == len(row['Tags']), 'journal tag inventory')
         return set(row['Tags'])
 
-    def preflight(self, prior_failure=None, plan=None, get=None):
+    def preflight(self, prior_failure=None, plan=None, get=None, *, prior_draft=None):
         check_package(self.repo, self.token, self.en['input_package_id'], write=True)
         observed = {x for x in self.tags() if x.startswith(JOURNAL_PREFIX)}
         need(self.sequence == 0 and not self.expected and not self.retained, 'journal already initialized')
-        if prior_failure is None:
+        if prior_draft is not None:
+            need(prior_failure is not None and plan is not None and get is not None, 'missing signed recovery context')
+            self.retained = rcv.verify_pair(prior_failure, prior_draft, plan, int(self.run_id), get,
+                                            self.repo, self.auth, self.work, observed)
+            self.expected = set(self.retained)
+        elif prior_failure is None:
             need(not observed, 'prior first-release journal exists; reconcile')
         else:
             need(plan is not None and get is not None, 'missing recovery verification context')
@@ -410,7 +444,7 @@ PHASES = frozenset({
     'credential_separation', 'input_package', 'input_bundle', 'signature', 'gate_semantics',
     'staging_package', 'docs_https', 'source_manifests', 'read_inventory',
     'journal_preflight', 'app_token', 'writer_inventory', 'execute', 'app_revoke',
-    'tag_token', 'tag_revoke', 'journal_closeout',
+    'tag_token', 'tag_revoke', 'draft_token', 'draft_revoke', 'release_token', 'release_revoke', 'journal_closeout',
 })
 
 
@@ -504,7 +538,7 @@ def main():
         reader = t.GitHub(os.environ['GH_TOKEN'],send=w.readonly())
         ro = t.Registry(src,read_hub,send=w.readonly())
         phase('source_manifests', ro.verify_sources, plan)
-        phase('read_inventory', lambda: need(reader.tags(plan)=={} and reader.release(plan)==(None,None) and ro.observe(plan)=={}, 'destination inventory is not empty'))
+        phase('read_inventory', lambda: need(reader.tags(plan)==plan.initial_tags and reader.release(plan)==(None,None) and ro.observe(plan)=={}, 'destination inventory differs from signed initial state'))
         journal = RemoteJournal(work,en,journal_auth,jtoken,run_id)
         def prepare_journal():
             manifest = p.strict_json(p.read(bundle/'manifest.json'))
@@ -512,12 +546,14 @@ def main():
             need(isinstance(preflight, dict), 'invalid signed preflight evidence')
             prior = preflight.get('prior_tag_creation_failure')
             need('prior_tag_creation_failure' not in preflight or prior is not None, 'missing signed recovery record')
-            journal.preflight(prior, plan, p.api)
+            draft = preflight.get('prior_draft_creation_failure')
+            need((draft is not None) == (plan.retained_tag is not None), 'signed draft recovery mismatch')
+            journal.preflight(prior, plan, p.api, prior_draft=draft)
         phase('journal_preflight', prepare_journal)
         token, expiry = phase('app_token', mint_app, en, data['XTRAPEC_APP_PEM'], work)
         try:
             gh = t.GitHub(token); registry = t.Registry(src,dst)
-            phase('writer_inventory', lambda: need(gh.tags(plan)=={} and gh.release(plan)==(None,None) and registry.observe(plan)=={}, 'writer inventory not empty'))
+            phase('writer_inventory', lambda: need(gh.tags(plan)==plan.initial_tags and gh.release(plan)==(None,None) and registry.observe(plan)=={}, 'writer inventory differs from signed initial state'))
             docs_phase = 'preflight'
             def guard(active,phase):
                 nonlocal token, expiry, docs_phase
@@ -538,7 +574,14 @@ def main():
                 need(active == plan, 'tag plan drift')
                 create_protected_tag(active, name, commit, annotated=annotated,
                                      en=en, pem=data['XTRAPEC_APP_PEM'], work=work)
-            backend = t.PublicationBackend(gh,registry,guard=guard,smoke=public_smoke,tag_writer=tag_writer)
+            def draft_writer(active, tag, title, notes):
+                need(active == plan, 'draft plan drift')
+                return create_protected_draft(active, tag, title, notes, en=en, pem=data['XTRAPEC_APP_PEM'], work=work)
+            def release_writer(active, release_id):
+                need(active == plan, 'release plan drift')
+                return publish_protected_release(active, release_id, en=en, pem=data['XTRAPEC_APP_PEM'], work=work)
+            backend = t.PublicationBackend(gh,registry,guard=guard,smoke=public_smoke,tag_writer=tag_writer,
+                                           draft_writer=draft_writer,release_writer=release_writer)
             result = phase('execute', e.execute, backend,bundle=bundle,trust=trust,approval_sha=manifest_sha,controller=controller,
                                journal=work/'journal.jsonl',persist_journal=journal.persist)
             need(result['status']=='SEQUENCE_COMPLETE','publication incomplete')

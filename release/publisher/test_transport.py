@@ -7,6 +7,7 @@ from pathlib import Path
 import tempfile
 import unittest
 from types import MappingProxyType
+from dataclasses import replace
 from unittest.mock import patch
 import executor as e
 import transport as t
@@ -81,6 +82,36 @@ class GitTests(unittest.TestCase):
         for name,commit,annotated in [(e.TAG,'f'*40,True),('develop',self.p.source,False),('latest',self.p.source,True)]:
             with self.assertRaises(e.ExecutionBlocked):self.g.create_tag(self.p,name,commit,annotated=annotated)
         self.assertFalse(self.calls)
+
+    def test_retained_tag_pins_original_object_and_approval(self):
+        self.p=replace(self.p, retained_tag=(self.obj,'f'*64))
+        self.refs=[{'ref':'refs/tags/'+e.TAG,'object':{'type':'tag','sha':self.obj}}]
+        self.assertEqual(self.g.tag_message(self.p),'xtraPEC 1.0.0\nApproved manifest SHA256: '+'f'*64)
+        self.assertEqual(self.g.tags(self.p),{e.TAG:self.p.source})
+        self.assertEqual(self.g.tags(self.p,anonymous=True),{e.TAG:self.p.source})
+        self.p=replace(self.p,retained_tag=('0'*40,'f'*64))
+        with self.assertRaises(e.ExecutionBlocked):
+            self.g.tags(self.p)
+
+    def test_retained_tag_never_recreated_even_if_missing(self):
+        self.p=replace(self.p,retained_tag=(self.obj,'f'*64))
+        with self.assertRaises(e.ExecutionBlocked):
+            self.g.create_tag(self.p,e.TAG,self.p.source,annotated=True)
+        self.assertEqual(self.calls,[])
+
+    def test_retained_tag_rejects_changed_approval_annotation(self):
+        self.p=replace(self.p,retained_tag=(self.obj,'f'*64))
+        self.refs=[{'ref':'refs/tags/'+e.TAG,'object':{'type':'tag','sha':self.obj}}]
+        original=self.g._send
+        def send(host,path,**kw):
+            status,h,body=original(host,path,**kw)
+            if path==t.REPO+'/git/tags/'+self.obj:
+                row=json.loads(body);row['message']='xtraPEC 1.0.0\nApproved manifest SHA256: '+self.p.approval_sha256
+                body=raw(row)
+            return status,h,body
+        self.g._send=send
+        with self.assertRaises(e.ExecutionBlocked):
+            self.g.tags(self.p)
 
     def test_unexpected_tag_rejected(self):
         self.refs=[{'ref':'refs/tags/other','object':{'type':'commit','sha':self.p.source}}]

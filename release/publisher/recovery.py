@@ -1,4 +1,4 @@
-"""One reviewed first-tag failure only; never resume a partially published release.
+"""Reviewed first-tag failure and narrowly reconciled draft failure only.
 
 The caller obtains the record from already signature-verified gate evidence.
 The original run, input and each immutable journal snapshot are checked live.
@@ -19,16 +19,24 @@ import workflow_entry as w
 PREFIX = 'journal-v1-0-0-'
 STEPS = (('begin', 'verified_bundle'), ('verified', 'preflight'),
          ('intent', 'exact_git_tag'), ('blocked_reconciliation_required', 'exact_git_tag'))
+DRAFT_STEPS = (('begin', 'verified_bundle'), ('verified', 'preflight'),
+               ('intent', 'exact_git_tag'), ('verified', 'exact_git_tag'),
+               ('intent', 'draft'), ('blocked_reconciliation_required', 'draft'))
 
 
 def need(ok, message):
     e.need(ok, message)
 
 
-def record_shape(record, plan, run_id):
-    need(isinstance(record, dict) and set(record) == {
-         'run_id', 'controller', 'approval_sha256', 'bundle_digest', 'snapshots'},
-         'invalid reconciled attempt evidence')
+def record_shape(record, plan, run_id, *, steps=STEPS):
+    need(steps in (STEPS, DRAFT_STEPS), 'unknown recovery sequence')
+    fields = {'run_id', 'controller', 'approval_sha256', 'bundle_digest', 'snapshots'}
+    if steps == DRAFT_STEPS:
+        fields.add('tag_object')
+    need(isinstance(record, dict) and set(record) == fields, 'invalid reconciled attempt evidence')
+    if steps == DRAFT_STEPS:
+        need(isinstance(record['tag_object'], str) and re.fullmatch(r'[a-f0-9]{40}', record['tag_object']) is not None,
+             'invalid retained tag object')
     previous = record['run_id']
     need(type(previous) is int and 0 < previous < run_id, 'invalid prior run identity')
     need(re.fullmatch(r'[a-f0-9]{40}', record['controller']) is not None
@@ -38,21 +46,21 @@ def record_shape(record, plan, run_id):
          and w.DIGEST.fullmatch(record['bundle_digest']) is not None,
          'recovery requires a new signed controller-bound approval')
     snapshots = record['snapshots']
-    need(isinstance(snapshots, dict) and len(snapshots) == len(STEPS), 'prior journal count')
+    need(isinstance(snapshots, dict) and len(snapshots) == len(steps), 'prior journal count')
     for i, (tag, digest) in enumerate(sorted(snapshots.items()), 1):
         need(re.fullmatch(PREFIX + str(previous) + '-' + str(i).zfill(4) + r'-[a-f0-9]{16}', tag)
              is not None and w.DIGEST.fullmatch(digest) is not None, 'invalid prior snapshot pin')
-    need(len(set(snapshots.values())) == len(STEPS), 'duplicate prior snapshot digest')
+    need(len(set(snapshots.values())) == len(steps), 'duplicate prior snapshot digest')
     return snapshots
 
 
-def snapshot_rows(raw, previous, tag, index, record, plan):
+def snapshot_rows(raw, previous, tag, index, record, plan, *, steps=STEPS):
     need(0 < len(raw) <= 256*1024 and raw.endswith(b'\n') and raw.startswith(previous)
          and hashlib.sha256(raw).hexdigest()[:16] == tag.rsplit('-', 1)[1], 'prior journal bytes differ')
     rows = [t.strict_json(x) for x in raw.splitlines()]
     need(len(rows) == index, 'prior journal record count')
     last = None
-    for row, (state, phase) in zip(rows, STEPS):
+    for row, (state, phase) in zip(rows, steps):
         need(isinstance(row, dict) and set(row) == {'approval_sha256', 'controller', 'source', 'state', 'phase', 'utc'}
              and row['approval_sha256'] == record['approval_sha256'] and row['controller'] == record['controller']
              and row['source'] == plan.source and (row['state'], row['phase']) == (state, phase),
@@ -90,9 +98,9 @@ def snapshot_bytes(repo, auth, work, manifest, digest):
                 return src.read()
 
 
-def verify(record, plan, run_id, get, repo, auth, work, observed):
+def verify(record, plan, run_id, get, repo, auth, work, observed, *, steps=STEPS):
     import publisher as p
-    snapshots = record_shape(record, plan, run_id)
+    snapshots = record_shape(record, plan, run_id, steps=steps)
     need(observed == set(snapshots), 'prior journal inventory differs from signed reconciliation')
     prior = get(p.BASE + '/actions/runs/' + str(record['run_id']))
     need(prior['id'] == record['run_id'] and prior['head_sha'] == record['controller']
@@ -108,9 +116,26 @@ def verify(record, plan, run_id, get, repo, auth, work, observed):
     for i, (tag, digest) in enumerate(sorted(snapshots.items()), 1):
         manifest = inspect(repo, auth, work, tag)
         raw = snapshot_bytes(repo, auth, work, manifest, digest)
-        snapshot_rows(raw, previous, tag, i, record, plan)
+        snapshot_rows(raw, previous, tag, i, record, plan, steps=steps)
         previous = raw
     return dict(snapshots)
+
+
+def verify_pair(first, draft, plan, run_id, get, repo, auth, work, observed):
+    """Only the exact historical first-tag failure followed by a draft failure.
+    The new signed approval pins both attempts and the existing tag object.
+    Never accept a draft, asset, image, alias or a third journal implicitly.
+    """
+    a = record_shape(first, plan, run_id)
+    b = record_shape(draft, plan, run_id, steps=DRAFT_STEPS)
+    need(first['run_id'] < draft['run_id'] and first['controller'] != draft['controller']
+         and first['approval_sha256'] != draft['approval_sha256']
+         and first['bundle_digest'] != draft['bundle_digest'], 'prior attempt chain mismatch')
+    need(plan.retained_tag == (draft['tag_object'], draft['approval_sha256']), 'signed retained tag mismatch')
+    need(not set(a) & set(b) and not set(a.values()) & set(b.values())
+         and observed == set(a) | set(b), 'unexpected retained journal inventory')
+    return {**verify(first, plan, run_id, get, repo, auth, work, set(a)),
+            **verify(draft, plan, run_id, get, repo, auth, work, set(b), steps=DRAFT_STEPS)}
 
 
 def verify_retained(snapshots, repo, auth, work):
