@@ -415,8 +415,9 @@ class PublicationBackend:
     The guard is responsible for current rules, explicit approval, writer lock,
     semantic evidence, private-source visibility and authenticated preflight.
     """
-    def __init__(self, github, registry, *, guard, smoke):
+    def __init__(self, github, registry, *, guard, smoke, tag_writer=None):
         self.github,self.registry,self.guard,self.smoke=github,registry,guard,smoke
+        self.tag_writer = tag_writer
         self.plan=None
 
     def authorize(self,plan,phase):
@@ -433,7 +434,8 @@ class PublicationBackend:
         return e.State(tags,self.registry.observe(plan),release,latest)
 
     def create_tag(self,tag,commit,*,annotated):
-        self.github.create_tag(self.plan,tag,commit,annotated=annotated)
+        writer = self.github.create_tag if self.tag_writer is None else self.tag_writer
+        writer(self.plan,tag,commit,annotated=annotated)
 
     def create_draft(self,tag,title,notes):
         return self.github.create_draft(self.plan,tag,title,notes)
