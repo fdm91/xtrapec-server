@@ -31,3 +31,7 @@ Production should keep an immutable approved version reference, not a floating a
 ## REV2 identifier
 
 The app version is 0.8.2. REV2 distinguishes the second unpublished candidate package, not a Docker alias or selectable channel. Do not publish `0.8.2-rev2` or promote `stable/latest` without the approved release process. Check the app footer and compare manifest and digests.
+
+## Release publication (maintainer)
+
+Release 1.0.0 has been published with the three planned images and stable/latest aliases. For subsequent releases, after CI, QA, security review and preparation of exact artifacts, the maintainer runs `bash scripts/release.sh /path/to/manifest.json` from the qualified checkout. The command uses local GitHub, Git, Skopeo and Docker Compose tools; it validates the manifest, preserves immutable tags and digests, resumes interrupted publication after reconciliation and promotes aliases only after public verification. It performs no deployment, requires no dedicated approval workflow and does not change the in-app update checker. A move to official PostgreSQL requires a separately qualified candidate; 1.0.0 remains unchanged.
