@@ -31,3 +31,7 @@ Un'installazione di produzione deve mantenere un riferimento immutabile alla ver
 ## Identificativo REV2
 
 La versione applicativa è 0.8.2. REV2 distingue il secondo pacchetto candidato prima della pubblicazione, non è un alias Docker né un canale selezionabile. Non pubblicare `0.8.2-rev2` o promuovere `stable/latest` senza procedura di rilascio approvata. Consultare la versione esatta nel footer dell’app e confrontare manifest e digest.
+
+## Pubblicazione delle release (manutentore)
+
+La release 1.0.0 è stata pubblicata con le tre immagini previste e gli alias stable/latest. Per le release successive, dopo CI, QA, verifica sicurezza e preparazione degli artefatti esatti, il manutentore usa `bash scripts/release.sh /percorso/manifest.json` dal checkout qualificato. Il comando usa gli strumenti GitHub, Git, Skopeo e Docker Compose locali; verifica il manifest, conserva tag e digest immutabili, riprende le pubblicazioni interrotte dopo riconciliazione e promuove gli alias solo dopo le verifiche pubbliche. Non effettua deploy, non richiede un workflow di approvazione dedicato e non modifica il controllo aggiornamenti dell'app. L'eventuale passaggio a PostgreSQL ufficiale richiede una candidata separatamente qualificata; la 1.0.0 resta invariata.

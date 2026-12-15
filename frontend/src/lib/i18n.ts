@@ -1,3 +1,4 @@
+// IT/EN review 2026-12-15: local release publisher only; update checker, UI labels and error strings unchanged. / Solo publisher locale; checker aggiornamenti, etichette e messaggi UI invariati.
 // IT/EN review: three-component publication contract and packaging regressions only; all UI labels, translation keys and user-facing errors are unchanged. / Contratto di pubblicazione a tre componenti e regressioni di packaging; etichette, chiavi IT/EN e messaggi utente invariati.
 // IT/EN review: provider retention preview uses locale-invariant IMAP UID and IEC KiB symbols; no translated UI or error strings change. The QA exception applies only to the exact two JSX labels in ProviderRetentionPanel; all other translation checks remain required.
 // IT/EN review: rclone security dependency refresh and private input verification; no UI or error string changes.
