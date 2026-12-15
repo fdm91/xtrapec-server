@@ -84,4 +84,4 @@ def test_signature_audience_group_and_legacy_ciphertext(lab):
     with pytest.raises(HTTPException):selected_signature(db,bob,box,sid)
     stored=db.execute(text('SELECT id,user_id,group_id,mailbox_id,personal,name,format,body FROM mail_signatures WHERE id=:id'),{'id':sid}).mappings().one()
     assert stored['body'].startswith('xp1:')
-    decoded=decode_row(MailSignature.__table__,dict(stored),'032_pec_encryption');assert decoded['body']=='${email}' and decoded['restricted'] is False and SCHEMA=='037_mobile_push'
+    decoded=decode_row(MailSignature.__table__,dict(stored),'032_pec_encryption');assert decoded['body']=='${email}' and decoded['restricted'] is False and SCHEMA=='038_provider_retention'

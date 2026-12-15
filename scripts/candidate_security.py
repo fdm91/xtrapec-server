@@ -7,7 +7,7 @@ import tarfile
 from pathlib import Path
 
 COMPONENTS = ('source', 'api', 'web', 'postgres', 'gateway')
-MANDATORY = {'CVE-2026-121482', 'GO-2026-5932', 'CVE-2026-35189', 'CVE-2026-107494', 'CVE-2026-140044', 'CVE-2026-84786', 'CVE-2026-120666', 'CVE-2026-84785', 'CVE-2026-120665', 'CVE-2026-120667', 'CVE-2026-123780'}
+MANDATORY = {'CVE-2026-121482', 'GO-2026-5932', 'CVE-2026-35189', 'CVE-2026-107494', 'CVE-2026-140044', 'CVE-2026-84786', 'CVE-2026-120666', 'CVE-2026-84785', 'CVE-2026-120665', 'CVE-2026-120667', 'CVE-2026-123780', 'CVE-2026-119373', 'CVE-2026-119374', 'CVE-2026-119379', 'CVE-2026-97044', 'CVE-2026-97047', 'CVE-2026-97048', 'CVE-2026-97049', 'CVE-2026-97050', 'CVE-2026-97053'}
 BLOCKING = {'HIGH', 'CRITICAL', 'UNKNOWN'}
 SEVERITIES = BLOCKING | {'LOW', 'MEDIUM'}
 
@@ -28,7 +28,7 @@ def read_json(path):
 
 
 def identity(config, config_digest, tag, revision, version):
-    require(digest(config_digest) and re.fullmatch(r'[a-f0-9]{40}', revision) and version == '0.8.3', 'invalid candidate identity')
+    require(digest(config_digest) and re.fullmatch(r'[a-f0-9]{40}', revision) and version in ('0.8.3', '1.0.0'), 'invalid candidate identity')
     require(config.get('os') == 'linux' and config.get('architecture') == 'amd64', 'wrong platform')
     labels = config['config']['Labels']
     require(labels['org.opencontainers.image.revision'] == revision and labels['org.opencontainers.image.version'] == version, 'wrong revision/version')
@@ -81,7 +81,7 @@ def summarize(directory):
     summary = {}
     try:
         run = read_json(directory / 'candidate-identity.json')
-        require(re.fullmatch(r'[a-f0-9]{40}', run['revision']) and run['version'] == '0.8.3', 'wrong candidate identity')
+        require(re.fullmatch(r'[a-f0-9]{40}', run['revision']) and run['version'] in ('0.8.3', '1.0.0'), 'wrong candidate identity')
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         run = None
     for component in COMPONENTS:

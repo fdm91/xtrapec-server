@@ -1,5 +1,9 @@
 // IT/EN review: three-component publication contract and packaging regressions only; all UI labels, translation keys and user-facing errors are unchanged. / Contratto di pubblicazione a tre componenti e regressioni di packaging; etichette, chiavi IT/EN e messaggi utente invariati.
-// IT/EN review 2026-12-10: repository URLs use the canonical fdm91 owner; no localized strings added or changed.
+// IT/EN review: provider retention preview uses locale-invariant IMAP UID and IEC KiB symbols; no translated UI or error strings change. The QA exception applies only to the exact two JSX labels in ProviderRetentionPanel; all other translation checks remain required.
+// IT/EN review: rclone security dependency refresh and private input verification; no UI or error string changes.
+// IT/EN review: IMAP proof interoperability and private regression verifier only; all UI/error strings unchanged.
+// IT/EN review: durable inactive provider journal and additive schema, no new exposed labels/errors.
+// IT/EN review: inactive IMAP protocol/recovery primitives; no new UI or API error strings exposed.
 // IT/EN review: new PEC copy localized server-side; authenticated Android preview uses existing session errors. No new web labels.
 // IT/EN review: private PostgreSQL QA temporary filesystem only; UI/error strings unchanged.
 // IT/EN review: private test fixture staging and TLS lab socket guard only; UI/error strings unchanged.
@@ -60,6 +64,52 @@ export function t(locale: Locale, key: TranslationKey): string { return dictiona
 
 // Every new UI string must be present in both locales; scripts/check_i18n.py enforces this.
 const localizedEnglish: Record<string, string> = {
+  "Conservazione PEC sul provider": "PEC retention on the provider",
+  "Le PEC originali e lo storico restano conservati in XtraPEC. Nessuna cancellazione locale.": "Original certified messages and history remain in XtraPEC. No local deletion.",
+  "Cancellazione in coda": "Deletion queued",
+  "Cancellazione bloccata": "Deletion blocked",
+  "Cancellazione annullata": "Deletion cancelled",
+  "Cancellazione da verificare": "Deletion pending verification",
+  "Esito cancellazione incerto": "Uncertain deletion outcome",
+  "Eliminata dal provider": "Deleted from provider",
+  "Ripristino in coda": "Restore queued",
+  "Ripristino da verificare": "Restore pending verification",
+  "Esito ripristino incerto": "Uncertain restore outcome",
+  "Ripristinata sul provider": "Restored on provider",
+  "Retention provider non attiva": "Provider retention disabled",
+  "Backup di recupero non disponibile": "Recovery backup unavailable",
+  "Necessario collaudo recente del ripristino completo": "Recent full restore test required",
+  "Archivio di recupero non indipendente": "Recovery vault is not independent",
+  "Archivio di recupero non disponibile": "Recovery vault unavailable",
+  "Archivio di recupero non sicuro": "Recovery vault is unsafe",
+  "Protezione recupero PEC non disponibile": "PEC recovery protection unavailable",
+  "Riconciliazione PEC richiesta": "PEC reconciliation required",
+  "Attivare prima la conservazione sul server": "Enable the server retention policy first",
+  "Attiva cancellazione dal provider": "Enable deletion from provider",
+  "Disattiva cancellazione dal provider": "Disable deletion from provider",
+  "Cancella PEC dal server": "Delete PEC from server",
+  "Ripristina PEC sul server": "Restore PEC to server",
+  "Giorni di conservazione sul server": "Server retention days",
+  "0 = tutte le PEC già sincronizzate; N = PEC più vecchie di N giorni.": "0 = all previously synchronized PEC messages; N = messages older than N days.",
+  "Anteprima modifiche": "Preview changes",
+  "PEC potenzialmente idonee": "Potentially eligible PEC messages",
+  "Prime 25 posizioni; il worker verifica nuovamente EML, identità IMAP e recuperabilità.": "First 25 locations; the worker rechecks EML, IMAP identity and recoverability.",
+  "Nessuna PEC idonea": "No eligible PEC messages",
+  "Registro operazioni provider": "Provider operation journal",
+  "Nessuna operazione registrata": "No recorded operations",
+  "Operazione non completata": "Operation not completed",
+  "Conferma e verifica MFA": "Confirm and verify MFA",
+  "La regola vale anche per le future PEC idonee; l’anteprima è solo un campione.": "The policy also applies to future eligible messages; the preview is a sample only.",
+  "Le cancellazioni non iniziate saranno annullate; quelle già eseguite non verranno ripristinate automaticamente.": "Deletions not started will be cancelled; completed deletions will not be automatically restored.",
+  "La PEC verrà rimossa esclusivamente dalla posizione IMAP verificata. La copia locale resterà disponibile.": "The PEC will only be removed from its verified IMAP location. The local copy remains available.",
+  "Il worker ripristinerà i byte EML originali via IMAP, solo dopo verifica della quota; non verrà inviata una nuova PEC.": "The worker restores original EML bytes via IMAP only after checking the quota; no new PEC is sent.",
+  "Attenzione: verranno considerate tutte le PEC già sincronizzate.": "Warning: all previously synchronized PEC messages will be considered.",
+  "L’anteprima scade dopo cinque minuti. L’esito reale è disponibile nel registro.": "The preview expires after five minutes. Check the journal for the actual result.",
+  "Richiesta registrata; verificare il registro operazioni.": "Request recorded; check the operation journal.",
+  "Sincronizzazione in corso: riprovare": "Synchronization in progress: try again",
+  "Casella non disponibile": "Mailbox unavailable",
+  "Senza oggetto": "No subject",
+  "Successiva": "Next",
   "Grafica delle schede": "Card artwork",
   "Aurora": "Aurora",
   "Bubbles": "Bubbles",
@@ -263,6 +313,7 @@ const localizedEnglish: Record<string, string> = {
   "Rifiutata": "Rejected",
   "v0.8.2": "v0.8.2",
   "v0.8.3": "v0.8.3",
+  "v1.0.0": "v1.0.0",
   "Sessione Android non autorizzata": "Android session not authorized",
   "Sessione Web Push non autorizzata": "Web Push session not authorized",
   "Configurazione LDAP o sincronizzazione cambiata: ripetere la ricerca": "LDAP configuration or synchronization changed: repeat the search",
@@ -276,6 +327,7 @@ const localizedEnglish: Record<string, string> = {
   "mobile.push_unregistered": "Android push unregistered",
   "Versione 0.8.2": "Version 0.8.2",
   "Versione 0.8.3": "Version 0.8.3",
+  "Versione 1.0.0": "Version 1.0.0",
   "{user} ha rifiutato con il seguente motivo:": "{user} rejected the assignment for the following reason:",
   "Versione 0.8.1": "Version 0.8.1",
   "Impossibile salvare le ultime modifiche. Chiudere comunque?": "Could not save your latest changes. Close anyway?",
@@ -2327,6 +2379,7 @@ const localizedEnglish: Record<string, string> = {
   "caselle": "mailboxes",
   "v0.3.0-beta.3": "v0.3.0-beta.3",
   "© 2026 XtraPEC": "© 2026 XtraPEC",
+  "© 2026 xtraPEC": "© 2026 xtraPEC",
   "v0.3.0-beta.29": "v0.3.0-beta.29",
   "Versione 0.3.0-beta.29": "Version 0.3.0-beta.29",
   "Presa visione personale": "Personal acknowledgement",

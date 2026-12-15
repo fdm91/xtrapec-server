@@ -275,8 +275,8 @@ This table lists static route declarations for the version, not public endpoints
 | Method | Path | Authorization / contract |
 |---|---|---|
 | GET | /api/v1/mobile/capabilities | Legacy discovery, push false; push_contract 2 |
-| GET | /api/v1/mobile/push-status | Valid session; gateway availability |
-| PUT | /api/v1/mobile/devices/current | Session, CSRF, verified grant and binding; contract 2 only |
+| GET | /api/v1/mobile/push-status | Valid session; push false in 1.0.0 |
+| PUT | /api/v1/mobile/devices/current | Valid session, CSRF and contract-2 validation; unavailable (503) in 1.0.0 |
 | DELETE | /api/v1/mobile/devices/current | Session and CSRF; local registration revocation |
 
 No arbitrary-send endpoint. See [0.8.3 notes](release-notes.md).

@@ -10,16 +10,18 @@ test "$(id -un)" = xtrapec-build
 test "$(uname -m)" = x86_64
 test "$(pwd -P)" = "$root/xtrapec-server"
 branch=$(git branch --show-current)
-case "$branch" in develop|release-integration-083|security/vendor-runtime) ;; *) echo "STOP: unauthorized local candidate branch" >&2; exit 1;; esac
-test "$(git remote get-url origin)" = https://github.com/fdm91/xtrapec.git
+case "$branch" in develop|release/1.0.0|fix/1.0.0-repository-urls) ;; *) echo "STOP: unauthorized local candidate branch" >&2; exit 1;; esac
+case "$(git remote get-url origin)" in https://github.com/fdm91/xtrapec-server.git) ;; *) echo "STOP: unexpected repository remote" >&2; exit 1;; esac
 status=$(git status --porcelain --untracked-files=all)
 test -z "$status"
-test "$(gh api user --jq '[.login,.id]|join(":")')" = fdm91:149594646
-test "$(gh api repos/fdm91/xtrapec --jq '[.id,.owner.id,.private]|join(":")')" = 1473774976:149594646:true
-test "$(gh api "repos/fdm91/xtrapec/git/ref/heads/$branch" --jq .object.sha)" = "$(git rev-parse HEAD)"
+test "$(gh api user --jq .id)" = 149594646
+test "$(gh api user --jq .login)" = fdm91
+test "$(gh api repos/fdm91/xtrapec-server --jq '[.id,.private]|join(":")')" = 1492693106:true
+test "$(gh api repos/fdm91/xtrapec-server --jq '[.owner.id,.full_name]|join(":")')" = 149594646:fdm91/xtrapec-server
+test "$(gh api "repos/fdm91/xtrapec-server/git/ref/heads/$branch" --jq .object.sha)" = "$(git rev-parse HEAD)"
 test "$GITHUB_SHA" = "$(git rev-parse HEAD)"
 test "$GITHUB_REF" = "refs/heads/$branch"
-test "$GITHUB_REPOSITORY" = fdm91/xtrapec
+test "$GITHUB_REPOSITORY" = fdm91/xtrapec-server
 [[ "$GITHUB_RUN_ID" =~ ^local-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{12}$ ]]
 test "$GITHUB_RUN_ATTEMPT" = 1
 test -d "$root" && test -O "$root" && test ! -L "$root" || exit 1

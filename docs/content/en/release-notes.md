@@ -1,6 +1,36 @@
+# 1.0.0 — first stable in preparation
+
+**Status: private candidate, unpublished.** Linux AMD64, PostgreSQL 17, schema `038_provider_retention`. Functional source derives from the 0.8.3 candidate; 1.0.0 requires new qualification bound to its exact commit and images.
+
+Final interface correction: version 1.0.0 in the shared footer in Italian and English, and a Developed by FDM91 link to the official GitHub profile. No change to APIs, permissions, database or dependencies; differential qualification of the new web image and exact commit identity remains mandatory.
+
+Release QA: align the OpenAPI and health version regression with 1.0.0. The assertions still require the exact candidate version across application settings, OpenAPI and health. No runtime, schema, dependency or UI change; full qualification remains pending.
+
+IMAP interoperability fix: after login accept at most eight complete CAPABILITY replies only when byte-for-byte identical; conflicting or malformed replies block the operation. Only the server-owned transient `\Recent` flag is excluded from proof comparison. UID, UIDVALIDITY, date, size, EML bytes, persistent flags, quota, vault and recent complete restore remain mandatory. Diagnostic Aruba and PosteCert tests deleted and restored only one synthetic EML in newly created folders; this is not worker or modified-candidate acceptance. Two new regressions raise the expected backend gate to 582 passes and six PostgreSQL-only skips recovered in the TLS lab. The offline verifier also accepts pytest's hours:minutes:seconds elapsed suffix without changing counts or requirements. No schema, dependency, API or UI change; retention remains disabled by default and publication blocked.
+
+rclone 1.0.0 security update: rclone 1.76.0 (`v1.76.0-xtrapec.lab3`) uses Go 1.27.5, x/net 0.64.0 and x/crypto 0.60.0 to address CVE-2026-97044, 97047, 97048, 97049, 97050 and 97053. Private input-only qualification verified the exact module delta, source and binary govulncheck, Trivy and isolated smoke. Providers, backup format, APIs, schema, configuration and Italian/English strings are unchanged. The final build must verify the installed binary and license, Go inventory, SBOM, full scans and affected backup/restore paths. Retain the prior input and evidence; do not distribute private candidates. Reconciliation of licenses and corresponding sources for the new input, including rebuild/relink where required, remains a publication gate.
+
+## Features and compatibility
+
+- Simplified Personal mode and Enterprise users, groups, assignments and mailbox ACLs.
+- Aurora, Bubbles, Eclipse and no motif; light, dark and system themes; Italian and English UI.
+- Original PEC archive, IMAP synchronization, SMTP sending, receipts, search, drafts, attachments and audit.
+- MFA and passkeys, localized email notifications, browser Web Push and in-app notifications. Native Android push is disabled in 1.0.0; an optional self-hosted gateway is planned for 1.1.0. Interoperability with some Bitwarden Android passkeys remains under review.
+- Provider retention and restoration are disabled by default. Do not enable them without provider acceptance, an independent recovery vault and a verified complete restore. No automatic deletion of local PEC.
+
+## Installation and upgrades
+
+No public upgrade path is certified for the first public release yet. Use only the approved version's Compose files, manifest and checksums; never use private images or floating deployment tags. Keep coherent database, EML archive, configuration and keys; verify restoration in isolation. External PostgreSQL requires verify-full TLS. Do not downgrade just the container after a migration.
+
+## Limitations and gates
+
+1.0.0 qualification, Enterprise acceptance, benchmark, DR, security and license review, corresponding-source delivery, live HTTPS documentation and registry digests remain outstanding. No claim of release availability or regulatory compliance. Action history and reply/forward audit improvements are scheduled after 1.0.0.
+
+---
+
 # 0.8.3 — Android push foundation (candidate)
 
-> Source maintenance (2026-12-10): repository and update-check links use `fdm91/xtrapec`. No new published version or change to qualified artifacts.
+**Historical:** the central-service prototype described in the 0.8.3 notes is not supported by 1.0.0.
 
 **Status:** private development branch; no publication or deployment. Additive migration 036 → 037, no PEC content changes. Android delivery is independent from the local Web Push/VAPID administrator toggle; no Firebase Project ID or key needs to be configured by individual installations. User preferences and Android notification consent remain mandatory. Real delivery is not operational yet: official gateway, contract-2 Android client, Firebase project and end-to-end QA are blocking prerequisites.
 
@@ -194,3 +224,17 @@ Aurora is the default artwork for summary and mailbox cards: five static curves 
 ### Deep pagination optimization
 
 For PostgreSQL offsets of 10,000 or more without a cursor, the exact count and page reuse a materialized CTE of authorized keys only (ID and timestamp). ACL, filters, ordering, exact total beyond the last page and limit remain unchanged. First pages, cursors and SQLite retain the previous path. Latency must be re-qualified on the candidate with the canonical 500,000-message benchmark; no budget is relaxed.
+
+### Provider PEC retention and restore (0.8.3, private candidate)
+
+Additive migration `038_provider_retention` persists per-mailbox policy, generation and per-location journal with UID/UIDVALIDITY, EML proof, attempt state and restored UID. Policy defaults off. The worker holds the pinned mailbox session lock, reconciles unresolved attempts read-only before ingestion and processes at most one queued or automatic candidate after successful sync. Unresolved APPEND holds mailbox ingestion; restored UIDs require exact evidence and never generate a new message, notification or rule. Independent external archives are excluded.
+
+**Prerequisites and activation:** keep `PROVIDER_RETENTION_ENABLED=false` until the candidate passes all QA gates. IMAP mutations require PostgreSQL. Provision an independent backup key and `BACKUP_ENABLED=true`. Mount independent storage on API and worker (e.g. `/recovery/provider-vault`), set `PROVIDER_RECOVERY_ROOT` to that path; the mount must use a different device from EML storage, owned by the application UID, directory mode 0700 and a 0600 `.xtrapec-provider-vault` marker containing `XTRAPEC-PROVIDER-VAULT-1` plus newline. Separate mounts alone do not prove physical independence: protect both key and vault independently. Deletion also requires `BACKUP_RESTORE_ENABLED=true` and a verified full schema-038 isolated restore from a recent authenticated archive within the preceding 24 hours. An existing disposable lab may be rebuilt without preserving its old state, but remote deletion still requires these safeguards. Do not remove backup or vault access while unresolved operations or PECs to restore exist.
+
+Under PEC Mailboxes → Settings → PEC retention on the provider, an administrator can enable **Delete PEC from server**, enter an integer 0–36500 (0: all previously synchronized messages; N: older than N days), inspect the first 25 potential locations and confirm using a fresh TOTP/passkey. The policy also applies to future eligible messages. The panel and individual message details allow manual deletion requests (enabled policy) and restore requests for deleted locations with preview and one-use strong proof. Previews expire after five minutes, MFA proof within 90 seconds; queued requests are not completed operations. The journal shows actual states, unresolved outcomes and errors. Disabling cancels only unattempted deletion. Never retry an ambiguous operation or edit cursors or journal manually.
+
+Before STORE/UID EXPUNGE, the worker verifies UIDPLUS/IMAP4rev2, account identity, UID/UIDVALIDITY, INTERNALDATE, exact BODY.PEEK bytes and authenticated local EML, saves and reads back an AES-256-GCM .xpr capsule, commits intent before I/O, then rechecks permissions/configuration. No global EXPUNGE/CLOSE or local deletion. Restore uses APPEND (not SMTP), fresh quota across all applicable STORAGE/MESSAGE roots, conservative margin, no exact duplicate, APPENDUID and readback. Quota is an estimate, not a reservation; unsupported, ambiguous or insufficient results block work. Restored positions are excluded from automatic deletion.
+
+Logical backup includes policy and journal in mailbox/message groups; prior backup schemas use the compatibility decoder. .xpr capsules are not part of logical backups. Restored clones disable policies and mailboxes, cancel unattempted work, retain attempted unresolved states as uncertain and invalidate sessions. Roll back via coherent backup and remote-state reconciliation, never automatic downgrade.
+
+**Private qualification:** 119 synthetic protocol, recovery, journal, selector and runtime cases rerun PASS. New HTTP/worker regression and PostgreSQL/TLS tests with two isolated databases, full restore, lock and FK remain to run on OMEN. Expected gate: 580 SQLite passes + six PostgreSQL-only skips (all recovered in dedicated PG checks), with other gates unchanged. Visual QA and authorized provider acceptance remain pending; no public publication or live activation authorized. References: https://www.rfc-editor.org/rfc/rfc4315.html and https://www.rfc-editor.org/rfc/rfc9208.html.

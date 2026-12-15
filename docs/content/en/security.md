@@ -92,3 +92,7 @@ Version 0.8.3 requires PostgreSQL schema `037_mobile_push` at startup. The archi
 ## Pre-stable review: untrusted inputs
 
 The daticert.xml parser rejects DTDs and declared entities at XML parser level regardless of encoding, preserving the 256 kB limit and original EML bytes. Signed receipt matching requires unambiguous references and a recipient: absent values do not establish valid evidence. Android push registration rejects duplicate JSON fields and malformed structures before contacting the gateway. No dependency, schema migration or valid client contract changes.
+
+## rclone update — 1.0.0 candidate
+
+rclone 1.0.0 security update: rclone 1.76.0 (`v1.76.0-xtrapec.lab3`) uses Go 1.27.5, x/net 0.64.0 and x/crypto 0.60.0 to address CVE-2026-97044, 97047, 97048, 97049, 97050 and 97053. Private input-only qualification verified the exact module delta, source and binary govulncheck, Trivy and isolated smoke. Providers, backup format, APIs, schema, configuration and Italian/English strings are unchanged. The final build must verify the installed binary and license, Go inventory, SBOM, full scans and affected backup/restore paths. Retain the prior input and evidence; do not distribute private candidates. Reconciliation of licenses and corresponding sources for the new input, including rebuild/relink where required, remains a publication gate.

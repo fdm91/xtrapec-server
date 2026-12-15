@@ -1,5 +1,7 @@
 # API and tokens
 
+**XtraPEC 1.0.0:** native Android push is unavailable. Do not install or configure a gateway; the central relay is not contacted. Optional self-hosted configuration is planned for 1.1.0. Browser Web Push, in-app notifications, email and passkeys do not depend on this channel. References to contract 2 and the 0.8.3 candidates below are historical, not activation instructions for 1.0.0.
+
 ## Integrate with least privilege
 
 From admin token management create dedicated credentials, restrict scope/mailboxes, set expiry if supported, store in secret manager. Never put token in URLs, logs or public scripts. See [endpoint reference](endpoints.md) and instance OpenAPI if exposed/authorized. Do not infer that a UI route accepts tokens. Current bearer scope is restricted by backend policy; do not use historical write scopes. Test successful access and denial on unrelated mailbox. Handle 401/403/404 and pagination; for 429/5xx back off without blindly retrying non-idempotent requests. Revoke token when integration ends.
@@ -44,6 +46,10 @@ Define use case, Business mode and actually required mailboxes. Check [endpoint 
 `GET /api/v1/workflow/mailboxes/{box_id}/rule-runs/{run_id}/report.xlsx?lang=en` (or `it`, default) returns XLSX to an authorized owner of a confirmed terminal job. 409 if unavailable; do not fabricate a report; revoked rights deny access. New status fields: `total` (integer/null legacy), `confirmed_at` (timestamp/null), `failed_count` (integer), `error_code` (string/null), `report_available` (boolean). See [historical runs](rule-executions.md) and [rejection](assignment-rejection.md).
 
 
+## Android push in 1.0.0
+
+`GET /api/v1/mobile/capabilities` retains `push: false` and compatibility field `push_contract: 2`; authenticated `GET /api/v1/mobile/push-status` returns `{"contract":2,"push":false}`. Valid registrations are rejected with HTTP 503; authentication, CSRF and validation remain mandatory. Authorized push previews return `{"items":[]}` and no new Android jobs are queued. The worker suppresses existing unexpired pending jobs without decrypting grants or contacting a gateway. Local unregistration remains available. No change to schema, browser Web Push, email, passkeys or in-app notifications.
+
 ## Android 0.8.3
 
 New /api/v1/mobile/capabilities, /push-status and PUT/DELETE /devices/current routes. Local legacy discovery false with push_contract 2; authenticated session, CSRF for mutations, gateway-verified opaque grant and binding. No raw FCM token, impersonation or arbitrary send API. Full contract, shapes and errors in [0.8.3 notes](release-notes.md).
@@ -82,3 +88,7 @@ Aurora is the default artwork for summary and mailbox cards: five static curves 
 ### Deep pagination optimization
 
 For PostgreSQL offsets of 10,000 or more without a cursor, the exact count and page reuse a materialized CTE of authorized keys only (ID and timestamp). ACL, filters, ordering, exact total beyond the last page and limit remain unchanged. First pages, cursors and SQLite retain the previous path. Latency must be re-qualified on the candidate with the canonical 500,000-message benchmark; no budget is relaxed.
+
+## Administrative provider retention API (private 0.8.3 candidate)
+
+Base `/api/v1/mailboxes/{box_id}/provider-retention`. All routes require a strongly authenticated administrator; POST requires CSRF. GET returns policy/generation, recovery blockers, potential candidates and journal; optional `message_id`, `offset`, `limit`. POST `/preview` with `action` (`provider-policy`, `provider-delete`, `provider-restore`) and current `generation`; policy requires boolean `enabled`, integer `days` 0–36500; delete requires `message_id`, `source_key`, `validity`, `uid`; restore requires `entry_id`. Preview returns opaque `target_id` valid five minutes and sample/location. POST `/begin` with `action,target_id`; `/verify` with same fields plus `challenge_token,method,code` (TOTP) or `credential` (passkey); `/confirm` with `action,target_id` and one-use `X-XtraPEC-Admin-Proof` header. Never log or persist these tokens. 409 on stale revision, identity, lock or recovery, 403 on authorization/proof. Confirmation records policy or queues work, not remote success; read GET. HTTP routes never mutate IMAP; see [IMAP](imap.md) for runtime checks.

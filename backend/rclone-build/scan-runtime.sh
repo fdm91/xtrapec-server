@@ -32,7 +32,7 @@ export TRIVY_CACHE_DIR="$work/trivy-cache"
 "$work/trivy" --version > "$out/trivy-version.txt"
 "$work/trivy" fs --scanners secret,misconfig --ignorefile /dev/null --format json --output "$out/source-scan.json" --timeout 10m backend
 docker save "$api" -o "$work/image.tar"
-"$work/trivy" image --input "$work/image.tar" --scanners vuln,secret --ignorefile /dev/null --format json --output "$out/image-scan.json" --timeout 10m
+"$work/trivy" image --input "$work/image.tar" --scanners vuln,secret --list-all-pkgs --ignorefile /dev/null --format json --output "$out/image-scan.json" --timeout 10m
 "$work/trivy" image --input "$work/image.tar" --format cyclonedx --output "$out/sbom.cdx.json" --timeout 10m
 python3 backend/rclone-build/qualify.py scan "$out/image-scan.json" "$out/source-scan.json" "$out/sbom.cdx.json" > "$out/raw-gate.txt"
 printf 'qualification=PASS_RCLONE_INTEGRATION_ONLY\npublic_release=BLOCKED\n' > "$out/result.txt"

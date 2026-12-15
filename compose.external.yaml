@@ -18,6 +18,8 @@ x-backend-env: &backend-env
   BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
   COOKIE_SECURE: ${COOKIE_SECURE:-true}
   STORAGE_ROOT: /data/mail
+  PROVIDER_RETENTION_ENABLED: ${PROVIDER_RETENTION_ENABLED:-false}
+  PROVIDER_RECOVERY_ROOT: ${PROVIDER_RECOVERY_ROOT:-}
   BACKUP_ENABLED: ${BACKUP_ENABLED:-false}
   BACKUP_RESTORE_ENABLED: ${BACKUP_RESTORE_ENABLED:-false}
   BACKUP_RESTORE_URL_FILE: /run/secrets/xtrapec_restore_url
@@ -48,7 +50,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     build: ./backend
-    image: xtrapec-api:0.8.3-development
+    image: xtrapec-api:1.0.0-development
     environment: *backend-env
     command: ["alembic", "upgrade", "head"]
     volumes:
@@ -69,7 +71,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     build: ./backend
-    image: xtrapec-api:0.8.3-development
+    image: xtrapec-api:1.0.0-development
     restart: unless-stopped
     environment: *backend-env
     volumes:
@@ -87,6 +89,7 @@ services:
       - backup_data:/data/backups
       # Optional operator-provisioned mounts; enable BACKUP_ENABLED only after setup.
       # - /private/xtrapec-backup-key:/run/secrets/xtrapec_backup_key:ro
+      # - /mnt/independent-provider-vault:/recovery/provider-vault
       # - /private/xtrapec-rclone:/run/backup-config
       # - /mnt/backup:/backup/remote
       # Optional recovery clone ONLY on worker; separate DB and volume.
@@ -104,7 +107,7 @@ services:
   worker:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
-    image: xtrapec-api:0.8.3-development
+    image: xtrapec-api:1.0.0-development
     restart: unless-stopped
     command: ["python", "-m", "app.worker"]
     environment: *backend-env
@@ -123,6 +126,7 @@ services:
       - backup_data:/data/backups
       # Optional operator-provisioned mounts; enable BACKUP_ENABLED only after setup.
       # - /private/xtrapec-backup-key:/run/secrets/xtrapec_backup_key:ro
+      # - /mnt/independent-provider-vault:/recovery/provider-vault
       # - /private/xtrapec-rclone:/run/backup-config
       # - /mnt/backup:/backup/remote
       # Optional recovery clone ONLY on worker; separate DB and volume.
@@ -136,7 +140,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     build: ./frontend
-    image: xtrapec-web:0.8.3-development
+    image: xtrapec-web:1.0.0-development
     restart: unless-stopped
     ports:
       - "127.0.0.1:${APP_HTTP_PORT:-8088}:8080"

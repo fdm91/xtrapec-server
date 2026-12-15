@@ -32,6 +32,8 @@ def device_allowed(db, device, user, box, kind, message, now):
 
 
 def eligible_devices(db,user,box,kind,message):
+    if not relay.enabled():
+        return []
     now = datetime.now(timezone.utc)
     devices = db.scalars(select(MobilePushDevice).where(
         MobilePushDevice.user_id == user.id, MobilePushDevice.expires_at > now
@@ -40,6 +42,8 @@ def eligible_devices(db,user,box,kind,message):
 
 
 def enqueue_mobile_push(db, notification, devices):
+    if not relay.enabled():
+        return
     for device in devices:
         db.add(MobilePushJob(device_id=device.id,notification_id=notification.id))
 
@@ -55,6 +59,14 @@ def process_mobile_push(db, limit=1):
     db.execute(update(MobilePushJob).where(
         MobilePushJob.status=='pending', MobilePushJob.created_at < now-QUEUE_TTL
     ).values(status='expired').execution_options(synchronize_session=False))
+    # A previous candidate may have left queued Android jobs. Do not send or replay
+    # them when push is unavailable; retain normal expiry/cleanup and other channels.
+    if not relay.enabled():
+        db.execute(update(MobilePushJob).where(MobilePushJob.status=='pending')
+            .values(status='suppressed').execution_options(synchronize_session=False))
+        db.commit()
+        db.expire_all()
+        return 0
     # Let the database compare timestamps; SQLite ORM objects may be offset-naive.
     # Expire the identity map after bulk DML rather than evaluating date predicates in Python.
     db.commit()

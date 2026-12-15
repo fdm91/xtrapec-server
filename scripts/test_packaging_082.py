@@ -133,14 +133,14 @@ class PackagingTests(unittest.TestCase):
         self.assertNotRegex(s,r'\bdocker (?:push|login)\b')
         self.assertNotIn('git push',s)
         self.assertIn('public_release=BLOCKED',s)
-        self.assertIn('037_mobile_push',s)
+        self.assertIn('038_provider_retention',s)
         self.assertIn('gateway_build runtime',s)
         self.assertIn('gateway-smoke-pass.txt',s)
         self.assertIn('for component in api web postgres gateway',s)
         self.assertIn('candidate_security.py record-image',s)
         self.assertIn('candidate_security.py verify-archive "$out/images.tar.gz"',s)
         self.assertIn('candidate_security.py verify-archive "$out/gateway-image.tar.gz"',s)
-        self.assertIn('^451 passed, 5 skipped',s)
+        self.assertIn('^582 passed, 6 skipped',s)
         self.assertIn('compose logs --no-color --tail 120 api migrate web',s)
         self.assertIn('compose-failure.log',s)
         self.assertNotIn('::add-mask::',s)
@@ -149,6 +149,6 @@ class PackagingTests(unittest.TestCase):
         self.assertIn('  push-gateway:',ci)
     def test_source_template_has_no_old_db_tag(self):
         db=yaml.safe_load(read('compose.yaml'))['services']['db']
-        self.assertEqual(db['build'],'./postgres'); self.assertEqual(db['image'],'xtrapec-postgres:0.8.3-development')
+        self.assertEqual(db['build'],'./postgres'); self.assertEqual(db['image'],'xtrapec-postgres:1.0.0-development')
 
 if __name__=='__main__': unittest.main(verbosity=2)

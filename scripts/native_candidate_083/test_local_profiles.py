@@ -51,10 +51,12 @@ class LocalProfileTests(unittest.TestCase):
         build = (ROOT / "scripts/build_private_candidate.sh").read_text()
         for marker in ('flock -n 9', '8388608', '52428800', 'GradleDaemon', 'SOURCE_SHA256SUMS.txt'):
             self.assertIn(marker, local)
-        for marker in ('1473774976:149594646:true', 'name=rootless', 'server-docker', 'xtrapec-server/docker.sock',
+        for marker in ('1492693106:true', '149594646:fdm91/xtrapec-server', 'gh api user --jq .id', 'name=rootless', 'server-docker', 'xtrapec-server/docker.sock',
                        '/run/user/1000/docker.sock', 'docker.service', '8589934592', 'cpu.max',
                        'buildx inspect default', 'test ! -S /var/run/docker.sock'):
             self.assertIn(marker, guard)
+        self.assertIn("test \"$(gh api repos/fdm91/xtrapec-server --jq '[.id,.private]|join(\":\")')\" = 1492693106:true", guard.splitlines())
+        self.assertIn("test \"$(gh api repos/fdm91/xtrapec-server --jq '[.owner.id,.full_name]|join(\":\")')\" = 149594646:fdm91/xtrapec-server", guard.splitlines())
         for marker in ('"$lab_root/server-build.lock"', 'flock -n 9',
                        'public_release=BLOCKED', 'verify-sbom.py', 'verify-native.sh'):
             self.assertIn(marker, build)
@@ -94,7 +96,13 @@ docker() {
         for path in ("scripts/security_runtime_083/service-probe.sh",
                      "scripts/security_cumulative_082/cms-smoke.sh", "backend/rclone-build/smoke.sh"):
             self.assertIn("src=$fixtures/" + path + ",dst=", native)
-        self.assertEqual(pg.count("src=$fixtures/backend/tests,dst=/app/tests,readonly"), 3)
+        self.assertEqual(pg.count("src=$fixtures/backend/tests,dst=/app/tests,readonly"), 4)
+        # The fourth mount belongs to the isolated retention/restore regression.
+        # Keep the read-only fixture contract and require the dedicated test.
+        commands = pg.replace("\\\n", " ").splitlines()
+        provider = [line for line in commands if "-m pytest " in line and "/app/tests/test_provider_pg.py" in line]
+        self.assertEqual(len(provider), 1)
+        self.assertIn("src=$fixtures/backend/tests,dst=/app/tests,readonly", provider[0])
         self.assertIn("src=$fixtures/scripts/security_runtime_083/probe-native.py", pg)
         self.assertIn("src=$probe,dst=/probe.py,readonly", grpc)
         key = (S / "lab-key-owner.sh").read_text()

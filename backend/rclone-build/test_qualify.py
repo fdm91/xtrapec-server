@@ -12,8 +12,8 @@ class Qualification(unittest.TestCase):
         self.b = "github.com/rclone/rclone\n" + "".join(m+" "+v[1]+"\n" for m,v in TARGET.items())
         self.s = "".join(m+" "+v[1]+suffix+" h1:test=\n" for m,v in TARGET.items() for suffix in ("","/go.mod"))
         self.info = "\n".join("\tdep\t"+m+"\t"+v[1] for m,v in TARGET.items())
-        self.report = {"ArtifactType":"container_image","Results":[{"Target":"usr/local/bin/rclone","Type":"gobinary","Packages":[{"Name":"golang.org/x/crypto","Version":"v0.59.0"}]}]}
-        self.sbom = {"components":[{"purl":"pkg:golang/golang.org/x/crypto@v0.59.0"}]}
+        self.report = {"ArtifactType":"container_image","Results":[{"Target":"usr/local/bin/rclone","Type":"gobinary","Packages":[{"Name":"stdlib","Version":"v1.27.5"}, {"Name":"golang.org/x/crypto","Version":"v0.60.0"}, {"Name":"golang.org/x/net","Version":"v0.64.0"}]}]}
+        self.sbom = {"components":[{"purl":"pkg:golang/"+m+"@"+TARGET[m][1]} for m in ("golang.org/x/crypto","golang.org/x/net")]}
     def test_allowed(self):
         mod_delta(self.old,self.new)
         sum_delta("",self.s)
@@ -34,7 +34,9 @@ class Qualification(unittest.TestCase):
     def test_graph_unrelated(self):
         with self.assertRaises(ValueError): graph_delta(self.a,self.b+"bad.example v1.0.0\n")
     def test_old_binary(self):
-        with self.assertRaises(ValueError): binary(self.info.replace("v0.59.0","v0.58.0"))
+        with self.assertRaises(ValueError): binary(self.info.replace("v0.60.0","v0.59.0"))
+    def test_old_net(self):
+        with self.assertRaises(ValueError): binary(self.info.replace("v0.64.0","v0.62.0"))
     def test_legacy_binary(self):
         with self.assertRaises(ValueError): binary(self.info+"\n\tdep\t"+LEGACY+"\tv1.0.0")
     def test_missing_inventory(self):
@@ -42,7 +44,7 @@ class Qualification(unittest.TestCase):
     def test_missing_sbom(self):
         with self.assertRaises(ValueError): scan(self.report,{}, {})
     def test_raw_blocker(self):
-        for v in ({"VulnerabilityID":"GO-2026-5932","Severity":"MEDIUM"},{"VulnerabilityID":"other","Severity":"UNKNOWN"},{"VulnerabilityID":"other","Severity":"HIGH"}):
+        for v in ({"VulnerabilityID":"GO-2026-5932","Severity":"MEDIUM"},{"VulnerabilityID":"CVE-2026-97044","Severity":"LOW"},{"VulnerabilityID":"other","Severity":"UNKNOWN"},{"VulnerabilityID":"other","Severity":"HIGH"}):
             self.report["Results"][0]["Vulnerabilities"]=[v]
             with self.assertRaises(ValueError): scan(self.report,{},self.sbom)
 

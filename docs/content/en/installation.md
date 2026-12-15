@@ -93,6 +93,8 @@ x-backend-env: &backend-env
   BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
   COOKIE_SECURE: ${COOKIE_SECURE:-true}
   STORAGE_ROOT: /data/mail
+  PROVIDER_RETENTION_ENABLED: ${PROVIDER_RETENTION_ENABLED:-false}
+  PROVIDER_RECOVERY_ROOT: ${PROVIDER_RECOVERY_ROOT:-}
   BACKUP_ENABLED: ${BACKUP_ENABLED:-false}
   BACKUP_RESTORE_ENABLED: ${BACKUP_RESTORE_ENABLED:-false}
   BACKUP_RESTORE_URL_FILE: /run/secrets/xtrapec_restore_url
@@ -162,6 +164,7 @@ services:
       - backup_data:/data/backups
       # Optional operator-provisioned mounts; enable BACKUP_ENABLED only after setup.
       # - /private/xtrapec-backup-key:/run/secrets/xtrapec_backup_key:ro
+      # - /mnt/independent-provider-vault:/recovery/provider-vault
       # - /private/xtrapec-rclone:/run/backup-config
       # - /mnt/backup:/backup/remote
       # Optional recovery clone ONLY on worker; separate DB and volume.
@@ -189,6 +192,7 @@ services:
       - backup_data:/data/backups
       # Optional operator-provisioned mounts; enable BACKUP_ENABLED only after setup.
       # - /private/xtrapec-backup-key:/run/secrets/xtrapec_backup_key:ro
+      # - /mnt/independent-provider-vault:/recovery/provider-vault
       # - /private/xtrapec-rclone:/run/backup-config
       # - /mnt/backup:/backup/remote
       # Optional recovery clone ONLY on worker; separate DB and volume.
@@ -225,9 +229,9 @@ Before image publication a maintainer can build the candidate from an authorized
 
 ```bash
 sha256sum -c SOURCE_SHA256SUMS.txt
-gh workflow run ci.yaml -R fdm91/xtrapec --ref develop
+gh workflow run ci.yaml -R fdm91github/xtrapec --ref develop
 # After CI succeeds on the exact commit:
-gh workflow run candidate.yaml -R fdm91/xtrapec --ref develop
+gh workflow run candidate.yaml -R fdm91github/xtrapec --ref develop
 ```
 
 The hosted runner uses the exact CI-approved commit, pinned base references, separate Alpine test target and runtime images, isolated PostgreSQL and HTTP smoke, raw Trivy scans and SBOM. It retains the exact three tested images only when the automated gates pass. A private candidate archive is not an approved registry release; separate review, staging, full QA, DR and HTTPS documentation approval remain mandatory. Do not build on existing production hosts.

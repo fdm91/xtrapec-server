@@ -1,6 +1,36 @@
+# 1.0.0 — prima stable in preparazione
+
+**Stato: candidata privata, non pubblicata.** Linux AMD64, PostgreSQL 17, schema `038_provider_retention`. Il codice funzionale deriva dalla candidata 0.8.3; la 1.0.0 richiede nuova qualificazione legata al commit e alle immagini esatte.
+
+Correzione finale dell'interfaccia: versione 1.0.0 nel footer condiviso, in italiano e inglese, e collegamento Developed by FDM91 al profilo GitHub ufficiale. Nessuna modifica alle API, ai permessi, al database o alle dipendenze; qualificazione differenziale della nuova immagine web e identità del commit ancora obbligatorie.
+
+QA della release: allineato il test di regressione della versione OpenAPI e health alla 1.0.0. Restano obbligatori i controlli sulla versione esatta della candidata in configurazione applicativa, OpenAPI e health. Nessuna modifica a runtime, schema, dipendenze o GUI; qualificazione completa ancora pendente.
+
+Correzione interoperabilità IMAP: dopo il login sono ammesse al massimo otto risposte CAPABILITY complete, tutte byte per byte identiche; risposte discordanti o malformate bloccano l'operazione. Solo il flag transitorio `\Recent`, gestito dal server, è escluso dal confronto delle prove. UID, UIDVALIDITY, data, dimensione, byte EML, flag persistenti, quota, vault e ripristino completo recente restano vincolanti. Le prove diagnostiche su Aruba e PosteCert hanno completato cancellazione e ripristino del solo EML sintetico in cartelle nuove; non costituiscono accettazione del worker o della candidata modificata. Due nuove regressioni portano il gate backend atteso a 582 PASS e sei skip esclusivamente PostgreSQL da recuperare nel laboratorio TLS. Il verificatore offline accetta anche il suffisso temporale pytest in formato ore:minuti:secondi senza cambiare conteggi o requisiti. Nessuna modifica a schema, dipendenze, API o GUI; la retention resta disattivata per default e la pubblicazione bloccata.
+
+Aggiornamento sicurezza rclone 1.0.0: rclone 1.76.0 (`v1.76.0-xtrapec.lab3`) usa Go 1.27.5, x/net 0.64.0 e x/crypto 0.60.0 per correggere CVE-2026-97044, 97047, 97048, 97049, 97050 e 97053. La qualifica privata del solo input ha verificato il delta esatto dei moduli, govulncheck sul sorgente e sul binario, Trivy e smoke isolato. Restano invariati i provider, il formato backup, le API, lo schema, la configurazione e le stringhe IT/EN. La build finale deve verificare il binario e la licenza installati, inventario Go, SBOM, scansioni complete e i percorsi backup/restore interessati. Conservare il precedente input e le evidenze; non distribuire candidate private. Licenze e sorgenti corrispondenti del nuovo input, inclusa la ricompilazione/ricombinazione ove richiesta, restano da riconciliare prima della pubblicazione.
+
+## Funzionalità e compatibilità
+
+- Modalità Personal con gestione semplificata ed Enterprise con utenti, gruppi, assegnazioni e ACL per casella.
+- Motivi Aurora, Bubbles, Eclipse e Nessun motivo; temi chiaro, scuro e sistema; interfaccia IT/EN.
+- Archivio PEC originale, sincronizzazione IMAP, invio SMTP, ricevute, ricerca, bozze, allegati e audit.
+- MFA e passkey, notifiche email localizzate, Web Push e notifiche interne. Push native Android disabilitate nella 1.0.0; gateway opzionale self-hosted pianificato per la 1.1.0. Alcune passkey Bitwarden su Android richiedono verifica di interoperabilità.
+- Retention e ripristino sul provider disattivati per impostazione predefinita. Non attivarli senza verifica provider, vault indipendente e ripristino completo verificato. Nessuna cancellazione automatica delle PEC locali.
+
+## Installazione e aggiornamento
+
+La prima release pubblica non ha ancora percorsi di aggiornamento pubblici certificati. Usare soltanto Compose, manifest e checksum della versione approvata; non utilizzare immagini private o tag mobili per il deploy. Conservare DB, archivio EML, configurazione e chiavi coerenti; verificare il ripristino in un ambiente isolato. Con PostgreSQL esterno è richiesto TLS verify-full. Non eseguire il downgrade del solo container dopo una migrazione.
+
+## Limiti e gate
+
+Qualificazione 1.0.0, collaudo Enterprise, benchmark, DR, verifica di sicurezza e licenze, pacchetto sorgenti, documentazione HTTPS e digest di registry ancora da completare. Nessuna promessa di disponibilità della release o conformità normativa. Storico azioni e audit di risposte/inoltri previsti dopo 1.0.0.
+
+---
+
 # 0.8.3 — predisposizione notifiche Android (candidata)
 
-> Manutenzione dei sorgenti (2026-12-10): i collegamenti al repository e alla verifica degli aggiornamenti usano `fdm91/xtrapec`. Nessuna nuova versione pubblicata o modifica agli artefatti qualificati.
+**Storico:** il prototipo di servizio centrale descritto nelle note 0.8.3 non è supportato dalla 1.0.0.
 
 **Stato:** branch di sviluppo privato, nessuna pubblicazione o deploy. Migrazione additiva 036 → 037, nessuna modifica alle PEC. Il canale Android non dipende dall'interruttore amministrativo Web Push/VAPID; nessun Project ID o chiave Firebase da configurare nelle singole installazioni. Le preferenze personali e il consenso Android rimangono vincolanti. Il recapito reale non è ancora operativo: gateway ufficiale, nuovo client Android contract 2, progetto Firebase e QA end-to-end sono prerequisiti bloccanti.
 
@@ -194,3 +224,17 @@ Aurora è la grafica predefinita delle schede riepilogative e delle caselle PEC:
 ### Ottimizzazione paginazione profonda
 
 Con PostgreSQL e offset da 10.000 senza cursore, il conteggio esatto e la pagina condividono una CTE materializzata delle sole chiavi autorizzate (ID e timestamp). ACL, filtri, ordinamento, conteggio anche oltre l'ultima pagina e limite rimangono invariati. Prime pagine, cursori e SQLite mantengono il percorso precedente. La nuova latenza va verificata sulla candidata con il benchmark canonico da 500.000 PEC; nessuna soglia è stata ridotta.
+
+### Retention e ripristino PEC sul provider (0.8.3, candidata privata)
+
+La migrazione additiva `038_provider_retention` conserva la policy per casella, la generazione e il registro per posizione con UID/UIDVALIDITY, prova EML, stato tentativo e UID ripristinato. La policy iniziale è disattivata. Il worker usa il lock di sessione della casella, riconcilia tentativi incerti esclusivamente in lettura prima di importare, e dopo una sync riuscita tratta al massimo una richiesta/candidata per ciclo. Un APPEND incerto ferma l'importazione della casella; un UID ripristinato è riconosciuto solo tramite prova esatta, senza nuovo messaggio, notifica o regola. Gli archivi esterni non sono coinvolti.
+
+**Prerequisiti e attivazione:** lasciare `PROVIDER_RETENTION_ENABLED=false` finché la candidata non supera tutti i gate di QA. PostgreSQL obbligatorio per scritture IMAP. Predisporre chiave backup indipendente e `BACKUP_ENABLED=true`. Montare uno storage indipendente su API e worker (es. `/recovery/provider-vault`), impostare `PROVIDER_RECOVERY_ROOT` a tale percorso; mount su device distinto dallo storage EML, proprietario UID applicativo, directory 0700 e file marker `.xtrapec-provider-vault` 0600 contenente `XTRAPEC-PROVIDER-VAULT-1` seguito da newline. Un mount distinto non prova da solo indipendenza fisica: proteggere separatamente chiave e vault. Per cancellare occorrono inoltre `BACKUP_RESTORE_ENABLED=true` e un ripristino isolato completo schema 038 verificato nelle 24 ore precedenti, da archivio autentico recente. La vecchia istanza di laboratorio può essere ricreata ma questi controlli restano obbligatori prima di cancellare PEC remote. Non disattivare backup o vault con operazioni incerte o PEC da ripristinare.
+
+In Caselle PEC → Impostazioni → Conservazione PEC sul provider, l'amministratore può selezionare **Cancella PEC dal server**, impostare un intero 0–36500 (0: tutte le PEC già sincronizzate; N: più vecchie di N giorni), esaminare il campione delle prime 25 posizioni e confermare con TOTP/passkey. La policy riguarda anche le future PEC idonee. Dal pannello o dal dettaglio PEC si possono richiedere cancellazioni individuali (policy attiva) o ripristini di posizioni eliminate, con anteprima e nuova verifica forte monouso. Le anteprime scadono dopo cinque minuti, la prova MFA dopo massimo 90 secondi; le richieste sono accodate, non ancora completate. Il registro indica lo stato reale, gli esiti incerti e gli errori. Disattivare annulla solo le cancellazioni non iniziate. Non ripetere operazioni incerte né modificare cursori o journal manualmente.
+
+Prima di STORE/UID EXPUNGE il worker verifica UIDPLUS/IMAP4rev2, identità, UID/UIDVALIDITY, INTERNALDATE, byte esatti BODY.PEEK e copia EML locale autenticata, salva e rilegge una capsula AES-256-GCM .xpr, registra il tentativo prima dell'I/O e ri-verifica permessi/configurazione. Mai EXPUNGE globale/CLOSE o cancellazione locale. Il ripristino usa APPEND (non SMTP), quota fresca di tutti i root STORAGE/MESSAGE applicabili, margine prudenziale, assenza di copia identica, APPENDUID e rilettura. La quota è una stima, non una prenotazione; incompatibilità, esito ambiguo o quota insufficiente bloccano l'operazione. Le posizioni ripristinate non sono ricancellate automaticamente.
+
+Il backup logico include policy e registro nelle categorie caselle e messaggi; i backup precedenti sono gestiti dal decoder compatibile. Le capsule .xpr non fanno parte del backup logico. In un clone le policy sono disattivate, i lavori non tentati annullati, i tentativi irrisolti conservati come incerti, sessioni invalidate e caselle disabilitate. Rollback con backup coerente e riconciliazione remota, mai downgrade automatico.
+
+**Qualifica privata:** 119 test sintetici protocollo, recupero, journal, selector e runtime rieseguiti PASS. Le nuove regressioni HTTP/worker e PostgreSQL con due DB separati e TLS, full restore, lock e FK sono da eseguire sull'OMEN. Gate atteso: 580 PASS SQLite + sei skip esclusivamente PG (tutti recuperati sui test PG dedicati), senza derogare agli altri gate. QA visivo e test provider autorizzato ancora pendenti; nessuna pubblicazione o attivazione reale autorizzata. Riferimenti: https://www.rfc-editor.org/rfc/rfc4315.html e https://www.rfc-editor.org/rfc/rfc9208.html.

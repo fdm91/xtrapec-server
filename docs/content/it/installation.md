@@ -93,6 +93,8 @@ x-backend-env: &backend-env
   BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
   COOKIE_SECURE: ${COOKIE_SECURE:-true}
   STORAGE_ROOT: /data/mail
+  PROVIDER_RETENTION_ENABLED: ${PROVIDER_RETENTION_ENABLED:-false}
+  PROVIDER_RECOVERY_ROOT: ${PROVIDER_RECOVERY_ROOT:-}
   BACKUP_ENABLED: ${BACKUP_ENABLED:-false}
   BACKUP_RESTORE_ENABLED: ${BACKUP_RESTORE_ENABLED:-false}
   BACKUP_RESTORE_URL_FILE: /run/secrets/xtrapec_restore_url
@@ -162,6 +164,7 @@ services:
       - backup_data:/data/backups
       # Optional operator-provisioned mounts; enable BACKUP_ENABLED only after setup.
       # - /private/xtrapec-backup-key:/run/secrets/xtrapec_backup_key:ro
+      # - /mnt/independent-provider-vault:/recovery/provider-vault
       # - /private/xtrapec-rclone:/run/backup-config
       # - /mnt/backup:/backup/remote
       # Optional recovery clone ONLY on worker; separate DB and volume.
@@ -189,6 +192,7 @@ services:
       - backup_data:/data/backups
       # Optional operator-provisioned mounts; enable BACKUP_ENABLED only after setup.
       # - /private/xtrapec-backup-key:/run/secrets/xtrapec_backup_key:ro
+      # - /mnt/independent-provider-vault:/recovery/provider-vault
       # - /private/xtrapec-rclone:/run/backup-config
       # - /mnt/backup:/backup/remote
       # Optional recovery clone ONLY on worker; separate DB and volume.
@@ -225,9 +229,9 @@ Prima della pubblicazione delle immagini, un manutentore può compilare la candi
 
 ```bash
 sha256sum -c SOURCE_SHA256SUMS.txt
-gh workflow run ci.yaml -R fdm91/xtrapec --ref develop
+gh workflow run ci.yaml -R fdm91github/xtrapec --ref develop
 # Dopo CI verde sul commit esatto:
-gh workflow run candidate.yaml -R fdm91/xtrapec --ref develop
+gh workflow run candidate.yaml -R fdm91github/xtrapec --ref develop
 ```
 
 Il runner GitHub usa il commit esatto con CI superata, basi pin, target Alpine di test separato dalle immagini runtime, smoke isolato PostgreSQL e HTTP, scansioni Trivy raw e SBOM. Conserva le tre immagini esatte solo a gate automatici superati. Un archivio candidato privato non è una release approvata: revisione, staging, QA completa, DR e documentazione HTTPS approvata rimangono obbligatori. Non compilare sugli host di produzione.

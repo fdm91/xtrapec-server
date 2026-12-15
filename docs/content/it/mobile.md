@@ -1,5 +1,7 @@
 # Mobile, PWA e preferenze
 
+**XtraPEC 1.0.0:** le notifiche push native Android sono indisponibili. Non installare né configurare un gateway; non viene effettuata alcuna richiesta al relay centrale. La configurazione opzionale self-hosted è pianificata per la 1.1.0. Web Push del browser, notifiche interne, email e passkey non dipendono da questo canale. I riferimenti al contract 2 e alle candidate 0.8.3 qui sotto sono storici, non istruzioni di attivazione per la 1.0.0.
+
 ## Usare da smartphone e tablet
 
 Apri l'origin HTTPS nel browser e accedi normalmente. Se il browser consente l'installazione PWA, usa la funzione installa/aggiungi alla Home; non scaricare APK di terze parti. PWA non significa che l'intero archivio PEC è disponibile offline. Dopo aggiornamenti, riapri l'app se il frontend risulta obsoleto; non cancellare dati locali prima di assicurarti di non perdere bozze. In Preferenze scegli lingua, tema, notifiche e le impostazioni personali consentite. Consenti push solo su un dispositivo fidato, verifica notifiche disabilitate o revocate e blocca lo schermo. Su dispositivi condivisi non usare Ricordami e termina la sessione.

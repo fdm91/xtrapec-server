@@ -2,7 +2,7 @@
 # Private integration: exact full upstream source and tested module delta.
 set -eu
 umask 022
-export GIT_TERMINAL_PROMPT=0 GOENV=off GOTOOLCHAIN=local GOOS=linux GOARCH=amd64 CGO_ENABLED=0
+export GIT_TERMINAL_PROMPT=0 GOENV=off GOTOOLCHAIN=local GOOS=linux GOARCH=amd64 CGO_ENABLED=0 GOMAXPROCS=6 GOWORK=off
 export GOPROXY=https://proxy.golang.org GOSUMDB=sum.golang.org GOPRIVATE='' GONOPROXY='' GONOSUMDB='' GOINSECURE=''
 export GOPATH=/work/gopath GOCACHE=/work/gocache GOMODCACHE=/work/gopath/pkg/mod GOBIN=/work/bin
 unset GOFLAGS GOROOT
@@ -10,11 +10,11 @@ S=/recipe
 E=/out
 cd /work
 [ "$(uname -m)" = x86_64 ]
-curl --proto '=https' --proto-redir '=https' --tlsv1.2 --fail --location --retry 2 --max-time 180 -o go.tgz https://go.dev/dl/go1.27.4.linux-amd64.tar.gz
-printf '%s  %s\n' 7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840 go.tgz | sha256sum -c
+curl --proto '=https' --proto-redir '=https' --tlsv1.2 --fail --location --retry 2 --max-time 180 -o go.tgz https://go.dev/dl/go1.27.5.linux-amd64.tar.gz
+printf '%s  %s\n' 174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91 go.tgz | sha256sum -c
 tar -xzf go.tgz
 export PATH="/work/go/bin:/work/bin:$PATH"
-go version | grep -Fx 'go version go1.27.4 linux/amd64'
+go version | grep -Fx 'go version go1.27.5 linux/amd64'
 mkdir source
 cd source
 git init -q
@@ -24,21 +24,22 @@ git fetch --no-tags --depth=1 origin refs/tags/v1.76.0:refs/tags/v1.76.0
 git checkout --detach 'refs/tags/v1.76.0^{commit}'
 [ "$(git rev-parse HEAD)" = e982ff36668f5130d94b4f70409babb3d964df42 ]
 [ "$(git rev-parse HEAD:go.mod)" = 1196da936a4d93b98a1533d56e0880ea436c2f37 ]
-printf '%s  %s\n' b620dd2b5acad067225e74284c5e3256e6df0747d3c4758dcf1619ab61c00ef4 "$S/module-update.patch" | sha256sum -c
+printf '%s  %s\n' 5c5915f6604000f5a6c004c3fa55718c34d18243e00cd27429bf000c92c85186 "$S/module-update.patch" | sha256sum -c
 git apply --check "$S/module-update.patch"
 git apply "$S/module-update.patch"
 [ "$(git diff --name-only | sort | tr '\n' ' ')" = 'go.mod go.sum ' ]
 git diff --check
 check_lock(){
-  printf '%s  %s\n' 9d3bc9ead16652e6b220947d6c92f4f05130bdfc8ab9188d865cba67320642a0 go.mod 3159d067c74bf73d65ec461c1a0e2b270a91019a4a7c330b630f33436c012f62 go.sum | sha256sum -c
+  printf '%s  %s\n' 39706c2e7757724758267dc9ff4dd2947047d7eb91e251770e3a2cb628c5d304 go.mod 68975b7a86ed5e64b6c06fa12a5132b603e3d79e29d46aef4ebd0478c87ff005 go.sum | sha256sum -c
 }
 check_lock
 export GOFLAGS=-mod=readonly
 # No dependency resolution or lock mutation in the integrated recipe.
-for spec in crypto:v0.59.0 sys:v0.50.0 term:v0.48.0 text:v0.44.0 sync:v0.25.0; do
+for spec in crypto:v0.60.0 net:v0.64.0 sys:v0.50.0 term:v0.48.0 text:v0.44.0 sync:v0.25.0; do
   [ "$(go list -m -f '{{.Version}}' "golang.org/x/${spec%:*}")" = "${spec#*:}" ]
 done
 go list -m all > "$E/module-graph.txt"
+printf '%s  %s\n' d90ccc3982aa85c3ab7a0acb535f437d293cc28bff9911130a8206e64825617d "$E/module-graph.txt" | sha256sum -c
 if grep -E '^golang\.org/x/crypto/openpgp(/|[[:space:]]|$)' "$E/module-graph.txt"; then exit 3; fi
 check_lock
 for m in go.opentelemetry.io/otel go.opentelemetry.io/otel/metric go.opentelemetry.io/otel/trace go.opentelemetry.io/otel/log; do
@@ -48,7 +49,7 @@ go mod download
 go mod verify
 go list -deps -f '{{.ImportPath}} {{join .Imports " "}}' . > "$E/full-deps.txt"
 python "$S/verify.py" graph "$E/full-deps.txt" "$E/full-legacy-imports.txt"
-go build -trimpath -buildvcs=true -ldflags '-X github.com/rclone/rclone/fs.Version=v1.76.0-xtrapec.lab2' -o "$E/rclone" .
+GOPROXY=off go build -p 6 -trimpath -buildvcs=true -ldflags '-X github.com/rclone/rclone/fs.Version=v1.76.0-xtrapec.lab3' -o "$E/rclone" .
 go mod verify
 check_lock
 go version -m "$E/rclone" > "$E/buildinfo.txt"

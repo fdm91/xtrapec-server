@@ -3,15 +3,17 @@ import sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from candidate_security import require, read_json, BLOCKING, SEVERITIES, MANDATORY
+from native_candidate_083.rclone_input import verify_candidate as verify_rclone
 
 def verify(out):
+    verify_rclone(out)
     require((out / "native-pass.txt").read_text().strip() == "PASS", "native runtime gate absent")
     for component in ("api","web","postgres","gateway"):
         doc=read_json(out / f"{component}-sbom.cdx.json")
         components=doc["components"]
         expected={"libssl3":"3.5.10-r0","libcrypto3":"3.5.10-r0","busybox":"1.37.0-r32","busybox-binsh":"1.37.0-r32","ssl_client":"1.37.0-r32"}
         if component in ("api","gateway"):
-            expected.update(openssl="3.5.10-r0",cryptography="51.0.0")
+            expected.update({"openssl":"3.5.10-r0","cryptography":"51.0.0","sqlite-libs":"3.54.1-r0"})
         if component=="api":
             expected.update(libpq="18.7-r0",pyOpenSSL="26.5.1")
         if component=="gateway":

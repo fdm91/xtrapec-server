@@ -33,23 +33,21 @@ La modalità viene scelta durante la configurazione iniziale. Non cambiare modal
 
 Le funzionalità dipendono dalla modalità, dai permessi e dalle integrazioni configurate. La PWA non è un archivio offline. Il client Android ha un ciclo di distribuzione indipendente: **il push nativo Android non è disponibile nella 1.0.0**. Il gateway opzionale self-hosted è pianificato per una versione successiva; non è necessario installarlo per usare il server. Web Push browser, email e notifiche interne restano disponibili secondo configurazione.
 
-### Architettura e immagini Docker
+### Immagini e versioni
 
 xtraPEC utilizza più servizi Docker Compose; non è un container monolitico.
 
-| Servizio Compose | Immagine Docker Hub | Compito |
-| --- | --- | --- |
-| `web` | [fdm91/xtrapec-web](https://hub.docker.com/r/fdm91/xtrapec-web) | Interfaccia web e punto di accesso per il reverse proxy. |
-| `api` | [fdm91/xtrapec-api](https://hub.docker.com/r/fdm91/xtrapec-api) | API, autenticazione, autorizzazioni e logica applicativa. |
-| `worker` | `fdm91/xtrapec-api` | Sincronizzazione PEC e processi in background. |
-| `migrate` | `fdm91/xtrapec-api` | Migrazione dello schema del database; termina dopo l'esecuzione. |
-| `db` | [fdm91/xtrapec-postgres](https://hub.docker.com/r/fdm91/xtrapec-postgres) | PostgreSQL 17 integrato, sostituibile con un server PostgreSQL esterno tramite il profilo ufficiale. |
+| Immagine Docker Hub | Servizi Compose e compito |
+| --- | --- |
+| `fdm91/xtrapec-api` | `api`: autenticazione, autorizzazioni e logica applicativa; `worker`: sincronizzazione e processi in background; `migrate`: migrazione dello schema, termina dopo l'esecuzione. |
+| `fdm91/xtrapec-web` | `web`: interfaccia e punto di accesso per il reverse proxy. |
+| `fdm91/xtrapec-postgres` | `db`: PostgreSQL 17 integrato, sostituibile con PostgreSQL esterno tramite il profilo ufficiale. |
 
-Per la 1.0.0 sono pubblicati i tre repository di immagini sopra indicati. Non esiste un'immagine all-in-one `fdm91/xtrapec`. I tag esatti (es. `1.0.0`) identificano versioni immutabili; `stable` e `latest` sono alias mobili. Per installazioni riproducibili usare i digest del manifest e i file Compose della release, non combinazioni arbitrarie di tag.
+Le tre immagini della 1.0.0 sono pubblicate su [Docker Hub](https://hub.docker.com/u/fdm91). Non esiste un'immagine all-in-one. Il tag di versione esatto è immutabile (es. `1.0.0`); gli alias mobili `stable` e `latest` sono aggiornati solo dopo la verifica della release pubblica. Usa i digest del manifest e i file Compose della versione scelta per installazioni riproducibili.
 
-### Requisiti e installazione
+### Installazione e requisiti
 
-- Host Linux amd64 con Docker Engine e Docker Compose v2, oppure Portainer Docker Standalone.
+- Host Linux amd64 con Docker Engine e Docker Compose v2 (comando `docker compose`), oppure Portainer Docker Standalone.
 - Spazio persistente per database, EML e backup, dimensionato in funzione di numero e dimensione delle PEC.
 - DNS e reverse proxy HTTPS, accesso ai server IMAP/SMTP del proprio gestore e, se necessario, alle integrazioni configurate.
 - Password forti, chiave di cifratura applicativa e chiave di recupero dei backup custodite separatamente. Non esporre al pubblico API o PostgreSQL.
@@ -59,7 +57,7 @@ Per la 1.0.0 sono pubblicati i tre repository di immagini sopra indicati. Non es
 3. Nella stessa directory, verifica il checksum dell'archivio prima di estrarlo:
 
    ```bash
-   grep -F '  xtrapec-1.0.0-installation.zip' SHA256SUMS.txt | sha256sum --strict -c -
+   awk '$2 == "xtrapec-1.0.0-installation.zip"' SHA256SUMS.txt | sha256sum --strict -c -
    ```
 
    Il file `xtrapec-1.0.0-installation.zip` deve risultare OK. Non usare il kit in caso di errore.
@@ -115,23 +113,21 @@ Choose the mode during initial setup. Do not convert an existing database simply
 
 Features depend on mode, permissions and configured integrations. The PWA is not an offline archive. The Android client has an independent release cycle: **native Android push is unavailable in 1.0.0**. An optional self-hosted gateway is planned for a later version and is not required to run the server. Browser Web Push, email and in-app notifications remain separate.
 
-### Architecture and Docker images
+### Images and versions
 
 xtraPEC consists of multiple Docker Compose services, not a monolithic container.
 
-| Compose service | Docker Hub image | Purpose |
-| --- | --- | --- |
-| `web` | [fdm91/xtrapec-web](https://hub.docker.com/r/fdm91/xtrapec-web) | Web interface and reverse-proxy entry point. |
-| `api` | [fdm91/xtrapec-api](https://hub.docker.com/r/fdm91/xtrapec-api) | API, authentication, authorization and application logic. |
-| `worker` | `fdm91/xtrapec-api` | PEC synchronization and background processing. |
-| `migrate` | `fdm91/xtrapec-api` | One-shot database schema migration. |
-| `db` | [fdm91/xtrapec-postgres](https://hub.docker.com/r/fdm91/xtrapec-postgres) | Integrated PostgreSQL 17; an external PostgreSQL server is supported through the official profile. |
+| Docker Hub image | Compose services and purpose |
+| --- | --- |
+| `fdm91/xtrapec-api` | `api`: authentication, authorization and application logic; `worker`: synchronization and background processing; `migrate`: one-shot schema migration. |
+| `fdm91/xtrapec-web` | `web`: interface and reverse-proxy entry point. |
+| `fdm91/xtrapec-postgres` | `db`: integrated PostgreSQL 17, replaceable with external PostgreSQL using the official profile. |
 
-The three image repositories above are published for 1.0.0. There is no all-in-one `fdm91/xtrapec` image. Exact version tags (e.g. `1.0.0`) identify immutable versions; `stable` and `latest` are movable aliases. For reproducible deployments, use the release manifest's digests and Compose files, not arbitrary tag combinations.
+The three 1.0.0 images are published on [Docker Hub](https://hub.docker.com/u/fdm91). There is no all-in-one image. Use immutable exact-version tags (e.g. `1.0.0`); movable aliases `stable` and `latest` are updated only after public release verification. Use the release manifest's digests and Compose files for reproducible installations.
 
-### Requirements and installation
+### Installation and requirements
 
-- Linux amd64 host with Docker Engine and Docker Compose v2, or Portainer Docker Standalone.
+- Linux amd64 host with Docker Engine and Docker Compose v2 (`docker compose` CLI), or Portainer Docker Standalone.
 - Persistent storage for the database, EML and backups, sized for the number and size of messages.
 - DNS and an HTTPS reverse proxy, connectivity to your PEC provider's IMAP/SMTP servers and any configured integrations.
 - Strong passwords, an application encryption key and a separately protected backup recovery key. Do not expose the API or PostgreSQL publicly.
@@ -141,7 +137,7 @@ The three image repositories above are published for 1.0.0. There is no all-in-o
 3. In the same directory, verify the archive checksum before extraction:
 
    ```bash
-   grep -F '  xtrapec-1.0.0-installation.zip' SHA256SUMS.txt | sha256sum --strict -c -
+   awk '$2 == "xtrapec-1.0.0-installation.zip"' SHA256SUMS.txt | sha256sum --strict -c -
    ```
 
    The result for `xtrapec-1.0.0-installation.zip` must be OK. Do not use the kit if verification fails.
