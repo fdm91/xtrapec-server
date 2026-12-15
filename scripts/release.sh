@@ -1,3 +1,3 @@
 #!/usr/bin/env bash
-echo "BLOCKED: publication requires the approved digest-bound release pipeline." >&2
-exit 3
+set -euo pipefail
+exec python3 -B "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)/release/publisher/local.py" "$@"

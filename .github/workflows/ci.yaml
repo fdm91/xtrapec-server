@@ -261,8 +261,10 @@ jobs:
           pip install PyYAML
           cd release/first-public
           python -m unittest -q test_release_kit.py
-      - name: Test release publisher boundary and signature verifier
-        run: python3 -B -m unittest discover -s release/publisher -p 'test_*.py'
+      - name: Test local release publisher
+        run: |
+          bash -n scripts/release.sh
+          python3 -B -m unittest discover -s release/publisher -p 'test_*.py'
       - name: Validate published and local compose files
         run: |
           docker compose --env-file .env.example -f compose.yaml config --quiet
