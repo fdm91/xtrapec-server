@@ -149,6 +149,8 @@ class GitHub:
             need(HEX.fullmatch(obj['sha']) is not None, 'invalid Git object SHA')
             if name == e.TAG:
                 need(obj['type'] == 'tag', 'version tag not annotated')
+                if plan.retained_tag is not None:
+                    need(obj['sha'] == plan.retained_tag[0], 'retained annotated tag object differs')
                 _, tag = self._api(REPO + '/git/tags/' + obj['sha'], anonymous=anonymous)
                 need(tag['sha'] == obj['sha'] and tag['tag'] == name and tag['object']['type'] == 'commit'
                      and tag['message'] == self.tag_message(plan), 'version tag object mismatch')
@@ -161,10 +163,12 @@ class GitHub:
 
     @staticmethod
     def tag_message(plan):
-        return 'xtraPEC 1.0.0\nApproved manifest SHA256: ' + plan.approval_sha256
+        approval = plan.retained_tag[1] if plan.retained_tag is not None else plan.approval_sha256
+        return 'xtraPEC 1.0.0\nApproved manifest SHA256: ' + approval
 
     def create_tag(self, plan, name, commit, *, annotated):
         need(name in RELEASE_NAMES and commit == plan.source and annotated == (name == e.TAG), 'unexpected tag target')
+        need(not (name == e.TAG and plan.retained_tag is not None), 'retained tag must never be recreated')
         need(name not in self.tags(plan), 'tag already exists')
         target = commit
         if annotated:
@@ -415,9 +419,10 @@ class PublicationBackend:
     The guard is responsible for current rules, explicit approval, writer lock,
     semantic evidence, private-source visibility and authenticated preflight.
     """
-    def __init__(self, github, registry, *, guard, smoke, tag_writer=None):
+    def __init__(self, github, registry, *, guard, smoke, tag_writer=None, draft_writer=None, release_writer=None):
         self.github,self.registry,self.guard,self.smoke=github,registry,guard,smoke
         self.tag_writer = tag_writer
+        self.draft_writer, self.release_writer = draft_writer, release_writer
         self.plan=None
 
     def authorize(self,plan,phase):
@@ -438,7 +443,8 @@ class PublicationBackend:
         writer(self.plan,tag,commit,annotated=annotated)
 
     def create_draft(self,tag,title,notes):
-        return self.github.create_draft(self.plan,tag,title,notes)
+        writer = self.github.create_draft if self.draft_writer is None else self.draft_writer
+        return writer(self.plan,tag,title,notes)
 
     def upload_asset(self,release_id,name,path,sha256):
         self.github.upload_asset(self.plan,release_id,name,path,sha256)
@@ -453,7 +459,10 @@ class PublicationBackend:
         need(self.smoke(plan) is None,'unexpected smoke result')
 
     def publish(self,release_id):
-        self.github.publish(release_id)
+        if self.release_writer is None:
+            self.github.publish(release_id)
+        else:
+            self.release_writer(self.plan,release_id)
 
     def public_release(self,plan):
         r,latest=self.github.release(plan,anonymous=True,download=True)

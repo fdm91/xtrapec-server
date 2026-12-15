@@ -221,6 +221,56 @@ class WriterTests(unittest.TestCase):
         backend.create_draft(e.TAG,e.TAG,b'notes')
         github.create_draft.assert_called_once_with(plan,e.TAG,e.TAG,b'notes')
 
+    def test_release_scoped_token_per_operation_and_revocation(self):
+        from types import SimpleNamespace
+        notes=b'synthetic notes'
+        assets={e.NOTES:hashlib.sha256(notes).hexdigest()}
+        plan=SimpleNamespace(source='a'*40,assets=assets,expires=q.now()+dt.timedelta(hours=1))
+        for operation in ('draft','publish'):
+            for failure in (False,True):
+                with self.subTest(operation=operation,failure=failure):
+                    gh=Mock();gh.tags.return_value={e.TAG:plan.source}
+                    gh.release.return_value=(None,None) if operation=='draft' else (
+                        e.Release(8,e.TAG,e.TAG,True,False,assets[e.NOTES],assets),None)
+                    gh.create_draft.return_value=8
+                    call=gh.create_draft if operation=='draft' else gh.publish
+                    if failure:call.side_effect=e.ExecutionBlocked('synthetic')
+                    with patch.object(q,'mint_app',return_value=('synthetic-scope',None)) as mint,patch.object(t,'GitHub',return_value=gh),patch.object(q,'app_api') as api:
+                        def execute():
+                            kw={'en':self.en,'pem':'synthetic','work':self.work}
+                            return q.create_protected_draft(plan,e.TAG,e.TAG,notes,**kw) if operation=='draft' else q.publish_protected_release(plan,8,**kw)
+                        if failure:
+                            with self.assertRaises(e.ExecutionBlocked):execute()
+                        else:execute()
+                        self.assertEqual(mint.call_args.kwargs,{'tag_write':True})
+                        self.assertEqual(call.call_count,1)
+                        self.assertEqual(api.call_args.args,('synthetic-scope','/installation/token'))
+                        self.assertEqual(api.call_args.kwargs['method'],'DELETE')
+
+    def test_release_scope_cannot_modify_unexpected_draft(self):
+        from types import SimpleNamespace
+        plan=SimpleNamespace(source='a'*40,assets={e.NOTES:'b'*64},expires=q.now()+dt.timedelta(hours=1))
+        gh=Mock();gh.tags.return_value={e.TAG:plan.source};gh.release.return_value=(None,None)
+        with patch.object(q,'mint_app',return_value=('synthetic-scope',None)),patch.object(t,'GitHub',return_value=gh),patch.object(q,'app_api') as api:
+            with self.assertRaises(e.ExecutionBlocked):
+                q.publish_protected_release(plan,8,en=self.en,pem='synthetic',work=self.work)
+            gh.publish.assert_not_called()
+            self.assertEqual(api.call_args.kwargs['method'],'DELETE')
+
+    def test_backend_routes_release_operations_but_not_assets(self):
+        from types import SimpleNamespace
+        plan=SimpleNamespace(source='a'*40)
+        gh=Mock();draft=Mock(return_value=8);publish=Mock()
+        backend=t.PublicationBackend(gh,Mock(),guard=Mock(return_value=None),smoke=Mock(),draft_writer=draft,release_writer=publish)
+        backend.authorize(plan,'draft')
+        self.assertEqual(backend.create_draft(e.TAG,e.TAG,b'notes'),8)
+        backend.upload_asset(8,'sample.json',self.work/'sample.json','a'*64)
+        backend.publish(8)
+        draft.assert_called_once_with(plan,e.TAG,e.TAG,b'notes')
+        publish.assert_called_once_with(plan,8)
+        gh.create_draft.assert_not_called();gh.publish.assert_not_called()
+        gh.upload_asset.assert_called_once_with(plan,8,'sample.json',self.work/'sample.json','a'*64)
+
     def test_journal_reconciled_attempt_is_retained(self):
         j=q.RemoteJournal(self.work,self.en,self.work/'auth','synthetic',123)
         prior={q.JOURNAL_PREFIX+'synthetic':'sha256:'+'a'*64}
