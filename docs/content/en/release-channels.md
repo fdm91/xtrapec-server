@@ -35,3 +35,5 @@ The app version is 0.8.2. REV2 distinguishes the second unpublished candidate pa
 ## Release publication (maintainer)
 
 Release 1.0.0 has been published with the three planned images and stable/latest aliases. For subsequent releases, after CI, QA, security review and preparation of exact artifacts, the maintainer runs `bash scripts/release.sh /path/to/manifest.json` from the qualified checkout. The command uses local GitHub, Git, Skopeo and Docker Compose tools; it validates the manifest, preserves immutable tags and digests, resumes interrupted publication after reconciliation and promotes aliases only after public verification. It performs no deployment, requires no dedicated approval workflow and does not change the in-app update checker. A move to official PostgreSQL requires a separately qualified candidate; 1.0.0 remains unchanged.
+
+For pull request CI, `refs/heads/stable` identifies the integration branch and `refs/tags/stable` the published release's Git alias. They can point to different commits: the change contract compares the explicit base branch, not the tag. Mandatory documentation and IT/EN review checks remain unchanged.

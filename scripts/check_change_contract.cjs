@@ -7,7 +7,7 @@ const base=process.env.GITHUB_BASE_REF
 if (!base) {console.log('[change-contract] No PR base, skip diff scope check');process.exit(0)}
 const run=(...args)=>cp.execFileSync('git',args,{cwd:root,encoding:'utf8'}).trim()
 let files
-try {run('fetch','--no-tags','origin',base);files=run('diff','--name-only',`origin/${base}...HEAD`).split('\n').filter(Boolean)}
+try {run('fetch','--no-tags','origin',`refs/heads/${base}`);files=run('diff','--name-only','FETCH_HEAD...HEAD').split('\n').filter(Boolean)}
 catch(e){console.error('[change-contract] Cannot determine PR base:',e.message);process.exit(1)}
 const source=files.some(f=>/^(backend\/(app|alembic)|frontend\/src|scripts\/)/.test(f))
 if(source && !files.some(f=>/^docs\/(content\/|RELEASE_NOTES_)/.test(f))){ console.error('[change-contract] A source change must also update docs/content or release notes');process.exit(1)}

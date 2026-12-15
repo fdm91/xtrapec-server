@@ -16,7 +16,7 @@ from pathlib import Path, PurePosixPath
 ROOT = Path(__file__).resolve().parent
 VERSION = '0.8.2'
 NAMESPACE = 'fdm91'
-REPO = 'fdm91github/xtrapec'
+REPO = 'fdm91/xtrapec'
 SCHEMA = '036_rule_run_reports'
 SOURCE_SHA = 'e5dfb7efff7fcc5356b26de99f124359c287d2e1b2312da154011ff21c6826c6'
 DOCS_SHA = 'c9f42cc194cae2b06a76a26035fe608d8f9ecc197fb2569cc934e2be023309fc'
@@ -66,7 +66,7 @@ def bootstrap_private():
     # is never modified by this command.
     require(shutil.which('gh'), 'Install GitHub CLI on the maintainer workstation')
     actor = run('gh', 'api', 'user', '--jq', '.login')
-    require(actor.returncode == 0 and actor.stdout.strip().casefold() == 'fdm91github', 'Authenticate locally as fdm91github (gh auth login); no credentials in chat')
+    require(actor.returncode == 0 and actor.stdout.strip().casefold() == 'fdm91', 'Authenticate locally as fdm91 (gh auth login); no credentials in chat')
     result = run('gh', 'api', '--include', 'repos/'+REPO)
     if result.returncode == 0:
         print('Repository already exists. No changes made. Inspect it before continuing.')

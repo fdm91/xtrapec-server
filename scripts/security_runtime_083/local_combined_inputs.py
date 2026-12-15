@@ -15,7 +15,7 @@ def load_lock():
     lock = json.loads((HERE / "local-combined-lock.json").read_text())
     require(lock["executor"] == "local-private" and
             lock["scope"] == "PRIVATE_COMBINED_NATIVE_QUALIFICATION_ONLY" and
-            lock["repository"] == "fdm91github/xtrapec" and
+            lock["repository"] == "fdm91/xtrapec" and
             lock["repository_id"] == 1473774976 and
             set(lock["artifacts"]) == {"apk", "cryptography", "grpc"},
             "unexpected local combined scope")

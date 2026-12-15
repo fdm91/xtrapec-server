@@ -32,7 +32,7 @@ New operators should start with the [complete tutorial](operator.md), then [acce
 
 ## Third-party licenses
 
-Original code remains MIT-licensed; preliminary third-party license and notice materials are documented in the [official repository](https://github.com/fdm91github/xtrapec). Redistribution obligations, including any required corresponding source, must be verified for the exact artifacts before release. No approval is implied.
+Original code remains MIT-licensed; preliminary third-party license and notice materials are documented in the [official repository](https://github.com/fdm91/xtrapec-server). Redistribution obligations, including any required corresponding source, must be verified for the exact artifacts before release. No approval is implied.
 
 ### Collection for 0.8.3 (2026-12-03)
 

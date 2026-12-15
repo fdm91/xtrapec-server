@@ -488,7 +488,7 @@ Global admin palette through shared tokens, five presets plus contrast-validated
 
 ### Regola editoriale — revisione documentale beta.27
 
-I testi italiani, le label e la documentazione utilizzano accenti corretti in UTF-8: «è», «sarà», «può», «più», «perché», «attività». Non confondere le congiunzioni e i pronomi con le forme accentate. La verifica linguistica è parte del gate di qualità e non deve alterare stringhe tecniche, URL o comandi. Riferimenti ufficiali: https://github.com/fdm91github/xtrapec (repository previsto, non ancora pubblicato).
+I testi italiani, le label e la documentazione utilizzano accenti corretti in UTF-8: «è», «sarà», «può», «più», «perché», «attività». Non confondere le congiunzioni e i pronomi con le forme accentate. La verifica linguistica è parte del gate di qualità e non deve alterare stringhe tecniche, URL o comandi. Riferimenti ufficiali: https://github.com/fdm91/xtrapec-server (repository ufficiale del Server).
 
 
 ### Card artwork / Grafica delle schede
