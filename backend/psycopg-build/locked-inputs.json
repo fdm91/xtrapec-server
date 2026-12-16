@@ -11,7 +11,7 @@
   "profiles": {
     "libpq-builder": {
       "count": 56,
-      "sha256": "a1cbff494b29351c93c3293eed577eff32327444b9a84f0c6cb87c0872892b90",
+      "sha256": "46ed98bdd56eca61a64a68998e5b451879ee6903ad9159128c8c076fe4c7f9b9",
       "apks": [
         "binutils-2.45.1-r1.apk",
         "build-base-0.5-r4.apk",
@@ -23,7 +23,7 @@
         "isl26-0.26-r2.apk",
         "jansson-2.15.0-r0.apk",
         "libatomic-15.2.0-r5.apk",
-        "libcrypto3-3.5.9-r1.apk",
+        "libcrypto3-3.5.10-r0.apk",
         "libffi-3.8.2-r0.apk",
         "libgcc-15.2.0-r5.apk",
         "libgcc-static-15.2.0-r5.apk",
@@ -31,15 +31,15 @@
         "libmagic-5.47-r2.apk",
         "libpq-18.7-r0.apk",
         "libpq-dev-18.7-r0.apk",
-        "libssl3-3.5.9-r1.apk",
+        "libssl3-3.5.10-r0.apk",
         "libstdc++-15.2.0-r5.apk",
         "libstdc++-dev-15.2.0-r5.apk",
         "make-4.4.1-r4.apk",
         "mpc1-1.3.1-r1.apk",
         "mpfr4-4.2.2-r0.apk",
         "musl-dev-1.2.6-r3.apk",
-        "openssl-3.5.9-r1.apk",
-        "openssl-dev-3.5.9-r1.apk",
+        "openssl-3.5.10-r0.apk",
+        "openssl-dev-3.5.10-r0.apk",
         "patch-2.8.1-r0.apk",
         "pkgconf-2.5.1-r0.apk",
         "zlib-1.4-r0.apk",
@@ -48,15 +48,15 @@
     },
     "libpq-runtime": {
       "count": 33,
-      "sha256": "3b3399795bef84bb6d3c72c0f5603d80553815a2c149a04e5fdd11ec5c509c2f",
+      "sha256": "e822a6fe49c19f6182a4996eb47cc867683b4b07ef4a5ab38333285fb67a3b43",
       "apks": [
-        "libcrypto3-3.5.9-r1.apk",
+        "libcrypto3-3.5.10-r0.apk",
         "libffi-3.8.2-r0.apk",
         "libgcc-15.2.0-r5.apk",
         "libpq-18.7-r0.apk",
-        "libssl3-3.5.9-r1.apk",
+        "libssl3-3.5.10-r0.apk",
         "libstdc++-15.2.0-r5.apk",
-        "openssl-3.5.9-r1.apk",
+        "openssl-3.5.10-r0.apk",
         "zlib-1.4-r0.apk"
       ]
     }
@@ -123,10 +123,10 @@
       "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libatomic-15.2.0-r5.apk"
     },
     {
-      "file": "libcrypto3-3.5.9-r1.apk",
-      "bytes": 1980117,
-      "sha256": "042026082cc9bc7872d1baa81755c50efa70b05f03b5369fdc5f0a1303009720",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libcrypto3-3.5.9-r1.apk"
+      "file": "libcrypto3-3.5.10-r0.apk",
+      "bytes": 1981271,
+      "sha256": "4d83ddbbfb98473a7a203abcef0388a1ded210d9e08d9605cc3efb1f5904c817",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libcrypto3-3.5.10-r0.apk"
     },
     {
       "file": "libffi-3.8.2-r0.apk",
@@ -171,10 +171,10 @@
       "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libpq-dev-18.7-r0.apk"
     },
     {
-      "file": "libssl3-3.5.9-r1.apk",
-      "bytes": 382098,
-      "sha256": "18c5778cbe52e1991303f8531970b05d4e6e036ea08349322f7422f42a689dc7",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libssl3-3.5.9-r1.apk"
+      "file": "libssl3-3.5.10-r0.apk",
+      "bytes": 383411,
+      "sha256": "f854b75592662f5cf4057386deda2af70b88cf24c688ab516c45bb08039534a4",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libssl3-3.5.10-r0.apk"
     },
     {
       "file": "libstdc++-15.2.0-r5.apk",
@@ -213,16 +213,16 @@
       "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/musl-dev-1.2.6-r3.apk"
     },
     {
-      "file": "openssl-3.5.9-r1.apk",
-      "bytes": 340122,
-      "sha256": "ed11241475e5757ce8eb9788b18116a804a579395d4813605df12989a2acbabf",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/openssl-3.5.9-r1.apk"
+      "file": "openssl-3.5.10-r0.apk",
+      "bytes": 340446,
+      "sha256": "c6e17c4f37efd8d7393ee1b674a05dc529acedc1c10c20e3ee81eff682d491a6",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/openssl-3.5.10-r0.apk"
     },
     {
-      "file": "openssl-dev-3.5.9-r1.apk",
-      "bytes": 365989,
-      "sha256": "6a5734c3a00cf03aaa9cb0f4ff8c6d12d3b0c0c5f1490a3491eaf13a16ae044c",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/openssl-dev-3.5.9-r1.apk"
+      "file": "openssl-dev-3.5.10-r0.apk",
+      "bytes": 366038,
+      "sha256": "6f9fcaff7887ca5bb899b3007c2460a0f2dcc9bfd904a9d065a9a740f7ee32dd",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/openssl-dev-3.5.10-r0.apk"
     },
     {
       "file": "patch-2.8.1-r0.apk",
