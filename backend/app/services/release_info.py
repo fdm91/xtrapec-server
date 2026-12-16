@@ -114,6 +114,19 @@ class ReleaseRedirect(HTTPRedirectHandler):
         return super().redirect_request(req,fp,code,msg,headers,newurl)
 
 
+def _unique_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError('duplicate manifest key')
+        result[key] = value
+    return result
+
+
+def _reject_json_constant(value):
+    raise ValueError('invalid manifest number')
+
+
 def get_manifest(version):
     if version_key(version) is None:raise ValueError('invalid version')
     url=f'https://github.com/fdm91/xtrapec-server/releases/download/v{version}/upgrade-manifest.json'
@@ -121,7 +134,11 @@ def get_manifest(version):
     with opener.open(Request(url,headers={'Accept':'application/json','User-Agent':'XtraPEC-update-check'}),timeout=5) as response:
         body=response.read(262145)
     if len(body)>262144:raise ValueError('oversized manifest')
-    return json.loads(body)
+    try:
+        return json.loads(body.decode('utf-8'), object_pairs_hook=_unique_json_object,
+                          parse_constant=_reject_json_constant)
+    except RecursionError as exc:
+        raise ValueError('manifest nesting exceeds parser limit') from exc
 
 
 def checked_release(namespace,installed,arch,channel):
