@@ -4,7 +4,7 @@
 
 ## Reporting a vulnerability
 
-XtraPEC handles sensitive certified email. Please report suspected security flaws privately using the repository's **Security > Advisories > Report a vulnerability** feature, once private vulnerability reporting is enabled on the official GitHub repository. Do not post exploit details, credentials, production logs, PEC messages or backups in a public issue. The planned repository is [github.com/fdm91/xtrapec-server](https://github.com/fdm91/xtrapec-server); it is not public yet. Private reporting must be enabled and verified before publication.
+xtraPEC handles sensitive certified email. The official public repository is [github.com/fdm91/xtrapec-server](https://github.com/fdm91/xtrapec-server). Use **Security > Advisories > Report a vulnerability** if the private reporting form is available. If it is unavailable, request a private reporting channel from the maintainer using a public issue containing only a generic request for contact, without disclosing any vulnerability or affected installation. Do not post exploit details, credentials, production logs, PEC messages or backups in a public issue.
 
 Include the affected version or commit, deployment topology, affected component, sanitized reproduction with synthetic data, impact, and proposed mitigation if known. Never test against an installation without its owner's permission. Share only the minimum necessary information. The maintainer aims to acknowledge reports within 7 calendar days and coordinate disclosure and remediation according to severity and available resources; these are targets, not a commercial SLA. Do not publish a working exploit before a coordinated fix or agreed disclosure date. A public advisory will identify affected versions, mitigation, and a fixed version when available.
 
@@ -12,12 +12,12 @@ Include the affected version or commit, deployment topology, affected component,
 
 | Channel | Security support |
 | --- | --- |
-| Latest stable (once published) | Intended maintained release |
+| Latest stable (1.0.0) | Maintained release |
 | Current RC | Candidate fixes; not a production support promise |
 | Alpha/beta | Development previews; upgrade to the latest tested build; no production guarantee |
 | Older unsupported releases | Upgrade; no guaranteed backports |
 
-As of 2026-11-27, 0.8.2 is a first-release candidate, not approved for deployment. No stable or public RC is represented as available. Enable private vulnerability reporting and verify the actual reporting route before public release.
+The first stable release, [1.0.0](https://github.com/fdm91/xtrapec-server/releases/tag/v1.0.0), was published on 2026-12-15. The 1.1.0 development branch is not a supported stable release.
 
 ## Scope and deployment
 
@@ -25,11 +25,11 @@ In scope: API authentication/authorization, CSRF/session/MFA/passkey handling, m
 
 ## Italiano — segnalazione delle vulnerabilità
 
-XtraPEC gestisce comunicazioni certificate sensibili. Segnalare le vulnerabilità tramite il canale privato GitHub, da attivare prima della pubblicazione. Il repository ufficiale previsto è [github.com/fdm91/xtrapec-server](https://github.com/fdm91/xtrapec-server), non ancora pubblicato. Quando sarà disponibile, sarà possibile usare **Security > Advisories > Report a vulnerability**, dopo l'attivazione e la verifica del canale privato.
+xtraPEC gestisce comunicazioni certificate sensibili. Il repository pubblico ufficiale è [github.com/fdm91/xtrapec-server](https://github.com/fdm91/xtrapec-server). Usa **Security > Advisories > Report a vulnerability** se il modulo privato è disponibile. In caso contrario, richiedi al manutentore un canale privato tramite una issue pubblica contenente esclusivamente una generica richiesta di contatto, senza dettagli della vulnerabilità o dell'installazione interessata.
 
 Non pubblicare dettagli tecnici sensibili, password, token, log di produzione, PEC o backup. Indicare versione o commit, architettura, componente interessato, riproduzione con dati sintetici, impatto e possibile mitigazione. Non effettuare test su installazioni senza autorizzazione del titolare. L'obiettivo di presa in carico è entro sette giorni di calendario, senza SLA commerciale. Correzione e divulgazione saranno coordinate in base alla gravità e alle risorse disponibili.
 
-Le versioni alpha, beta e RC sono anteprime, non garantiscono supporto in produzione. La stable più recente sarà la versione mantenuta. Al 27/11/2026 la 0.8.2 è la candidata al primo rilascio non autorizzata al deploy; non è stata pubblicata una RC. Il perimetro include autenticazione, autorizzazioni, PEC/MIME, worker, backup, integrazioni, audit e supply chain. Applicare TLS, isolamento, aggiornamenti, protezione delle chiavi e ripristino isolato. XtraPEC non certifica l'organizzazione né sostituisce la conservazione digitale a norma.
+Le versioni alpha, beta e RC sono anteprime, non garantiscono supporto in produzione. La stable mantenuta è la [1.0.0](https://github.com/fdm91/xtrapec-server/releases/tag/v1.0.0), pubblicata il 15/12/2026. Il ramo di sviluppo 1.1.0 non è una release stable supportata. Il perimetro include autenticazione, autorizzazioni, PEC/MIME, worker, backup, integrazioni, audit e supply chain. Applicare TLS, isolamento, aggiornamenti, protezione delle chiavi e ripristino isolato. XtraPEC non certifica l'organizzazione né sostituisce la conservazione digitale a norma.
 
 ## Beta.30 release gate
 

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { get, patch, post } from '../lib/api'
 import { useI18n } from '../lib/i18n'
 import { ImapFolderDiscovery, type FolderMap } from './ImapFolderDiscovery'
-import { UiPanel } from './UiPrimitives'
+import { UiPanel, UiInfoDialog } from './UiPrimitives'
 
 // These are same-server IMAP subfolders, NOT the external paid PEC archive.
 type Folder={id:string;remote_name:string;kind:'sent'|'inbound'|'archive';enabled:boolean;
@@ -13,6 +13,19 @@ export function MailboxFolderPanel({mailboxId,primaryFolder,notify}:{mailboxId:s
   const tr=useI18n()
   const [folders,setFolders]=useState<Folder[]>([])
   const [busy,setBusy]=useState(false)
+  const [correction,setCorrection]=useState<{folder:Folder;target:'sent'|'inbound';eligible_messages:number;blocked_reason:string|null;confirmation:string|null}|null>(null)
+  const previewCorrection=async(folder:Folder)=>{
+    const target=folder.kind==='sent'?'inbound':'sent'
+    setBusy(true)
+    try{const data=await get<{eligible_messages:number;blocked_reason:string|null;confirmation:string|null}>(`/mailboxes/${mailboxId}/folders/${folder.id}/mapping-preview?target=${target}`);setCorrection({folder,target,...data})}
+    catch(e){notify(String(e))}finally{setBusy(false)}
+  }
+  const applyCorrection=async()=>{
+    if(!correction?.confirmation||busy)return
+    setBusy(true)
+    try{await post(`/mailboxes/${mailboxId}/folders/${correction.folder.id}/mapping-apply`,{target:correction.target,confirmation:correction.confirmation});setCorrection(null);load();notify(tr('Mappatura cartelle aggiornata'))}
+    catch(e){setCorrection(null);notify(String(e))}finally{setBusy(false)}
+  }
   const load=useCallback(()=>{void get<Folder[]>(`/mailboxes/${mailboxId}/folders`).then(setFolders).catch(e=>notify(String(e)))},[mailboxId,notify])
   useEffect(()=>{load()},[load])
   const addMappings=async(_primary:string,mappings:FolderMap[])=>{
@@ -52,11 +65,17 @@ export function MailboxFolderPanel({mailboxId,primaryFolder,notify}:{mailboxId:s
         onClick={()=>void toggle(folder)}>{tr(folder.enabled?'Disabilita sincronizzazione':'Abilita sincronizzazione')}</button>
       {folder.kind!=='sent'&&folder.label_id&&<button className="btn btn-secondary btn-sm" type="button" disabled={busy}
         onClick={()=>void reconcile(folder)}>{tr('Ricollega etichette')}</button>}
+      <button className="btn btn-secondary btn-sm" type="button" disabled={busy} onClick={()=>void previewCorrection(folder)}>{tr('Correggi classificazione IMAP')}</button>
       {!folder.enabled&&folder.last_error&&<button className="btn btn-secondary btn-sm" type="button" disabled={busy}
         onClick={()=>void revalidate(folder)}>{tr('Rivalida cartella in sola lettura')}</button>}
     </div>)}
     <ImapFolderDiscovery buttonLabel={tr('Rileva cartelle della PEC')} endpoint={`/mailboxes/${mailboxId}/discover`} initialPrimary={primaryFolder} alreadyMapped={folders.map(f=>f.remote_name)}
       onSelection={(primary,maps)=>{if(primary!==primaryFolder){notify(tr('La cartella primaria già sincronizzata non può essere modificata senza migrazione assistita'));return}void addMappings(primary,maps)}} notify={notify}/>
     </div>
+    {correction&&<UiInfoDialog title={tr('Correggi classificazione IMAP')} onClose={()=>{if(!busy)setCorrection(null)}} confirmLabel={tr('Applica mappatura cartelle')} onConfirm={correction.confirmation&&!busy?()=>void applyCorrection():undefined}>
+      <p>{correction.folder.remote_name} → {tr(correction.target==='sent'?'Posta inviata':'Posta in arrivo')}</p>
+      <p>{tr('PEC riclassificabili')}: {correction.eligible_messages}</p>
+      {correction.blocked_reason&&<p role="alert">{tr('Riclassificazione bloccata: è necessaria una verifica amministrativa.')} ({correction.blocked_reason})</p>}
+    </UiInfoDialog>}
   </UiPanel>
 }

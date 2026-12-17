@@ -4,7 +4,7 @@ Percorso: Amministrazione → Registro log e syslog. Solo admin. Il registro aud
 
 ## Retention
 
-`0` = nessuna scadenza automatica. Se abiliti una durata, minimo 184 giorni, massimo 36500. Prima verifica obblighi aziendali, legali e protezione audit. Registra approvazione e backup; scadenza è eliminazione, non semplice filtro. Controlla integrità e checkpoint, eventuali errori sospendono la retention. Non alterare direttamente tabelle audit. Per politiche più articolate usare processo amministrativo approvato.
+`0` = nessuna scadenza automatica. Se abiliti una durata, minimo 1 giorno, massimo 36500. Prima verifica obblighi aziendali, legali e protezione audit. Registra approvazione e backup; scadenza è eliminazione, non semplice filtro. Controlla integrità e checkpoint, eventuali errori sospendono la retention. Non alterare direttamente tabelle audit. Per politiche più articolate usare processo amministrativo approvato.
 
 ## Syslog
 
@@ -20,7 +20,7 @@ Riferimento del contratto API, non necessariamente etichette GUI. I default indi
 
 | Parametro | Tipo / valori | Default schema | Vincoli dichiarati | Significato |
 |---|---|---|---|---|
-| `retention_days` | `int` | `0` | `ge=0, le=36500` | 0 = conservazione senza scadenza automatica; altrimenti 184–36500 giorni. Verificare obblighi e integrità prima di abilitare. |
+| `retention_days` | `int` | `0` | `ge=0, le=36500` | 0 = conservazione senza scadenza automatica; altrimenti 1–36500 giorni. Verificare obblighi e integrità prima di abilitare. |
 | `enabled` | `bool` | `False` | — | Attiva la funzione specifica; prerequisiti descritti nel capitolo. Disabilitare non implica cancellazione dei dati. |
 | `host` | `str` | `''` | `max_length=253` | Hostname del servizio remoto, verificare DNS, percorso rete e certificato. |
 | `port` | `int` | `6514` | `ge=1, le=65535` | Porta TCP servizio; adattare al trasporto e configurazione reale. |

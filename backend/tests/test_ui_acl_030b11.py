@@ -11,7 +11,7 @@ from app.models import (User, Mailbox, MailboxGrant, AccessGroup, GroupMember,
                         GroupMailboxGrant, Contact, MailboxQuotaSnapshot)
 from app.dependencies import may_bulk_send, need_bulk_send
 from app.routes.bulk_campaigns import list_campaigns, preview, PrepareIn
-from app.routes.contacts import resolve_contact_names, ContactResolveIn
+from app.routes.contacts import resolve_contact_names, resolve_contact_details, ContactResolveIn
 from app.routes.mailboxes import visible_quota
 from app.routes.users import update_user
 from app.schemas import UserUpdate
@@ -98,5 +98,7 @@ def test_contact_resolver_private_and_quota_visible_only(env):
     db.commit()
     names=resolve_contact_names(ContactResolveIn(emails=['sender@pec.example.org','private@pec.example.org']),operator,db)
     assert names=={'sender@pec.example.org':'Nome in rubrica'}
+    details=resolve_contact_details(ContactResolveIn(emails=['sender@pec.example.org','private@pec.example.org']),operator,db)
+    assert list(details)==['sender@pec.example.org'] and details['sender@pec.example.org']['name']=='Nome in rubrica'
     assert visible_quota(operator,db)[0]['quota']['percent']==80
     assert visible_quota(other,db)==[]

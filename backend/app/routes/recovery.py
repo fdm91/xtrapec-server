@@ -14,7 +14,7 @@ from app.models import User,Session,LoginChallenge,Passkey,ApiToken,SystemMailSe
 from app.security import random_token,token_hash,hash_password,encrypt_secret,verify_password
 from app.services.auditing import audit
 from app.services.strong_auth import enrolled
-from app.services.system_mail import enqueue
+from app.services.system_mail import enqueue, policy_lock, current_config
 from app.routes.auth import utc
 from app.routes.security_factors import verify_account_password
 
@@ -66,7 +66,8 @@ def find_record(db,token,purpose,lock=False):
 
 def issue(db,user,purpose,request,login=None):
     # Caller holds the account lock; one active code per account and purpose.
-    config=db.get(SystemMailSettings,1)
+    policy_lock(db)
+    config=current_config(db)
     if not config or not config.enabled:return
     now=datetime.now(timezone.utc)
     if db.bind.dialect.name=='postgresql':db.execute(text('SELECT pg_advisory_xact_lock(87204119213029)'))

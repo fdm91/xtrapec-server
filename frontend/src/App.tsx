@@ -35,7 +35,7 @@ import { IdentityAdmin } from './components/IdentityAdmin'
 import { useThemeSettings, useCardMotif } from './lib/theme'
 import { UsersAdminPage } from './components/UsersAdminPage'
 import { useContactNames, useContactLookup } from './lib/contactNames'
-import {ContactQuickAdd} from './components/ContactQuickAdd'
+import {ContactQuickAdd, ContactDetails} from './components/ContactQuickAdd'
 import { BulkCampaignsPage } from './components/BulkCampaignsPage'
 import { StrongAuthAdmin } from './components/StrongAuthAdmin'
 import { MailboxQuotaDashboard } from './components/MailboxQuotaDashboard'
@@ -196,6 +196,8 @@ function MessageList({ direction, boxes, messages, total, busy, selectedBox, set
   const locale = useLocale()
   const {names:contactNames,ready:contactsReady} = useContactLookup(messages.flatMap(m=>[m.sender,...m.recipients,...m.cc,...m.bcc]))
   const [contactEmails,setContactEmails]=useState<string[]>([])
+  const [contactDetails,setContactDetails]=useState<string[]>([])
+  const savedContacts=(m:Message)=>contactsReady&&!m.is_receipt?[...new Set((m.direction==='inbound'?[m.sender]:[...m.recipients,...m.cc,...m.bcc]).map(senderEmail).filter(Boolean))].filter(email=>Boolean(contactNames[email])):[]
   const unknownContacts=(m:Message)=>contactsReady&&!m.is_receipt?[...new Set((m.direction==='inbound'?[m.sender]:[...m.recipients,...m.cc,...m.bcc]).map(senderEmail).filter(Boolean))].filter(email=>!contactNames[email]&&!boxes.some(b=>b.email_address.toLowerCase()===email)):[]
   const [draftExtra,setDraftExtra]=useState<MessageExtraFilters>(extraFilters)
   const [labelChoices,setLabelChoices]=useState<{id:string;name:string;mailboxes:string[]}[]>([])
@@ -457,12 +459,14 @@ function MessageList({ direction, boxes, messages, total, busy, selectedBox, set
         {boxes.find(b=>b.id===selectedRow.mailbox_id)?.permissions.send&&<button type="button" role="menuitem" onClick={()=>void replyFromRow(selectedRow,true)}><Forward size={16}/>{tr('Inoltra')}</button>}
         {operatorWorkflow&&canClaim(selectedRow,boxes.find(b=>b.id===selectedRow.mailbox_id))&&<button type="button" role="menuitem" onClick={()=>{setRowMenu(null);void post(`/messages/${selectedRow.id}/claim`).then(refresh).catch(e=>window.alert(tr(String(e.message||e))))}}>{tr('Prendi in carico')}</button>}
         {currentUser.role==='admin'&&selectedRow.reply_lock&&<button type="button" role="menuitem" onClick={()=>{setRowMenu(null);if(window.confirm(tr('Verificare che non ci siano invii SMTP in corso. Sbloccare la PEC?')))void post(`/messages/${selectedRow.id}/reply-lease/force-release`).then(refresh).catch(e=>window.alert(tr(String(e.message||e))))}}>{tr('Sblocca PEC')}</button>}
+        {savedContacts(selectedRow).length>0&&<button type="button" role="menuitem" onClick={()=>{setContactDetails(savedContacts(selectedRow));setRowMenu(null)}}><UsersRound size={16}/>{tr('Mostra contatto')}</button>}
         {unknownContacts(selectedRow).length>0&&<button type="button" role="menuitem" onClick={()=>{setContactEmails(unknownContacts(selectedRow));setRowMenu(null)}}><Plus size={16}/>{tr('Aggiungi contatto')}</button>}
         {downloadable(selectedRow)&&<button type="button" role="menuitem" onClick={()=>void downloadMessages([selectedRow.id])}><Download size={16}/>{tr('Scarica EML')}</button>}
         <button type="button" role="menuitem" onClick={()=>focusAction(selectedRow,'history')}><Activity size={16}/>{tr('Storico azioni')}</button>
         <button type="button" role="menuitem" onClick={()=>focusAction(selectedRow,'conversation')}><Search size={16}/>{tr('Cerca nella conversazione')}</button>
       </div>
     </>,document.body)}
+    {contactDetails.length>0&&<ContactDetails emails={contactDetails} onClose={()=>setContactDetails([])}/>}
     {contactEmails.length>0&&<ContactQuickAdd emails={contactEmails} onClose={()=>setContactEmails([])} notify={notify}/>}
     {focusedAction&&<MessageActionDialog key={`${focusedAction.item.id}:${focusedAction.section}`} item={focusedAction.item} section={focusedAction.section} notify={notify} onClose={()=>setFocusedAction(null)} onSaved={()=>{setFocusedAction(null);refresh()}} openRelated={m=>{setFocusedAction(null);open(m)}}/>}
     {actionDialog&&createPortal(<div className="action-modal-backdrop" onClick={()=>{if(!actionBusy)setActionDialog(null)}}>
@@ -525,6 +529,10 @@ function MessageActionDialog({item,section,notify,onClose,onSaved,openRelated}:{
     <strong>{displaySubject(item.subject)||tr('(senza oggetto)')}</strong>
     {error?<p role="alert">{tr(error)}</p>:section==='assignments'?<MessageAssignments messageId={item.id} mailboxId={item.mailbox_id} notify={notify} onSaved={onSaved}/>:section==='history'?<MessageHistory history={history}/>:<MessageConversation conversation={conversation} openRelated={openRelated}/>}
   </UiInfoDialog>
+}
+
+function ContactAddresses({values,names}:{values:string[];names:Record<string,string>}){
+  return <div className="message-contact-addresses">{values.length?values.map((value,i)=>{const address=senderEmail(value);return <div key={`${i}:${value}`}><strong>{contactSender(value,names)}</strong>{address&&names[address]&&<small>{address}</small>}</div>}):<strong>—</strong>}</div>
 }
 
 function MessageDrawer({ id, boxes, onClose, notify, refresh, currentUser, onCompose, initialSection, openRelated, preview, onStopPreview }: { id: string; boxes: Mailbox[];
@@ -627,7 +635,7 @@ function MessageDrawer({ id, boxes, onClose, notify, refresh, currentUser, onCom
       ]}/></div></div>
       {currentUser.installation_mode!=='private'&&(item.direction==='inbound'||box?.mode==='controlled')&&!item.is_receipt&&<AssignmentSummary item={item}/>}
       <h2 className="message-title">{displaySubject(item.original_subject || item.subject) || tr('(senza oggetto)')}</h2>
-      <div className="message-meta"><div><span>{tr("Mittente")}</span><strong>{contactSender(item.original_sender || item.sender,contactNames)}</strong></div><div><span>{tr("Destinatari")}</span><strong>{contactRecipients(item.original_recipients?.length?item.original_recipients:item.recipients,contactNames) || '—'}</strong></div>{(item.original_cc?.length || item.cc.length) > 0 && <div><span>{tr("CC")}</span><strong>{contactRecipients(item.original_cc?.length?item.original_cc:item.cc,contactNames)}</strong></div>}{item.direction==='outbound'&&item.bcc.length>0&&<div><span>{tr("CCN")}</span><strong>{contactRecipients(item.bcc,contactNames)}</strong></div>}<div><span>{tr("Data")}</span><strong>{fmt(item.received_at,locale)}</strong></div><div><span>{tr("Casella")}</span><strong>{box?.name || item.mailbox_id}</strong></div>{item.direction==='outbound'&&<div><span>{tr('Inviata da')}</span><strong>{item.sent_by_name||tr('Operatore non disponibile (storico provider)')}</strong></div>}</div>
+      <div className="message-meta"><div><span>{tr("Mittente")}</span><ContactAddresses values={[item.original_sender || item.sender]} names={contactNames}/></div><div><span>{tr("Destinatari")}</span><ContactAddresses values={item.original_recipients?.length?item.original_recipients:item.recipients} names={contactNames}/></div>{(item.original_cc?.length || item.cc.length) > 0 && <div><span>{tr("CC")}</span><ContactAddresses values={item.original_cc?.length?item.original_cc:item.cc} names={contactNames}/></div>}{item.direction==='outbound'&&item.bcc.length>0&&<div><span>{tr("CCN")}</span><ContactAddresses values={item.bcc} names={contactNames}/></div>}<div><span>{tr("Data")}</span><strong>{fmt(item.received_at,locale)}</strong></div><div><span>{tr("Casella")}</span><strong>{box?.name || item.mailbox_id}</strong></div>{item.direction==='outbound'&&<div><span>{tr('Inviata da')}</span><strong>{item.sent_by_name||tr('Operatore non disponibile (storico provider)')}</strong></div>}</div>
       {item.direction === 'outbound' && <div className="attachments receipt-panel">
         <button type="button" className="receipt-summary" aria-expanded={showReceiptDetails} onClick={()=>setShowReceiptDetails(!showReceiptDetails)}>
           <span><FileText size={18}/> {tr('Ricevute di accettazione e consegna')} ({receipts.length})</span>

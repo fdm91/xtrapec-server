@@ -101,10 +101,8 @@ class ContactResolveIn(BaseModel):
     emails: list[str] = Field(max_length=250)
 
 
-@router.post('/resolve')
-def resolve_contact_names(data: ContactResolveIn, user: User = Depends(current_user),
-                          db: OrmSession = Depends(get_db)):
-    """Indexed and private contact lookup for only the messages currently displayed."""
+def matching_contacts(db, user, data):
+    """Exact address matching with the same visibility and precedence for names and cards."""
     emails = {str(value).strip().lower() for value in data.emails if value.strip()}
     if not emails:
         return {}
@@ -114,9 +112,21 @@ def resolve_contact_names(data: ContactResolveIn, user: User = Depends(current_u
                                                 Contact.email.in_(emails))).all()
     result={}
     if shared_enabled(db):
-        result.update({row.email:row.name for row in db.scalars(select(SharedContact).where(SharedContact.email.in_(emails)))})
-    result.update({row.email: row.name for row in matches})
+        result.update({row.email:row for row in db.scalars(select(SharedContact).where(SharedContact.email.in_(emails)))})
+    result.update({row.email: row for row in matches})
     return result
+
+
+@router.post('/resolve')
+def resolve_contact_names(data: ContactResolveIn, user: User = Depends(current_user),
+                          db: OrmSession = Depends(get_db)):
+    return {email: row.name for email, row in matching_contacts(db, user, data).items()}
+
+
+@router.post('/details')
+def resolve_contact_details(data: ContactResolveIn, user: User = Depends(current_user),
+                            db: OrmSession = Depends(get_db)):
+    return {email: out(row) for email, row in matching_contacts(db, user, data).items()}
 
 
 @router.post('', status_code=201)

@@ -116,14 +116,14 @@ def expiry_payload(row):
 
 
 def valid_expiry(row):
-    return bool(row and row.retention_days>=184 and utc(row.event_at)<=utc(row.expired_at)-timedelta(days=row.retention_days) and hmac.compare_digest(sign(expiry_payload(row)),row.signature))
+    return bool(row and 1 <= row.retention_days <= 36500 and utc(row.event_at)<=utc(row.expired_at)-timedelta(days=row.retention_days) and hmac.compare_digest(sign(expiry_payload(row)),row.signature))
 
 
 def prune_once(db,now=None,limit=500):
     now=now or datetime.now(timezone.utc)
     cfg=db.scalar(select(LogPolicy).where(LogPolicy.id==1).with_for_update(skip_locked=True))
     if not cfg or not cfg.retention_days:return 0
-    if cfg.retention_days<184:raise ValueError('Invalid audit retention policy')
+    if not 1 <= cfg.retention_days <= 36500:raise ValueError('Invalid audit retention policy')
     if cfg.last_prune_at and now-utc(cfg.last_prune_at)<timedelta(minutes=5):return 0
     # Never expire unsent queued events. If forwarding is currently enabled,
     # preserve legacy/non-exported events too: operator must archive them separately.

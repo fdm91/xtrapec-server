@@ -6,7 +6,7 @@ Administrators open Audit and restrict date range, actor, mailbox, action and me
 
 ## Retention and forwarding
 
-Administration → Log and syslog: define audit retention according to policy and obligations, separate from PEC deletion. 0 retains audit; UI range is 184–36500 days. Review before enabling expiry. Configure syslog host/port/TLS or TCP transport; prefer TLS with verified CA. Test connectivity and monitor backlog and last send. External checkpoints aid tamper detection but do not establish legal certification or protection against full host compromise. Store them separately with write protection.
+Administration → Log and syslog: define audit retention according to policy and obligations, separate from PEC deletion. 0 retains audit; UI range is 1–36500 days. Review before enabling expiry. Configure syslog host/port/TLS or TCP transport; prefer TLS with verified CA. Test connectivity and monitor backlog and last send. External checkpoints aid tamper detection but do not establish legal certification or protection against full host compromise. Store them separately with write protection.
 
 ## Further reference
 
