@@ -167,7 +167,7 @@ jobs:
           export APP_ENCRYPTION_KEY
           python -c "from app.services.pec_crypto import key; assert len(key('aead')) == 32"
           alembic upgrade head
-          python -c "from sqlalchemy import create_engine,text; from app.config import get_settings; engine=create_engine(get_settings().database_url); v=engine.connect().execute(text('SELECT version_num FROM alembic_version')).scalar_one(); assert v == '038_provider_retention',v"
+          python -c "from sqlalchemy import create_engine,text; from app.config import get_settings; engine=create_engine(get_settings().database_url); v=engine.connect().execute(text('SELECT version_num FROM alembic_version')).scalar_one(); assert v == '039_message_features',v"
       - name: PostgreSQL worker lock and disconnect tests
         env:
           DATABASE_URL: 'sqlite+pysqlite:///:memory:'
