@@ -22,7 +22,7 @@ def session_allowed(db, user, session, now):
 
 def device_allowed(db, device, user, box, kind, message, now):
     if (not device or not user or device.user_id != user.id or utc(device.expires_at) <= now
-            or kind not in KINDS):
+            or device.gateway_id != relay.identity() or kind not in KINDS):
         return False
     if not session_allowed(db,user,db.get(Session,device.session_id),now):
         return False
@@ -69,6 +69,8 @@ def process_mobile_push(db, limit=1):
         return 0
     # Let the database compare timestamps; SQLite ORM objects may be offset-naive.
     # Expire the identity map after bulk DML rather than evaluating date predicates in Python.
+    gateway_id = relay.identity()
+    db.execute(delete(MobilePushDevice).where(MobilePushDevice.gateway_id.is_(None) | (MobilePushDevice.gateway_id != gateway_id)).execution_options(synchronize_session=False))
     db.commit()
     db.expire_all()
     accepted = 0

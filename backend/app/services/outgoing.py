@@ -2,6 +2,8 @@
 import base64
 import binascii
 import re
+import smtplib
+import uuid
 from email.message import EmailMessage
 from email.utils import formatdate, make_msgid
 from fastapi import HTTPException
@@ -62,7 +64,7 @@ def build_message(sender: str, to: list[str], cc: list[str], subject: str, body:
 
 
 def send_outbound(db, box, user, request, *, to, cc, bcc, subject, body,
-                  in_reply_to=None, files=None, campaign_recipient=None,reply_message_id=None,reply_token=None,signature_id=None,body_html=None,forward_message_id=None):
+                  in_reply_to=None, files=None, campaign_recipient=None,reply_message_id=None,reply_token=None,signature_id=None,body_html=None,forward_message_id=None,reply_mode=None):
     """Persist attempt and EML before SMTP; never silently retry ambiguous sends."""
     import hashlib
     from datetime import datetime, timezone
@@ -84,13 +86,15 @@ def send_outbound(db, box, user, request, *, to, cc, bcc, subject, body,
     forwarded=validate_forward(db,user,box,forward_message_id,reply_message_id)
     origin_id=reply_message_id or (forwarded.id if forwarded else None)
     origin_mailbox_id=box.id if reply_message_id else (forwarded.mailbox_id if forwarded else None)
-    origin_action='reply' if reply_message_id else 'forward'
+    origin_action=('reply_all' if reply_mode=='reply_all' else 'reply') if reply_message_id else 'forward'
+    operation_id = str(uuid.uuid4())
 
     def audit_origin(phase, actor, refused_count=None):
         # Record the operation on the explicitly authorized source, not on
         # inferred RFC ancestors. Do not copy recipient or message contents.
         if origin_id and origin_mailbox_id:
-            details={} if refused_count is None else {'refused_count':refused_count}
+            details={'operation_id':operation_id}
+            if refused_count is not None: details['refused_count']=refused_count
             audit(db, f'message.{origin_action}_{phase}', actor, request=request,
                   mailbox_id=origin_mailbox_id, message_id=origin_id, details=details)
     lease_id=lease.message_id if lease else None
@@ -126,7 +130,7 @@ def send_outbound(db, box, user, request, *, to, cc, bcc, subject, body,
     if campaign_recipient is not None:
         campaign_recipient.message_id = msg.id
     audit(db, 'message.send_started', user, request=request, mailbox_id=box.id,
-          message_id=msg.id, details={'recipient_count': len(recipients),
+          message_id=msg.id, details={'recipient_count': len(recipients), 'operation_id': operation_id if origin_id else None,
                                       'attachment_count': len(files or []),
                                       'bulk_campaign_id': campaign_recipient.campaign_id if campaign_recipient else None,
                                       'bulk_recipient_id': campaign_recipient.id if campaign_recipient else None})
@@ -173,12 +177,12 @@ def send_outbound(db, box, user, request, *, to, cc, bcc, subject, body,
             db.rollback()
             current=db.scalar(select(Message).where(Message.id==attempt_id).with_for_update().execution_options(populate_existing=True))
             if current is not None and current.delivery_status=='sending':
-                current.delivery_status='unknown'
+                current.delivery_status='error' if isinstance(exc, smtplib.SMTPRecipientsRefused) else 'unknown'
                 recalc_delivery(db,current)
                 finish_send(db,lease_id,reply_token)
-                audit(db,'message.smtp_unconfirmed',db.get(User,actor_id),request=request,mailbox_id=mailbox_id,
+                audit(db,'message.smtp_failed' if isinstance(exc, smtplib.SMTPRecipientsRefused) else 'message.smtp_unconfirmed',db.get(User,actor_id),request=request,mailbox_id=mailbox_id,
                       message_id=attempt_id,details={'error_type':type(exc).__name__})
-                audit_origin('unconfirmed', db.get(User,actor_id))
+                audit_origin('failed' if isinstance(exc, smtplib.SMTPRecipientsRefused) else 'unconfirmed', db.get(User,actor_id))
                 db.commit()
             else:
                 # A lost commit acknowledgement must not overwrite confirmed evidence.
@@ -187,6 +191,6 @@ def send_outbound(db, box, user, request, *, to, cc, bcc, subject, body,
             try:db.rollback()
             except Exception:pass
             logging.getLogger(__name__).warning('SMTP outcome persistence failed: attempt=%s type=%s',attempt_id,type(persist_error).__name__)
-        raise HTTPException(502, {'error': 'Esito SMTP incerto: verificare presso il gestore prima di ritentare',
+        raise HTTPException(502, {'error': ('Destinatari rifiutati dal server SMTP' if isinstance(exc, smtplib.SMTPRecipientsRefused) else 'Esito SMTP incerto: verificare presso il gestore prima di ritentare'),
                                   'message_id': attempt_id}) from None
     return {**message_out(msg),'reply_message_id':reply_message_id if not refused else None, 'smtp_refused_count':len(refused), 'warning': 'Invio SMTP non equivale a ricevuta PEC valida'}

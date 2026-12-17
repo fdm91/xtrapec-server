@@ -24,7 +24,7 @@ def out(db, draft,user=None):
     return {'id': draft.id, 'owner_id': draft.owner_id, 'mailbox_id': draft.mailbox_id,
             'to': draft.recipients, 'cc': draft.cc, 'bcc': draft.bcc,
             'subject': draft.subject, 'body': draft.body_text, 'body_html':draft.body_html,'forward_message_id':draft.forward_message_id,'in_reply_to': draft.in_reply_to,
-            'status': draft.status, 'updated_at': draft.updated_at,'reply_message_id':draft.reply_message_id,'signature_id':draft.signature_id,'shared_group_id':shared_group_id,'shared_group_name':group.name if group else None,
+            'status': draft.status, 'updated_at': draft.updated_at,'reply_message_id':draft.reply_message_id,'reply_mode':draft.reply_mode,'signature_id':draft.signature_id,'shared_group_id':shared_group_id,'shared_group_name':group.name if group else None,
             'can_edit':bool(user and can_edit(db,user,db.get(Mailbox,draft.mailbox_id),draft)), 'can_delete':bool(user and draft.owner_id==user.id),
             'attachments': [{'id': x.id, 'filename': x.filename, 'content_type': x.content_type,
                              'size_bytes': x.size_bytes} for x in files]}
@@ -143,6 +143,8 @@ def fill(draft, payload):
     draft.body_text,draft.body_html = normalize_body(payload.body,payload.body_html)
     draft.forward_message_id=payload.forward_message_id
     draft.in_reply_to = payload.in_reply_to
+    if not payload.reply_message_id or 'reply_mode' in payload.model_fields_set or draft.reply_message_id != payload.reply_message_id:
+        draft.reply_mode = payload.reply_mode
     draft.reply_message_id = payload.reply_message_id
     draft.signature_id=payload.signature_id
     draft.shared_group_id=payload.shared_group_id
@@ -325,7 +327,7 @@ def send_draft(draft_id: str, request: Request, user: User = Depends(current_use
     try:
         result = send_outbound(db, box, user, request, to=draft.recipients, cc=draft.cc,
                                bcc=draft.bcc, subject=draft.subject, body=draft.body_text,
-                               in_reply_to=reference, files=files,reply_message_id=draft.reply_message_id,reply_token=reply_token,signature_id=draft.signature_id,body_html=draft.body_html,forward_message_id=draft.forward_message_id)
+                               in_reply_to=reference, files=files,reply_message_id=draft.reply_message_id,reply_token=reply_token,signature_id=draft.signature_id,body_html=draft.body_html,forward_message_id=draft.forward_message_id,reply_mode=draft.reply_mode)
     except Exception:
         # The sending claim was already committed. Roll back a failed DB
         # transaction before persisting the conservative uncertain outcome.

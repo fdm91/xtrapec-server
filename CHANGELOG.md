@@ -16,6 +16,16 @@ Modifiche sul branch di lavoro; collaudo, qualificazione immagini e pubblicazion
 
 - Candidate remote reverse-proxy Portainer template generator, preserving local variants (#50); installation ZIP integration and runtime QA pending.
 
+- Explicit reply/reply-all/forward intent for Web draft/direct API flows and shared audit operation identifiers (#40); legacy clients may omit intent.
+- Encrypted, paginated Enterprise message discussions, including chronological rejection markers and existing note-visibility rules (#41).
+- Native EML transport classification, explicit administrator-only exact-sender instance block/unblock and a bounded local historical classification command (#42). Recognition is not certification; scoring-engine and signed-provider acceptance remain pending.
+- Authenticated IMAP re-verification of proposed connection/activation and explicit special-folder exclusion semantics (#47). Existing UID snapshots cannot be repointed to another namespace.
+- Opt-in installation-owned Android gateway discovery, TLS and address pinning, provider identity validation and non-replay of old grants (#3). Signed Android/provider acceptance and independent gateway image qualification remain pending.
+- Nginx Web candidate pinned to 1.30.9 (#18). New image scan, SBOM, source/license and runtime acceptance pending.
+- Candidate installation ZIP generation and validation of local and remote Portainer variants (#50).
+
+Schema: `039_message_features`; pre-upgrade backup and isolated restore are required. No historical release assets changed.
+
 ## 1.0.0 — 2026-12-15
 
 See / Vedi [release notes](RELEASE_NOTES_1.0.0.md) and [published release](https://github.com/fdm91/xtrapec-server/releases/tag/v1.0.0).

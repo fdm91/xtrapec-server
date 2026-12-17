@@ -3,7 +3,7 @@ import { get, post } from '../lib/api'
 import { useI18n } from '../lib/i18n'
 
 export type FolderMap = {remote_name:string;kind:'sent'|'inbound';create_label:boolean}
-export type FolderItem = {remote_name:string;display_name:string;suggested_role:'sent'|'inbound'|'skip'|'primary';flags:string[]}
+export type FolderItem = {remote_name:string;display_name:string;suggested_role:'sent'|'inbound'|'skip'|'primary';flags:string[];excluded_role?:'drafts'|'junk'|'trash'|'ambiguous'}
 type Role = 'primary'|'sent'|'inbound'|'skip'
 export type FolderChoice = FolderItem & {role:Role;create_label:boolean}
 
@@ -60,7 +60,7 @@ export function ImapFolderDiscovery({endpoint,credentials,initialPrimary='INBOX'
           {!archive&&(!requireProof||item.remote_name.toLowerCase()==='inbox')&&<option value="primary">{tr('Posta in arrivo principale')}</option>}
           <option value="inbound">{tr('Posta in arrivo')}</option>
           <option value="sent">{tr('Posta inviata')}</option>
-          <option value="skip">{tr('Non sincronizzare')}</option>
+          <option value="skip">{tr(item.excluded_role==='drafts'?'Escludi bozze del provider (non sono bozze locali)':item.excluded_role==='junk'?'Escludi posta indesiderata':item.excluded_role==='trash'?'Escludi cestino':item.excluded_role==='ambiguous'?'Escludi cartella ambigua':'Non sincronizzare')}</option>
         </select></td>
         <td role="cell" data-mobile-cell="field" data-label={tr('Etichetta automatica')}><label className="ui-checkline"><input type="checkbox" disabled={item.role==='primary'||item.role==='skip'||mapped.has(item.remote_name.toLowerCase())}
           checked={item.create_label} onChange={e=>{onInvalidate?.();setItems(prev=>prev.map((v,n)=>n===i?{...v,create_label:e.target.checked}:v))}}/>

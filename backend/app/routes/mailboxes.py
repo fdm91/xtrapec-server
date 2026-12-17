@@ -135,16 +135,21 @@ def update_mailbox(box_id: str, payload: MailboxUpdate, request: Request,
     share_smtp = bool(update.pop('smtp_same_credentials', False))
     # Once an IMAP UID snapshot exists, switching host/account/folder would reuse the
     # old UID cursor against a different namespace and can silently miss PEC mail.
-    identity = ('imap_host', 'imap_username', 'imap_folder')
-    if box.initial_snapshot_uidvalidity and any(
+    identity = ('imap_host', 'imap_username', 'imap_folder', 'imap_port', 'imap_security')
+    from app.models import MailboxFolder
+    has_snapshot = box.initial_snapshot_uidvalidity or db.scalar(select(MailboxFolder.id).where(MailboxFolder.mailbox_id==box.id, MailboxFolder.initial_snapshot_uidvalidity.is_not(None)).limit(1))
+    if has_snapshot and any(
         update.get(key) is not None and update[key] != getattr(box, key)
         for key in identity
     ):
         raise HTTPException(409, 'Impossibile modificare identita IMAP con storico: creare una nuova casella o migrare in modo controllato')
     # A changed IMAP endpoint, credential or reactivation invalidates the last
     # observation. Never label an untested configuration as healthy.
-    if any(k in update and update[k] is not None and (k=='imap_password' or update[k]!=getattr(box,k,None))
-           for k in ('imap_host','imap_username','imap_folder','imap_port','imap_password','active')):
+    changed_imap = any(k in update and update[k] is not None and (k=='imap_password' or update[k]!=getattr(box,k,None))
+           for k in ('imap_host','imap_username','imap_folder','imap_port','imap_security','imap_password'))
+    if changed_imap or (update.get('active') is True and not previous_active):
+        _reverify_existing_imap(db, box, update)
+    if changed_imap or (update.get('active') is not None and update['active'] != previous_active):
         box.last_access_check_at=None
         box.consecutive_access_failures=0
         box.last_sync_at=None
@@ -163,6 +168,36 @@ def update_mailbox(box_id: str, payload: MailboxUpdate, request: Request,
                    **({'active_before':previous_active,'active_after':box.active} if previous_active!=box.active else {})})
     db.commit()
     return _out(box, (True, True, True))
+
+
+def _reverify_existing_imap(db, box, update):
+    from app.models import MailboxFolder
+    from app.security import decrypt_secret
+    from app.services.connections import imap_connect_credentials
+    from app.services.imap_discovery import discover_folders
+    def proposed(key):
+        return update[key] if update.get(key) is not None else getattr(box, key)
+    conn = None
+    try:
+        password = update.get('imap_password')
+        if password is None:
+            password = decrypt_secret(box.imap_password_encrypted)
+        conn = imap_connect_credentials(proposed('imap_host'), proposed('imap_port'),
+                                        proposed('imap_security'), proposed('imap_username'), password)
+        folders = discover_folders(conn)
+        exact = {f['remote_name'] for f in folders}
+        primary = proposed('imap_folder')
+        required = {f.remote_name for f in db.scalars(select(MailboxFolder).where(MailboxFolder.mailbox_id == box.id, MailboxFolder.enabled.is_(True)))}
+        if any(primary.casefold()==name.casefold() for name in required) or not required <= exact or (primary not in exact and not (primary.casefold() == 'inbox' and any(x.casefold() == 'inbox' for x in exact))):
+            raise HTTPException(409, 'Cartelle configurate non confermate dal provider IMAP')
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(502, 'Rilevamento IMAP non riuscito: verificare parametri e accesso') from None
+    finally:
+        if conn:
+            try: conn.logout()
+            except Exception: pass
 
 
 @router.get('/{box_id}/grants')

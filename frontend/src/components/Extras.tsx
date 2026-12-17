@@ -15,10 +15,10 @@ import { useI18n, useLocale } from '../lib/i18n'
 import type { Mailbox, Message, Paginated } from '../lib/types'
 
 export type DraftRecord = { id: string; mailbox_id: string; to: string[]; cc: string[]; bcc: string[];
-  subject: string; body: string; body_html?:string|null;forward_message_id?:string|null; in_reply_to?: string | null; reply_message_id?:string|null; signature_id?:string|null; shared_group_id?:string|null;shared_group_name?:string|null;can_edit?:boolean;can_delete?:boolean; updated_at: string; status: string;
+  subject: string; body: string; body_html?:string|null;forward_message_id?:string|null; in_reply_to?: string | null; reply_message_id?:string|null; reply_mode?:'reply'|'reply_all'|null; signature_id?:string|null; shared_group_id?:string|null;shared_group_name?:string|null;can_edit?:boolean;can_delete?:boolean; updated_at: string; status: string;
   attachments: { id: string; filename: string; size_bytes: number }[] }
 export type ComposeSeed = { mailbox_id?: string; to?: string; cc?: string; bcc?: string;
-  subject?: string; body?: string; body_html?:string|null; in_reply_to?: string; reply_message_id?:string; reply_token?:string; reply_sender?:string; reply_legacy_unverified?:boolean; signature_id?:string;shared_group_id?:string;can_change_share?:boolean; forward_message_id?: string; draft_id?: string; attachments?: DraftRecord['attachments'] }
+  subject?: string; body?: string; body_html?:string|null; in_reply_to?: string; reply_message_id?:string; reply_mode?:'reply'|'reply_all'; reply_token?:string; reply_sender?:string; reply_legacy_unverified?:boolean; signature_id?:string;shared_group_id?:string;can_change_share?:boolean; forward_message_id?: string; draft_id?: string; attachments?: DraftRecord['attachments'] }
 
 type ExtraProps = { boxes: Mailbox[]; notify: (message: string) => void }
 const errorText = (e: unknown) => e instanceof Error ? e.message : 'Operazione fallita'

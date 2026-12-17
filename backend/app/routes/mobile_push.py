@@ -59,10 +59,14 @@ def require_session(db,request,user):
 
 
 @router.get('/push-status')
-def push_status(request:Request,user:User=Depends(current_user),db:OrmSession=Depends(get_db)):
+def push_status(request:Request,response:Response,user:User=Depends(current_user),db:OrmSession=Depends(get_db)):
     require_session(db,request,user)
     db.rollback()  # Release the session read transaction before checking readiness.
-    return {'contract':relay.CONTRACT,'push':relay.ready()}
+    response.headers['Cache-Control'] = 'private, no-store'
+    ready = relay.ready()
+    result = {'contract':relay.CONTRACT,'push':ready}
+    if ready and relay.ORIGIN is None: result.update(relay.configuration())
+    return result
 
 
 
@@ -81,7 +85,7 @@ def notification_previews(request: Request, response: Response,
     now = datetime.now(timezone.utc)
     device = db.scalar(select(MobilePushDevice).where(
         MobilePushDevice.user_id == user.id, MobilePushDevice.session_id == session.id))
-    if not device or utc(device.expires_at) <= now:
+    if not device or device.gateway_id != relay.identity() or utc(device.expires_at) <= now:
         return {'items': []}
     jobs = db.scalars(select(MobilePushJob).join(Notification,
         Notification.id == MobilePushJob.notification_id).where(
@@ -145,6 +149,7 @@ def register(request:Request,user:User=Depends(current_user),db:OrmSession=Depen
     if not relay.enabled():
         raise HTTPException(503,'Servizio push Android non disponibile')
     uid,sid=user.id,session.id
+    gateway_id=relay.identity()
     grant,binding=credentials
     db.rollback()  # No local transaction or row locks during gateway I/O.
     # Verify the gateway grant before any row locks. Never accept arbitrary FCM tokens.
@@ -163,7 +168,10 @@ def register(request:Request,user:User=Depends(current_user),db:OrmSession=Depen
     expiry=min(expiry,utc(session.expires_at))
     if expiry<=now:
         raise HTTPException(422,'Registrazione Android non valida')
+    if gateway_id is None or gateway_id != relay.identity():
+        raise HTTPException(503,'Configurazione gateway modificata')
     digest=token_hash(grant)
+    db.execute(delete(MobilePushDevice).where(MobilePushDevice.user_id==uid, (MobilePushDevice.gateway_id.is_(None) | (MobilePushDevice.gateway_id != gateway_id))).execution_options(synchronize_session=False))
     db.execute(delete(MobilePushDevice).where(MobilePushDevice.user_id==uid,MobilePushDevice.expires_at<=now).execution_options(synchronize_session=False))
     other=db.scalar(select(MobilePushDevice).where(MobilePushDevice.grant_hash==digest))
     if other and (other.user_id!=uid or other.session_id!=sid or other.binding!=binding):
@@ -178,7 +186,7 @@ def register(request:Request,user:User=Depends(current_user),db:OrmSession=Depen
         if count>=MAX_DEVICES:
             raise HTTPException(409,'Limite dispositivi Android raggiunto')
         db.add(MobilePushDevice(user_id=uid,session_id=sid,grant_hash=digest,
-            grant_encrypted=encrypt_secret(grant),binding=binding,expires_at=expiry))
+            grant_encrypted=encrypt_secret(grant),binding=binding,expires_at=expiry,gateway_id=gateway_id))
     try:
         audit(db,'mobile.push_registered',locked_user,request=request)
         db.commit()

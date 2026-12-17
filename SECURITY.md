@@ -1,5 +1,8 @@
 > **0.4.0-rc.4:** unchanged schema and no new dependencies; historical EML without a reference digest may be used for replies only by already full-send authorized users, with explicit warning, and never by reply-only users. Existing hashes and ACLs remain mandatory. No security gate approval. / Le PEC storiche senza hash sono rispondibili soltanto con invio completo e avviso, mai in sola risposta; hash presenti e ACL restano obbligatori. [IT/EN acceptance](docs/RELEASE_NOTES_0.4.0-rc.4.md).
 
+> The 1.1.0 branch is an unpublished candidate. Optional Android relay configuration remains disabled by default; recognition of PEC transport does not establish provider authenticity. The 1.0.0 security/support statements below apply to the currently published release.
+
+
 # Security policy / Politica di sicurezza
 
 ## Reporting a vulnerability

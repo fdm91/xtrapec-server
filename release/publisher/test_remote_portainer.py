@@ -1,9 +1,10 @@
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 import yaml
-from remote_portainer import render_remote, generate
+from remote_portainer import render_remote, generate, augment_installation_zip, verify_installation_zip
 
 SOURCE = """services:
   db:
@@ -46,6 +47,21 @@ class RemotePortainerTests(unittest.TestCase):
                        SOURCE.replace('      proxy:', '      other:')):
             with self.assertRaises(ValueError):
                 render_remote(source)
+
+    def test_installation_zip(self):
+        with tempfile.TemporaryDirectory() as work:
+            folder=Path(work); original=folder/'local.zip'; final=folder/'candidate.zip'
+            with zipfile.ZipFile(original,'w') as archive:
+                for kind in ('integrated','external'):
+                    for phase in ('preflight','sync'):
+                        archive.writestr(f'portainer.{kind}.{phase}.yaml',SOURCE)
+            original_bytes=original.read_bytes()
+            augment_installation_zip(original,final)
+            self.assertEqual(original.read_bytes(),original_bytes)
+            self.assertTrue(verify_installation_zip(final))
+            with self.assertRaises(ValueError):augment_installation_zip(original,final)
+            with zipfile.ZipFile(final,'a') as archive:archive.writestr('../outside','no')
+            with self.assertRaises(ValueError):verify_installation_zip(final)
 
     def test_non_destructive_kit_generation(self):
         with tempfile.TemporaryDirectory() as work:

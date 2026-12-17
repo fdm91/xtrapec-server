@@ -133,7 +133,7 @@ class PackagingTests(unittest.TestCase):
         self.assertNotRegex(s,r'\bdocker (?:push|login)\b')
         self.assertNotIn('git push',s)
         self.assertIn('public_release=BLOCKED',s)
-        self.assertIn('038_provider_retention',s)
+        self.assertIn('039_message_features',s)
         self.assertIn('gateway_build runtime',s)
         self.assertIn('gateway-smoke-pass.txt',s)
         self.assertIn('for component in api web postgres gateway',s)

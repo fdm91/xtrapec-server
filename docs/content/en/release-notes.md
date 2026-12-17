@@ -1,5 +1,20 @@
 # 1.0.0 — first stable in preparation
 
+## 1.1.0 candidate — unpublished
+
+Schema `039_message_features` (from 038): take a verified backup and test isolated restore before migration. Enterprise incoming-message discussions allow all effective readers, including readonly users, to comment without gaining other permissions. Encrypted plain text, chronological paging; historical rejection markers reference retained audit records and preserve existing reason visibility. Single reply/reply-all/forward have distinct SMTP events and shared operation identifiers without revealing recipients.
+
+Transport states distinguish ordinary mail, anomalous transport, recognized but unverified PEC, and unclassified data. They are not proof of authenticity. Historical rows remain unclassified until detail rendering or controlled local processing; `python -m app.cli.classify_transport --limit 100` is a candidate maintenance command, using `--after` with its returned cursor, without modifying original EML or a provider. Explicit allow rules take precedence; an administrator may add/remove one exact ordinary-mail sender at instance scope, with no automatic deletion or implicit global learning.
+
+IMAP: changed connection parameters and reactivation require authenticated LIST; remote drafts remain excluded (not local drafts), junk/trash/ambiguous folders initially excluded. Snapshotted namespaces cannot be silently repointed.
+
+Android gateway: deployment-owned opt-in, no central fallback. Variables: `MOBILE_PUSH_GATEWAY_ENABLED=false`, `MOBILE_PUSH_GATEWAY_URL` (verified HTTPS origin), `MOBILE_PUSH_GATEWAY_PROJECT`, `MOBILE_PUSH_GATEWAY_APP_ID`, `MOBILE_PUSH_GATEWAY_CLIENT_API_KEY` (restricted Firebase client configuration, never a service-account credential). Authenticated discovery returns configuration only when ready and provider identity matches. Update all API/worker instances together and restart; old grants cannot be sent to different configurations. Keep disabled until signed APK, independent projects, gateway and images are qualified. The gateway is outside the default stack. Provider payloads remain generic; the app must verify session/ACL and consent before private preview.
+
+Candidate Nginx: 1.30.9; verify image with Trivy, SBOM, licensing and affected regressions. To build remote kit alternatives before checksumming: `python release/publisher/remote_portainer.py local-installation.zip --installation-zip candidate-installation.zip`. Do not modify published 1.0.0 archives. Bind only the Web port to a private host IP, restrict Docker forwarding to the trusted reverse proxy and terminate TLS there.
+
+All changes are candidates: no release, deployment or device/provider acceptance implied.
+
+
 **Status: private candidate, unpublished.** Linux AMD64, PostgreSQL 17, schema `038_provider_retention`. Functional source derives from the 0.8.3 candidate; 1.0.0 requires new qualification bound to its exact commit and images.
 
 Final interface correction: version 1.0.0 in the shared footer in Italian and English, and a Developed by FDM91 link to the official GitHub profile. No change to APIs, permissions, database or dependencies; differential qualification of the new web image and exact commit identity remains mandatory.

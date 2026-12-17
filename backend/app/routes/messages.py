@@ -1,12 +1,13 @@
 from datetime import datetime, timezone
+from uuid import UUID
 from email.message import EmailMessage
 from email.utils import formatdate, make_msgid
 import smtplib
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, Response
-from pydantic import EmailStr
+from pydantic import EmailStr, BaseModel, Field, field_validator
 from starlette.background import BackgroundTask
-from sqlalchemy import Text, and_, or_, select, func, true
+from sqlalchemy import Text, and_, or_, select, func, true, literal, union_all
 from sqlalchemy.orm import Session as OrmSession, defer
 from app.database import get_db
 from app.dependencies import current_user, mailbox_permissions, need_mailbox, extra_permission, may_claim_unassigned
@@ -347,6 +348,7 @@ def get_message(message_id: str, request: Request, user: User = Depends(current_
             'original_recipients': display.get('original_recipients', []),
             'original_cc': display.get('original_cc', []),
             'is_pec_transport': display.get('is_pec_transport', False),
+            'transport_state': (display.get('transport_state', msg.transport_state) if msg.source_kind == 'native' else 'unknown'),
             'attachments': files}
 
 
@@ -589,6 +591,145 @@ def set_state(message_id: str, payload: StateIn, request: Request,
     return current_message_outputs(db,[msg])[0]
 
 
+class InternalCommentIn(BaseModel):
+    body: str = Field(min_length=1, max_length=4000)
+
+    @field_validator('body')
+    @classmethod
+    def plain_text(cls, value):
+        value = value.strip()
+        if not value or any(ord(c) < 32 and c not in '\n\t' or ord(c) == 127 for c in value):
+            raise ValueError('Invalid comment')
+        return value
+
+
+def discussion_message(db, user, message_id, *, locked=False):
+    from app.services.installation import require_enterprise
+    require_enterprise(db)
+    query = select(Message).where(Message.id == message_id)
+    if locked:
+        query = query.with_for_update()
+    # Refresh the caller and message, including after a lock wait.
+    db.refresh(user)
+    msg = db.scalar(query.execution_options(populate_existing=True))
+    if not msg or not may_view_message(db, user, msg):
+        raise HTTPException(404, 'Messaggio non trovato')
+    box = permitted(db, user, msg)
+    if msg.direction != 'inbound' or db.scalar(select(PecReceipt.id).where(PecReceipt.receipt_message_id == msg.id).limit(1)):
+        raise HTTPException(409, 'Discussione disponibile solo per la posta in arrivo')
+    return msg, box
+
+
+@router.get('/{message_id}/comments')
+def list_comments(message_id: str, response: Response, limit: int = 50, before: str | None = None,
+                  user: User = Depends(current_user), db: OrmSession = Depends(get_db)):
+    from app.models import MessageComment
+    msg, box = discussion_message(db, user, message_id)
+    response.headers['Cache-Control'] = 'private, no-store'
+    # Merge only metadata; decrypt bodies exclusively for the current page.
+    events = union_all(
+        select(MessageComment.id.label('id'), MessageComment.created_at.label('at'), literal('comment').label('kind')).where(MessageComment.message_id == msg.id),
+        select(AuditEvent.id, AuditEvent.at, literal('rejection')).where(AuditEvent.message_id == msg.id, AuditEvent.action == 'message.assignment_rejected')
+    ).subquery()
+    limit = min(max(limit, 1), 100)
+    query = select(events)
+    if before:
+        try:
+            if len(before) > 100: raise ValueError()
+            at, ident, kind = before.split('|')
+            instant = datetime.fromisoformat(at)
+            if instant.tzinfo is None or str(UUID(ident)) != ident or kind not in ('comment','rejection'): raise ValueError()
+        except (ValueError, TypeError):
+            raise HTTPException(422, 'Invalid discussion cursor') from None
+        query = query.where(or_(events.c.at < instant, and_(events.c.at == instant,
+                            or_(events.c.id < ident, and_(events.c.id == ident, events.c.kind < kind)))))
+    rows = db.execute(query.order_by(events.c.at.desc(), events.c.id.desc(), events.c.kind.desc()).limit(limit + 1)).all()
+    page = rows[:limit]
+    comments = {c.id: c for c in db.scalars(select(MessageComment).where(MessageComment.message_id == msg.id, MessageComment.id.in_([r.id for r in page if r.kind == 'comment'])))}
+    rejections = {e.id: e for e in db.scalars(select(AuditEvent).where(AuditEvent.message_id == msg.id, AuditEvent.action == 'message.assignment_rejected', AuditEvent.id.in_([r.id for r in page if r.kind == 'rejection'])))}
+    # Preserve the existing confidentiality rule for historical rejection notes.
+    manager = mailbox_permissions(db, user, box)[2]
+    items = []
+    for row in reversed(page):
+        if row.kind == 'comment' and row.id in comments:
+            c = comments[row.id]
+            items.append({'id': c.id, 'kind': 'comment', 'at': c.created_at, 'author': c.author_username, 'body': c.body})
+        elif row.kind == 'rejection' and row.id in rejections:
+            e = rejections[row.id]
+            items.append({'id': e.id, 'kind': 'rejection', 'at': e.at, 'author': e.actor_username, 'body': (e.details or {}).get('note') if manager else None})
+    cursor = None
+    if len(rows) > limit:
+        last = page[-1]
+        at = last.at if last.at.tzinfo else last.at.replace(tzinfo=timezone.utc)
+        cursor = f'{at.isoformat()}|{last.id}|{last.kind}'
+    return {'items': items, 'next_cursor': cursor}
+
+
+@router.post('/{message_id}/comments', status_code=201)
+def add_comment(message_id: str, payload: InternalCommentIn, request: Request,
+                user: User = Depends(current_user), db: OrmSession = Depends(get_db)):
+    from app.models import MessageComment
+    if getattr(request.state, 'preview', None):
+        raise HTTPException(403, 'Anteprima in sola lettura')
+    msg, box = discussion_message(db, user, message_id, locked=True)
+    comment = MessageComment(message_id=msg.id, author_user_id=user.id, author_username=user.username, body=payload.body)
+    db.add(comment)
+    db.flush()
+    audit(db, 'message.comment_added', user, request=request, mailbox_id=box.id, message_id=msg.id,
+          details={'comment_id': comment.id})
+    result = {'id': comment.id, 'kind': 'comment', 'at': comment.created_at, 'author': comment.author_username, 'body': comment.body}
+    db.commit()
+    return result
+
+
+class SenderFeedbackIn(BaseModel):
+    blocked: bool
+
+
+@router.post('/{message_id}/sender-feedback')
+def sender_feedback(message_id: str, payload: SenderFeedbackIn, request: Request,
+                    user: User = Depends(current_user), db: OrmSession = Depends(get_db)):
+    from email.utils import parseaddr
+    from app.models import PlatformExtras
+    from app.services.reputation import normalize_list, evaluate_sender
+    if user.role != 'admin' or getattr(request.state, 'preview', None):
+        raise HTTPException(403, 'Amministratore richiesto')
+    msg = db.get(Message, message_id)
+    if not msg: raise HTTPException(404, 'Messaggio non trovato')
+    box = permitted(db, user, msg)
+    if msg.direction != 'inbound' or msg.source_kind != 'native' or db.scalar(select(PecReceipt.id).where(PecReceipt.receipt_message_id == msg.id).limit(1)):
+        raise HTTPException(409, 'Feedback disponibile solo per posta ordinaria')
+    # Historical messages can be classified from exact archived evidence.
+    try:
+        from hashlib import sha256
+        if not msg.raw_path or not msg.eml_sha256: raise ValueError()
+        raw = resolve_eml(msg.raw_path).read_bytes()
+        if len(raw) != msg.size_bytes or sha256(raw).hexdigest() != msg.eml_sha256: raise ValueError()
+        display = get_display_message(raw)
+        if display['transport_state'] != 'ordinary': raise ValueError()
+        sender = normalize_list([parseaddr(msg.sender or '')[1]])[0]
+        if '@' not in sender: raise ValueError()
+    except (OSError, ValueError, TypeError, IndexError):
+        raise HTTPException(409, 'Feedback disponibile solo per posta ordinaria con EML verificabile') from None
+    cfg = db.scalar(select(PlatformExtras).where(PlatformExtras.id == 1).with_for_update().execution_options(populate_existing=True))
+    if not cfg or not cfg.reputation_enabled:
+        raise HTTPException(409, 'Attivare prima la reputazione mittenti nelle impostazioni')
+    entries = list(cfg.reputation_block or [])
+    before = sender in entries
+    if payload.blocked and not before:
+        if len(entries) >= 500: raise HTTPException(409, 'Limite lista mittenti raggiunto')
+        entries.append(sender)
+    elif not payload.blocked and before:
+        entries.remove(sender)
+    cfg.reputation_block = entries
+    if before != payload.blocked:
+        audit(db, 'message.sender_feedback', user, request=request, mailbox_id=box.id, message_id=msg.id,
+              details={'scope':'instance','blocked':payload.blocked})
+    effective = evaluate_sender(sender, cfg.reputation_allow or [], entries)['decision']
+    db.commit()
+    return {'blocked': payload.blocked, 'decision': effective, 'scope': 'instance'}
+
+
 @router.get('/{message_id}/history')
 def message_history(message_id: str, limit: int = 100, offset: int = 0,
                     user: User = Depends(current_user), db: OrmSession = Depends(get_db)):
@@ -660,7 +801,7 @@ def send(payload: SendIn, request: Request, user: User = Depends(current_user),
         raise HTTPException(413, 'Allegati troppo grandi')
     return send_outbound(db, box, user, request, to=payload.to, cc=payload.cc, bcc=payload.bcc,
                          subject=payload.subject, body=payload.body,
-                         in_reply_to=payload.in_reply_to, files=files,reply_message_id=payload.reply_message_id,reply_token=payload.reply_token,signature_id=payload.signature_id,body_html=payload.body_html,forward_message_id=payload.forward_message_id)
+                         in_reply_to=payload.in_reply_to, files=files,reply_message_id=payload.reply_message_id,reply_token=payload.reply_token,signature_id=payload.signature_id,body_html=payload.body_html,forward_message_id=payload.forward_message_id,reply_mode=payload.reply_mode)
 
 
 @router.get('/{message_id}/receipts')

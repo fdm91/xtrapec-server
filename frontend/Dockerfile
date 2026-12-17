@@ -1,5 +1,5 @@
 ARG NODE_BASE=node@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
-ARG NGINX_BASE=nginx@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
+ARG NGINX_BASE=nginx:1.30.9-alpine3.24@sha256:f4d899d80aace5e118306956588eb256be0a1bcac97058d98e4788cd1c9082d5
 FROM ${NODE_BASE} AS build
 WORKDIR /workspace
 COPY package.json package-lock.json ./
@@ -8,6 +8,7 @@ COPY . .
 RUN npm run build
 FROM ${NGINX_BASE}
 RUN apk upgrade --no-cache \
+    && test "$(nginx -v 2>&1)" = 'nginx version: nginx/1.30.9' \
     && sed -i '/^[[:space:]]*user[[:space:]]/d; s@/var/run/nginx.pid@/tmp/nginx.pid@; s@/run/nginx.pid@/tmp/nginx.pid@' /etc/nginx/nginx.conf \
     && sed -i 's@^[[:space:]]*error_log[[:space:]].*;@error_log stderr;@' /etc/nginx/nginx.conf \
     && grep -Eq '^[[:space:]]*pid[[:space:]]+/tmp/nginx.pid;' /etc/nginx/nginx.conf \

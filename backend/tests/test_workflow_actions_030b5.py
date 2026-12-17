@@ -93,7 +93,8 @@ def test_batch_labels_for_same_mailbox(records):
     assert batch_actions(payload,request,operator,db)['updated']==2
     assert len(db.scalars(select(MessageLabel)).all())==2
 
-def test_shared_smtp_password_create_and_update(records):
+def test_shared_smtp_password_create_and_update(records,monkeypatch):
+    monkeypatch.setattr("app.routes.mailboxes._reverify_existing_imap",lambda *args:None)
     db,operator,reader,box,mails,label,request=records
     data=MailboxIn(name='Other',email_address='other@pec.example.org',imap_host='imap.example.org',imap_username='x',imap_password='some-secret',smtp_host='smtp.example.org',smtp_same_credentials=True,initial_sync_policy='none')
     admin=User(username='owner',email='owner@example.org',role='admin',active=True,password_hash='x');db.add(admin);db.flush()

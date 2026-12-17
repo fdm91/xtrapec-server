@@ -29,6 +29,7 @@ export type Message = {
   recipients: string[]; cc: string[]; bcc: string[]; subject: string; preview: string;
   received_at: string; replied_at?:string|null; workflow_state: 'unmanaged' | 'managed' | 'spam' | null; is_receipt?:boolean; labels?:{id:string;name:string;color:string}[];
   source_kind?:'native'|'pst';
+  transport_state?:'unknown'|'ordinary'|'recognized_unverified'|'anomalous';
   can_reject_assignment?:boolean;
   assignment_rejection?:{actor:string|null;reason:string};
   reply_lock?:{user_id:string;name:string;sending:boolean}|null;

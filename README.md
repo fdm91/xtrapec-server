@@ -6,6 +6,8 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE) [![GitHub release](https://img.shields.io/github/v/release/fdm91/xtrapec-server)](https://github.com/fdm91/xtrapec-server/releases/latest)
 
+> Branch di sviluppo 1.1.0 / 1.1.0 development branch: [CHANGELOG.md](CHANGELOG.md). These changes are not part of the published 1.0.0 release; QA, security and publication remain pending.
+
 ## Italiano
 
 **xtraPEC è un software open source e self-hosted per gestire la posta elettronica certificata (PEC) da un'unica interfaccia.** Si installa sulla propria infrastruttura e si collega alle caselle già fornite dai gestori PEC tramite IMAP e SMTP: non richiede la creazione di un nuovo indirizzo PEC.

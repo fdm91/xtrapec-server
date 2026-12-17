@@ -11,6 +11,9 @@ from app.models import Label
 from sqlalchemy import select
 
 LIST_LINE = re.compile(rb'^\s*\((?P<flags>[^)]*)\)\s+(?P<delimiter>"(?:\\.|[^"])*"|NIL)\s+(?P<name>.*)$', re.I)
+_DRAFT_NAMES = {'draft', 'drafts', 'bozze', 'bozza', 'entwürfe', 'brouillons'}
+_JUNK_NAMES = {'junk', 'spam', 'posta indesiderata', 'posta elettronica indesiderata', 'indesiderata'}
+_TRASH_NAMES = {'trash', 'deleted items', 'cestino', 'posta eliminata'}
 _SENT_NAMES = {'sent', 'sent items', 'sent mail', 'posta inviata', 'inviata', 'inviati', 'posta spedita'}
 
 
@@ -67,8 +70,14 @@ def parse_list_line(line):
     else:
         suggestion = 'skip'
 
+    excluded = None
+    if suggestion == 'skip':
+        if len(special) > 1: excluded = 'ambiguous'
+        elif special == {r'\drafts'} or (not special and lowered in _DRAFT_NAMES): excluded = 'drafts'
+        elif special == {r'\junk'} or (not special and lowered in _JUNK_NAMES): excluded = 'junk'
+        elif special == {r'\trash'} or (not special and lowered in _TRASH_NAMES): excluded = 'trash'
     return {'remote_name': remote, 'display_name': label,
-            'suggested_role': suggestion, 'flags': flags}
+            'suggested_role': suggestion, 'flags': flags, **({'excluded_role': excluded} if excluded else {})}
 
 
 def discover_folders(connection):

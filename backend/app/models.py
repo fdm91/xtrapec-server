@@ -323,6 +323,7 @@ class Message(Base):
     mailbox_id: Mapped[str] = mapped_column(ForeignKey('mailboxes.id', ondelete='CASCADE'), index=True)
     direction: Mapped[str] = mapped_column(String(8), default='inbound')
     source_kind: Mapped[str] = mapped_column(String(12),default='native',nullable=False)
+    transport_state: Mapped[str] = mapped_column(String(24),default='unknown',server_default='unknown',nullable=False)
     uidvalidity: Mapped[str | None] = mapped_column(String(64))
     imap_uid: Mapped[int | None] = mapped_column(BigInteger)
     internet_message_id: Mapped[str | None] = mapped_column(EncryptedText('messages.internet_message_id'))
@@ -412,6 +413,17 @@ class AuditEvent(Base):
     details: Mapped[dict] = mapped_column(EncryptedJSON('audit_events.details'), default=dict)
 
 
+class MessageComment(Base):
+    __tablename__ = 'message_comments'
+    __table_args__ = (Index('ix_message_comments_page', 'message_id', 'created_at', 'id'),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuidstr)
+    message_id: Mapped[str] = mapped_column(ForeignKey('messages.id', ondelete='CASCADE'))
+    author_user_id: Mapped[str | None] = mapped_column(ForeignKey('users.id', ondelete='SET NULL'))
+    author_username: Mapped[str] = mapped_column(String(120))
+    body: Mapped[str] = mapped_column(EncryptedText('message_comments.body'))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class Contact(Base):
     __tablename__ = 'contacts'
     __table_args__ = (UniqueConstraint('owner_id', 'email'),)
@@ -439,6 +451,7 @@ class Draft(Base):
     forward_message_id: Mapped[str | None] = mapped_column(String(36))
     in_reply_to: Mapped[str | None] = mapped_column(EncryptedText('drafts.in_reply_to'))
     reply_message_id: Mapped[str | None] = mapped_column(ForeignKey('messages.id', ondelete='SET NULL'), index=True)
+    reply_mode: Mapped[str | None] = mapped_column(String(12))
     signature_id: Mapped[str | None] = mapped_column(ForeignKey('mail_signatures.id', ondelete='SET NULL'), index=True)
     shared_group_id: Mapped[str | None] = mapped_column(ForeignKey('access_groups.id', ondelete='RESTRICT'), index=True)
     status: Mapped[str] = mapped_column(String(20), default='draft')
@@ -846,6 +859,7 @@ class MobilePushDevice(Base):
     user_id: Mapped[str] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), index=True)
     session_id: Mapped[str] = mapped_column(ForeignKey('sessions.id', ondelete='CASCADE'))
     grant_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    gateway_id: Mapped[str | None] = mapped_column(String(64))
     grant_encrypted: Mapped[str] = mapped_column(Text, nullable=False)
     binding: Mapped[str] = mapped_column(String(128), nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)

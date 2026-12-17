@@ -236,7 +236,7 @@ def test_gateway_request_fixed_origin_no_mail_content(monkeypatch):
 
 def test_grant_expiry_and_legacy_backup_schema(monkeypatch):
     monkeypatch.setattr(relay,'ORIGIN','https://gateway.example.invalid')
-    assert SCHEMA=='038_provider_retention'
+    assert SCHEMA=='039_message_features'
     assert {'036_rule_run_reports','037_mobile_push'}<=READABLE_SCHEMAS
     assert {'036_rule_run_reports','037_mobile_push'}<=ENCRYPTED_SCHEMAS
     assert {'mobile_push_devices','mobile_push_jobs'}<=EXCLUDED
@@ -274,3 +274,27 @@ def test_relay_stream_failure_is_unknown_not_worker_exception(monkeypatch):
     response.raw.read.side_effect=None
     response.raw.read.return_value=b'['*1010+b']'*1010
     assert relay.deliver(GRANT,BINDING)==relay.Outcome.UNKNOWN
+
+
+def test_gateway_origin_and_dns_pinning(monkeypatch):
+    for value in ('http://gateway.example.com','https://user@gateway.example.com','https://gateway.example.com/path','https://gateway.example.com?key=x'):
+        with pytest.raises(ValueError):relay.validated_origin(value)
+    assert relay.validated_origin('https://gateway.example.com:8443/')=='https://gateway.example.com:8443'
+    import socket
+    def resolved(ip):
+        return [(socket.AF_INET,socket.SOCK_STREAM,6,'',(ip,443))]
+    for ip in ('127.0.0.1','169.254.169.254','0.0.0.0','224.0.0.1'):
+        monkeypatch.setattr(relay.socket,'getaddrinfo',lambda *a,**k:resolved(ip))
+        with pytest.raises(relay.RelayUnavailable):relay.resolved_address('gateway.example.com',443)
+    monkeypatch.setattr(relay.socket,'getaddrinfo',lambda *a,**k:resolved('192.168.10.8'))
+    assert relay.resolved_address('gateway.example.com',443)=='192.168.10.8'
+
+
+def test_changed_origin_prevents_old_grant_delivery(env,monkeypatch):
+    db,u,other,box,msg,s,acl,c,verify,delivery=env
+    assert register(c).status_code==200
+    create_notifications(db,box,'new_mail',message=msg);db.commit()
+    monkeypatch.setattr(relay,'ORIGIN','https://other.example.invalid')
+    assert push.process_mobile_push(db)==0
+    delivery.assert_not_called()
+    assert db.scalar(select(MobilePushDevice)) is None

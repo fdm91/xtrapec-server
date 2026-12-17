@@ -8,6 +8,8 @@ from unittest.mock import patch
 import zipfile
 import local as p
 import smoke
+from remote_portainer import expected_remote
+from test_remote_portainer import SOURCE
 
 D = 'sha256:' + 'a'*64
 C = 'b'*40
@@ -18,7 +20,9 @@ def fixture(root):
     v = '1.1.0'; names = ['RELEASE_NOTES.md', *(f'xtrapec-{v}-{x}.zip' for x in ('installation','notices','sbom'))]
     for name in names: (assets/name).write_text('synthetic '+name)
     with zipfile.ZipFile(assets/f'xtrapec-{v}-installation.zip','w') as z:
-        z.writestr('portainer.integrated.preflight.yaml', 'synthetic compose')
+        members={f'portainer.{k}.{phase}.yaml':SOURCE.encode() for k in ('integrated','external') for phase in ('preflight','sync')}
+        members.update(expected_remote(members))
+        for name,content in members.items():z.writestr(name,content)
     (assets/'SHA256SUMS.txt').write_text(''.join(f'{p.sha(assets/n)}  {n}\n' for n in names))
     ev = root/'evidence.json'; ev.write_text('{}')
     return {'version':v, 'commit':C, 'ci_run':123, 'schema':'039_test',
@@ -109,7 +113,7 @@ class LocalTests(unittest.TestCase):
 
     def test_kit_real_names_and_zip_traversal(self):
         out=self.root/'out'; out.mkdir()
-        self.assertEqual(smoke.extract_kit(self.root,self.m,out).read_text(),'synthetic compose')
+        self.assertEqual(smoke.extract_kit(self.root,self.m,out).read_text(),SOURCE)
         zpath=self.root/'assets/xtrapec-1.1.0-installation.zip'
         with zipfile.ZipFile(zpath,'a') as z:z.writestr('../bad','bad')
         self.m['assets'][zpath.name]=p.sha(zpath)

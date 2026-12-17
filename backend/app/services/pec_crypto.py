@@ -93,6 +93,7 @@ class EncryptedBytes(_Encrypted):
 
 
 FIELDS = {
+    'message_comments': {'text': ('body',)},
     'messages': {'text': ('internet_message_id','rfc_thread_id','rfc_message_id','sender','subject','preview','body_text'), 'json': ('recipients','cc','bcc')},
     'drafts': {'text': ('subject','body_text','body_html','in_reply_to'), 'json': ('recipients','cc','bcc')},
     'draft_attachments': {'text': ('filename',)},

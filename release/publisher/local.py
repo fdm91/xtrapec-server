@@ -86,6 +86,9 @@ def verify_inputs(bundle, m):
     need({p.name for p in folder.iterdir()} == set(assets), 'asset inventory differs')
     for name, value in assets.items():
         need(HEX.fullmatch(value) and sha(folder / file_name(name)) == value, 'asset checksum differs: ' + name)
+    if version_key(v)[:3] >= (1,1,0):
+        from remote_portainer import verify_installation_zip
+        verify_installation_zip(folder / f'xtrapec-{v}-installation.zip')
     sums = {}
     for line in (folder / 'SHA256SUMS.txt').read_text().splitlines():
         row = re.fullmatch(r'([a-f0-9]{64}) [ *]([A-Za-z0-9][A-Za-z0-9_.-]{0,199})', line)

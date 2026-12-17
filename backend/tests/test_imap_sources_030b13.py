@@ -579,3 +579,20 @@ def test_mapping_c31_mass_apply(env, monkeypatch, tmp_path):
         assert (msg.raw_path, msg.eml_sha256) == (path, digest)
         assert sha256(resolve_eml(path).read_bytes()).hexdigest() == digest
     assert db.scalar(select(func.count()).select_from(MessageImapLocation)) == 5000
+
+
+def test_existing_mapping_reverification(env,monkeypatch):
+    from app.routes.mailboxes import _reverify_existing_imap
+    from app.services import connections
+    db,admin,box=env
+    folder=MailboxFolder(mailbox_id=box.id,remote_name='Sent',kind='sent',enabled=True)
+    db.add(folder);db.commit()
+    conn=Imap()
+    connect=Mock(return_value=conn)
+    monkeypatch.setattr(connections,'imap_connect_credentials',connect)
+    _reverify_existing_imap(db,box,{'imap_password':'synthetic'})
+    assert not conn.selects and connect.call_args.args[-1]=='synthetic'
+    monkeypatch.setattr(conn,'list',lambda:('OK',[b'() "/" "INBOX"']))
+    from fastapi import HTTPException
+    with pytest.raises(HTTPException) as exc:_reverify_existing_imap(db,box,{'imap_password':'synthetic'})
+    assert exc.value.status_code==409

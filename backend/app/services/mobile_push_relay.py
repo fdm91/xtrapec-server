@@ -1,4 +1,4 @@
-"""Dormant Android relay protocol; native push is unavailable in Server 1.0.0.
+"""Optional installation-owned Android relay protocol (disabled by default).
 
 Contract 2: the official Android app obtains a short-lived, per-device delivery
 grant directly from the gateway after device attestation and proof of possession.
@@ -9,6 +9,13 @@ No outgoing request is made without a grant or an authenticated status request.
 from datetime import datetime, timedelta, timezone
 from enum import Enum
 import json
+import hashlib
+import ipaddress
+import socket
+import ssl
+from urllib.parse import urlsplit
+from urllib3 import HTTPSConnectionPool, Timeout
+from app.config import get_settings
 import re
 import threading
 import time
@@ -43,13 +50,90 @@ def valid_grant(grant, binding):
             and isinstance(binding, str) and _BINDING.fullmatch(binding) is not None)
 
 
+def validated_origin(value):
+    if not isinstance(value, str) or not value.isascii() or any(ord(c) <= 32 or ord(c) == 127 for c in value) or '\\' in value:
+        raise ValueError('Invalid gateway origin')
+    parsed = urlsplit(value)
+    if parsed.scheme != 'https' or not parsed.hostname or parsed.username or parsed.password or parsed.path not in ('', '/') or parsed.query or parsed.fragment:
+        raise ValueError('Invalid gateway origin')
+    port = parsed.port if parsed.port is not None else 443
+    host = parsed.hostname.lower()
+    if not re.fullmatch(r'[a-z0-9.-]+|[a-f0-9:]+', host) or host.endswith('.') or not 1 <= port <= 65535:
+        raise ValueError('Invalid gateway host')
+    return 'https://' + ('[' + host + ']' if ':' in host else host) + (':' + str(port) if port != 443 else '')
+
+
+def configuration():
+    if ORIGIN is not None:  # In-process synthetic protocol tests only.
+        return {'gateway_url': validated_origin(ORIGIN)}
+    cfg = get_settings()
+    if not cfg.mobile_push_gateway_enabled:
+        return None
+    try:
+        origin = validated_origin(cfg.mobile_push_gateway_url)
+    except ValueError:
+        return None
+    if not re.fullmatch(r'[a-z][a-z0-9-]{4,28}[a-z0-9]', cfg.mobile_push_gateway_project) or not re.fullmatch(r'1:[0-9]{5,24}:android:[a-f0-9]{8,64}', cfg.mobile_push_gateway_app_id):
+        return None
+    if not re.fullmatch(r'[A-Za-z0-9_-]{20,128}', cfg.mobile_push_gateway_client_api_key):
+        return None
+    return {'gateway_url': origin, 'provider': 'fcm', 'project_id': cfg.mobile_push_gateway_project,
+            'app_id': cfg.mobile_push_gateway_app_id, 'client_api_key': cfg.mobile_push_gateway_client_api_key}
+
+
+def identity():
+    conf = configuration()
+    return hashlib.sha256(json.dumps(conf, sort_keys=True).encode()).hexdigest() if conf else None
+
+
 def enabled():
-    """No runtime setting or central service in 1.0.0; tests use synthetic origins."""
-    return ORIGIN is not None
+    return configuration() is not None
+
+
+def resolved_address(host, port):
+    # The origin is trusted deployment configuration, never a request parameter.
+    # Allow RFC1918/ULA for local deployments, reject special destinations and
+    # bind the TLS connection to the exact resolved address (no second DNS lookup).
+    addresses = {ipaddress.ip_address(row[4][0]) for row in socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)}
+    if not addresses:
+        raise RelayUnavailable()
+    for ip in addresses:
+        ip = ip.ipv4_mapped if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped else ip
+        private = any(ip in ipaddress.ip_network(net) for net in ('10.0.0.0/8','172.16.0.0/12','192.168.0.0/16','fc00::/7') if ip.version == ipaddress.ip_network(net).version)
+        if ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_unspecified or ip.is_reserved or not (ip.is_global or private):
+            raise RelayUnavailable()
+    return str(sorted(addresses, key=lambda x: (x.version, int(x)))[0])
+
+
+def _pinned_request(origin, path, operation, payload, headers):
+    parsed = urlsplit(origin)
+    port = parsed.port or 443
+    ip = resolved_address(parsed.hostname, port)
+    pool = HTTPSConnectionPool(ip, port, server_hostname=parsed.hostname, assert_hostname=parsed.hostname,
+                               ssl_context=ssl.create_default_context(), timeout=Timeout(connect=2, read=4), retries=False)
+    response = None
+    try:
+        headers = {**headers, 'Host': parsed.netloc, 'Content-Type': 'application/json', 'Accept-Encoding': 'identity'}
+        response = pool.urlopen('GET' if operation == 'status' else 'POST', path, headers=headers,
+                                body=json.dumps(payload).encode() if payload is not None else None,
+                                redirect=False, retries=False, preload_content=False)
+        if response.status not in (200, 202, 410):
+            return response.status, {}
+        raw = response.read(2049, decode_content=False)
+        if len(raw) > 2048:
+            raise RelayUnavailable()
+        body = json.loads(raw)
+        if not isinstance(body, dict):
+            raise RelayUnavailable()
+        return response.status, body
+    finally:
+        if response is not None: response.close()
+        pool.close()
 
 
 def _request(operation, grant=None, binding=None):
-    if not enabled():
+    conf = configuration()
+    if not conf:
         raise RelayUnavailable()
     if operation not in ('status', 'verify', 'deliver'):
         raise ValueError('Invalid relay operation')
@@ -60,8 +144,10 @@ def _request(operation, grant=None, binding=None):
             raise InvalidGrant()
         headers['Authorization'] = 'Bearer ' + grant
         payload = {'contract': CONTRACT, 'binding': binding}
-    paths = {'status':'/v1/status', 'verify':'/v1/grants/verify', 'deliver':'/v1/deliver'}
+    paths = {'status':('/v1/status' if ORIGIN is not None else '/v1/status?identity=true'), 'verify':'/v1/grants/verify', 'deliver':'/v1/deliver'}
     try:
+        if ORIGIN is None:
+            return _pinned_request(conf['gateway_url'], paths[operation], operation, payload, headers)
         with requests.Session() as session:
             session.trust_env = False
             with session.request('GET' if operation == 'status' else 'POST',
@@ -84,27 +170,31 @@ def _request(operation, grant=None, binding=None):
 _status_lock = threading.Lock()
 _status_until = 0.0
 _status_value = False
+_status_identity = None
 
 
 def ready():
-    """Only invoked by the authenticated contract-2 status endpoint.
+    """Invoked by authenticated status/enrollment and the delivery worker.
     At most one concurrent probe; callers do not wait on another probe."""
-    global _status_until, _status_value
-    if not enabled():
+    global _status_until, _status_value, _status_identity
+    conf = configuration()
+    if not conf:
         return False
-    if time.monotonic() < _status_until:
+    if _status_identity == identity() and time.monotonic() < _status_until:
         return _status_value
     if not _status_lock.acquire(blocking=False):
         return False
     try:
-        if time.monotonic() < _status_until:
+        if _status_identity == identity() and time.monotonic() < _status_until:
             return _status_value
         try:
             status, body = _request('status')
-            _status_value = (status == 200 and set(body)=={'contract','ready'}
-                             and type(body['contract']) is int and body['contract']==CONTRACT and body['ready'] is True)
+            expected = {'contract': CONTRACT, 'ready': True}
+            if ORIGIN is None: expected.update(project_id=conf['project_id'], app_id=conf['app_id'])
+            _status_value = status == 200 and body == expected and type(body.get('contract')) is int
         except RelayUnavailable:
             _status_value = False
+        _status_identity = identity()
         _status_until = time.monotonic() + (60 if _status_value else 15)
         return _status_value
     finally:
@@ -113,6 +203,8 @@ def ready():
 
 def verify_grant(grant, binding):
     """Gateway must validate exact grant/binding; expiry cannot exceed seven days."""
+    if ORIGIN is None and not ready():
+        raise RelayUnavailable()
     status, body = _request('verify', grant, binding)
     if status in (401, 403, 404, 410, 422):
         raise InvalidGrant()
@@ -131,6 +223,8 @@ def verify_grant(grant, binding):
 def deliver(grant, binding):
     """Exactly one bounded attempt; acceptance is not device delivery."""
     try:
+        if ORIGIN is None and not ready():
+            return Outcome.UNKNOWN
         status, body = _request('deliver', grant, binding)
     except (RelayUnavailable, InvalidGrant):
         return Outcome.UNKNOWN

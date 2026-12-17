@@ -33,8 +33,12 @@ def evaluate_sender(value, allow, block):
 def apply_reputation(db,message,raw):
     cfg=db.get(PlatformExtras,1)
     if not cfg or not cfg.reputation_enabled or message.workflow_state!='unmanaged':return False
-    display=get_display_message(raw)
-    result=evaluate_sender(display.get('original_sender') or message.sender or '',cfg.reputation_allow,cfg.reputation_block)
+    from app.services.pec_transport import classify_transport
+    from app.services.mime import parse_daticert_xml
+    from app.services.mime_exact import parse_exact
+    if classify_transport(parse_exact(raw), parse_daticert_xml) != 'ordinary':
+        return False
+    result=evaluate_sender(message.sender or '',cfg.reputation_allow,cfg.reputation_block)
     if result['decision']!='block':return False
     message.workflow_state='spam'
     audit(db,'message.reputation_classified',mailbox_id=message.mailbox_id,message_id=message.id,details={'policy':'local_blocklist','matched_entry':result['match']})

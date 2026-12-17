@@ -142,9 +142,12 @@ def create_app(config=None,store=None,provider=None):
         return reply({'status':'ok'})
 
     @app.get('/v1/status')
-    def status(request:Request):
+    def status(request:Request, identity:bool=False):
         cfg,fb=request.app.state.config,request.app.state.provider
-        return reply({'contract':2,'ready':bool(cfg.public_ready and cfg.accept_traffic and fb.ready())})
+        result={'contract':2,'ready':bool(cfg.public_ready and cfg.accept_traffic and fb.ready())}
+        if identity and result['ready']:
+            result.update(project_id=cfg.project, app_id=cfg.app_id)
+        return reply(result)
 
     @app.post('/v1/enroll/start')
     def start(request:Request,body=Depends(read_body)):
