@@ -66,6 +66,8 @@ export function t(locale: Locale, key: TranslationKey): string { return dictiona
 
 // Every new UI string must be present in both locales; scripts/check_i18n.py enforces this.
 const localizedEnglish: Record<string, string> = {
+  "Consulta storico e coda notifiche": "View notification history and queue",
+  "Le notifiche email disabilitate non vengono accodate. Lo storico degli invii o degli elementi soppressi rimane consultabile.": "Disabled email notifications are not queued. Delivery and suppressed-item history remains available.",
   "Audit utente": "User audit",
   "Audit PEC": "Message audit",
   "Avvio risposta SMTP": "SMTP reply started",

@@ -14,6 +14,8 @@ Modifiche sul branch di lavoro; collaudo, qualificazione immagini e pubblicazion
 
 - Contextual audit search from user and message actions and explicit reply/forward SMTP outcome events (#40, #45).
 
+- Candidate remote reverse-proxy Portainer template generator, preserving local variants (#50); installation ZIP integration and runtime QA pending.
+
 ## 1.0.0 — 2026-12-15
 
 See / Vedi [release notes](RELEASE_NOTES_1.0.0.md) and [published release](https://github.com/fdm91/xtrapec-server/releases/tag/v1.0.0).

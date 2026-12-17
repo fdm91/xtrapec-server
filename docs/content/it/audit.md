@@ -18,3 +18,5 @@ In Registro audit restringi data/ora, casella, utente e tipo evento; se conosci 
 ## Rifiuto e report di esecuzione
 
 `message.assignment_rejected` conserva la motivazione nel dettaglio audit cifrato. La proiezione del badge considera gli eventi pertinenti più recenti fino a 32 per PEC e rispetta la retention; non è un nuovo registro permanente. `rule.run_report_downloaded` registra il download del report con ID esecuzione. Il report non sostituisce audit o ricevute, e deve essere archiviato secondo i permessi applicabili.
+
+Nel candidato 1.1.0, le azioni audit contestuali aprono il registro esistente filtrato per ID esatto del messaggio o dell’operatore. Gli eventi di risposta e inoltro sul messaggio originale distinguono tentativo SMTP, accettazione, esito parziale ed esito incerto. Non attestano la consegna certificata.

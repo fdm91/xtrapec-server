@@ -216,7 +216,8 @@ def _process_one(db):
         db.commit()
         return False, 0
     pending = db.scalars(select(EmailOutbox).where(EmailOutbox.status == 'pending')
-                         .order_by(EmailOutbox.created_at, EmailOutbox.id).limit(1)).all()
+                         .order_by(EmailOutbox.created_at, EmailOutbox.id).limit(1)
+                         .with_for_update(skip_locked=True).execution_options(populate_existing=True)).all()
     sent = 0
     for item in pending:
         user = db.get(User, item.user_id) if item.user_id else None

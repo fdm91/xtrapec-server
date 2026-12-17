@@ -21,3 +21,5 @@ In Audit log narrow time, mailbox, user and event type; use PEC ID when known to
 ## Rejection and run reports
 
 `message.assignment_rejected` stores the reason in encrypted audit details. Badge projection considers up to 32 relevant recent events per PEC and respects retention; it is not a permanent new registry. `rule.run_report_downloaded` audits report downloads with run ID. Reports do not replace audit or receipts and must be stored under applicable permissions.
+
+In the 1.1.0 candidate, contextual audit actions start the existing filtered audit workspace on the exact message or actor ID. Reply and forward events on the original message distinguish an SMTP attempt, acceptance, partial acceptance and an unconfirmed outcome. They do not prove certified delivery.
