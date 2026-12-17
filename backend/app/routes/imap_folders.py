@@ -198,7 +198,7 @@ def correction_plan(db, box, folder, target, *, lock=False):
                 conflicts.update(db.scalars(select(column).where(column.in_(candidate_ids)).distinct()))
             conflicts.update(db.scalars(select(AuditEvent.message_id).where(
                 AuditEvent.message_id.in_(candidate_ids),
-                ~AuditEvent.action.in_(['message.folder_ingested', 'message.folder_duplicate_linked', 'message.mapping_corrected'])
+                ~AuditEvent.action.in_(['message.folder_ingested', 'message.folder_duplicate_linked', 'message.mapping_corrected', 'message.read'])
             ).distinct()))
             hashes = {msg.eml_sha256 for msg in candidates}
             duplicates = set(db.scalars(select(Message.eml_sha256).where(

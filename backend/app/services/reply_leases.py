@@ -46,7 +46,7 @@ def active_lease(db, lease):
 
 def metadata(db,messages):
     """Only visible, paginated messages; bulk load owners and sessions."""
-    ids=[m.id for m in messages if m.direction=='inbound']
+    ids=[m.id for m in messages if m.direction in ('inbound', 'outbound')]
     if not ids:return {}
     leases=list(db.scalars(select(MessageReplyLease).where(MessageReplyLease.message_id.in_(ids))))
     if not leases:return {}
@@ -60,7 +60,7 @@ def metadata(db,messages):
             result[lease.message_id]={'user_id':owner.id,'name':(owner.first_name+' '+owner.last_name).strip() or owner.username,'sending':lease.sending}
     return result
 
-def original_details(message, *, allow_legacy=False):
+def original_details(message, *, allow_legacy=False,mailbox_address=None):
     """Read stored MIME, verify existing digest; never trust client-supplied sender.
 
     Full-send users may reply to pre-hash historical EML. This is not an
@@ -84,6 +84,15 @@ def original_details(message, *, allow_legacy=False):
         header=headers[0]
         if header.defects or len(header.addresses)!=1:raise ValueError()
         sender=str(TypeAdapter(EmailStr).validate_python(header.addresses[0].addr_spec))
+        if message.direction == 'outbound':
+            candidates = (address.addr_spec for field in ('To', 'Cc')
+                          for recipient in original.get_all(field, []) if not recipient.defects
+                          for address in recipient.addresses)
+            sender = next((address for address in candidates
+                           if address.casefold() != (mailbox_address or sender).casefold()), None)
+            if sender is None:
+                raise ValueError()
+            sender = str(TypeAdapter(EmailStr).validate_python(sender))
     except (OSError,ValueError,TypeError,AttributeError,RecursionError):
         raise HTTPException(409,'Mittente originale non verificabile') from None
     from app.services.threading import identifiers
@@ -97,17 +106,18 @@ def original_details(message, *, allow_legacy=False):
 def authorize_origin(db,user,box,message_id,*,lock=True):
     from app.routes.messages import permitted
     msg=locked_message(db,message_id) if lock else db.get(Message,message_id)
-    if not msg or msg.mailbox_id!=box.id or msg.direction!='inbound' or db.scalar(select(PecReceipt.id).where(PecReceipt.receipt_message_id==msg.id)):
+    if not msg or msg.mailbox_id!=box.id or msg.direction not in ('inbound', 'outbound') or db.scalar(select(PecReceipt.id).where(PecReceipt.receipt_message_id==msg.id)):
         raise HTTPException(403,'Risposta non autorizzata per questo messaggio')
     permitted(db,user,msg)
-    if not may_reply(db,user,box):raise HTTPException(403,'Risposta non autorizzata per questo messaggio')
+    allowed = mailbox_permissions(db, user, box)[1] if msg.direction == 'outbound' else may_reply(db,user,box)
+    if not allowed:raise HTTPException(403,'Risposta non autorizzata per questo messaggio')
     return msg
 
 def acquire(db,user,request,message_id):
     msg=locked_message(db,message_id);box=db.get(Mailbox,msg.mailbox_id)
     if not box:raise HTTPException(404,'Casella non trovata')
     authorize_origin(db,user,box,msg.id)
-    sender,ref=original_details(msg,allow_legacy=mailbox_permissions(db,user,box)[1] and not reply_only(db,user,box))
+    sender,ref=original_details(msg,allow_legacy=mailbox_permissions(db,user,box)[1] and not reply_only(db,user,box), mailbox_address=box.email_address)
     sess=session_for(db,request,user)
     existing=db.get(MessageReplyLease,msg.id,populate_existing=True)
     if active_lease(db,existing):raise HTTPException(409,'Un operatore sta già rispondendo a questa PEC')
@@ -169,7 +179,7 @@ def authorize_send(db,box,user,request,to,cc,bcc,in_reply_to,reply_message_id,re
         if limited or (box.mode=='controlled' and in_reply_to):raise HTTPException(403,'Selezionare una PEC visibile a cui rispondere')
         return in_reply_to,None
     original=authorize_origin(db,user,box,reply_message_id)
-    sender,reference=original_details(original,allow_legacy=full and not limited)
+    sender,reference=original_details(original,allow_legacy=full and not limited, mailbox_address=box.email_address)
     if limited and [str(a).casefold() for a in to]!=[sender.casefold()]:raise HTTPException(403,'Il mittente originale deve essere l’unico destinatario A')
     # Ensure the original remains in To for all replies, not just UI.
     if limited and not to:raise HTTPException(403,'Il mittente originale deve essere l’unico destinatario A')

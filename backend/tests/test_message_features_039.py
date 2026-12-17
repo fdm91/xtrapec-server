@@ -4,7 +4,7 @@ from sqlalchemy import create_engine, select, text
 from sqlalchemy.orm import Session
 from app.database import Base
 from app.models import User, Mailbox, MailboxGrant, Message, MessageComment, AuditEvent, InstallationMode
-from app.routes.messages import InternalCommentIn, add_comment, list_comments, require_message_write
+from app.routes.messages import DiscussionReadIn, InternalCommentIn, add_comment, list_comments, read_comments, require_message_write
 from app.schemas import DraftIn, SendIn
 from app.services.auditing import audit
 from app.services.backup_format import SCHEMA, READABLE_SCHEMAS, legacy_defaults
@@ -64,6 +64,27 @@ def test_invalid_comment_and_reply_mode():
         assert cls(**fields,reply_message_id='synthetic',reply_mode='reply_all').reply_mode=='reply_all'
         assert cls(**fields).reply_mode is None
         with pytest.raises(ValueError):cls(**fields,reply_mode='reply_all')
-    assert SCHEMA=='039_message_features' and '038_provider_retention' in READABLE_SCHEMAS
+    assert SCHEMA=='040_discussion_reads' and '038_provider_retention' in READABLE_SCHEMAS
     assert legacy_defaults('messages','038_provider_retention')['transport_state']=='unknown'
     assert legacy_defaults('drafts','038_provider_retention')['reply_mode'] is None
+
+
+def test_internal_comment_reads_are_per_user_and_focus_the_oldest_unread(rows):
+    db, admin, reader, outsider, box, msg = rows
+    first = add_comment(msg.id, InternalCommentIn(body='First'), request(), admin, db)
+    second = add_comment(msg.id, InternalCommentIn(body='Second'), request(), admin, db)
+    page = list_comments(msg.id, Response(), 1, None, reader, db, focus_unread=True)
+    assert page['first_unread_id'] == first['id']
+    assert page['items'][0]['unread'] and page['items'][0]['author_email'] == admin.email
+    next_page = list_comments(msg.id, Response(), 1, None, reader, db, after=page['newer_cursor'])
+    assert [item['id'] for item in next_page['items']] == [second['id']]
+    payload = DiscussionReadIn(comment_ids=[first['id'], first['id']])
+    with pytest.raises(HTTPException):
+        read_comments(msg.id, payload, request(), outsider, db)
+    read_comments(msg.id, payload, request(), reader, db)
+    read_comments(msg.id, payload, request(), reader, db)
+    page = list_comments(msg.id, Response(), 50, None, reader, db)
+    assert [item['unread'] for item in page['items']] == [False, True]
+    mine = list_comments(msg.id, Response(), 50, None, admin, db)
+    assert all(item['own'] and not item['unread'] for item in mine['items'])
+    assert list_comments(msg.id, Response(), 50, None, reader, db, focus_unread=True)['first_unread_id'] == second['id']

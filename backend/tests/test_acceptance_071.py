@@ -84,7 +84,7 @@ def test_mfa_precedes_password_and_csrf_is_still_required(lab):
 
 def test_legacy_backup_password_flag_defaults_and_current_schema(lab):
     from app.services.backup_format import legacy_defaults,SCHEMA,ENCRYPTED_SCHEMAS
-    assert SCHEMA=='039_message_features'
+    assert SCHEMA=='040_discussion_reads'
     assert '033_signature_audience' in ENCRYPTED_SCHEMAS
     assert legacy_defaults('users','033_signature_audience')=={'password_change_required':False}
     assert 'password_change_required' not in legacy_defaults('users',SCHEMA)

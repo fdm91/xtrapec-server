@@ -13,11 +13,11 @@ export function MailboxFolderPanel({mailboxId,primaryFolder,notify}:{mailboxId:s
   const tr=useI18n()
   const [folders,setFolders]=useState<Folder[]>([])
   const [busy,setBusy]=useState(false)
-  const [correction,setCorrection]=useState<{folder:Folder;target:'sent'|'inbound';eligible_messages:number;blocked_reason:string|null;confirmation:string|null}|null>(null)
+  const [correction,setCorrection]=useState<{folder:Folder;target:'sent'|'inbound';eligible_messages:number;blocked_messages:number;blocked_reason:string|null;confirmation:string|null}|null>(null)
   const previewCorrection=async(folder:Folder)=>{
     const target=folder.kind==='sent'?'inbound':'sent'
     setBusy(true)
-    try{const data=await get<{eligible_messages:number;blocked_reason:string|null;confirmation:string|null}>(`/mailboxes/${mailboxId}/folders/${folder.id}/mapping-preview?target=${target}`);setCorrection({folder,target,...data})}
+    try{const data=await get<{eligible_messages:number;blocked_messages:number;blocked_reason:string|null;confirmation:string|null}>(`/mailboxes/${mailboxId}/folders/${folder.id}/mapping-preview?target=${target}`);setCorrection({folder,target,...data})}
     catch(e){notify(String(e))}finally{setBusy(false)}
   }
   const applyCorrection=async()=>{
@@ -75,7 +75,7 @@ export function MailboxFolderPanel({mailboxId,primaryFolder,notify}:{mailboxId:s
     {correction&&<UiInfoDialog title={tr('Correggi classificazione IMAP')} onClose={()=>{if(!busy)setCorrection(null)}} confirmLabel={tr('Applica mappatura cartelle')} onConfirm={correction.confirmation&&!busy?()=>void applyCorrection():undefined}>
       <p>{correction.folder.remote_name} → {tr(correction.target==='sent'?'Posta inviata':'Posta in arrivo')}</p>
       <p>{tr('PEC riclassificabili')}: {correction.eligible_messages}</p>
-      {correction.blocked_reason&&<p role="alert">{tr('Riclassificazione bloccata: è necessaria una verifica amministrativa.')} ({correction.blocked_reason})</p>}
+      {correction.blocked_reason&&<p role="alert">{tr(correction.blocked_reason==='message_conflict'?'Riclassificazione bloccata: alcuni messaggi hanno collegamenti o modifiche da preservare.':'Riclassificazione bloccata: è necessaria una verifica amministrativa.')} ({correction.blocked_messages})</p>}
     </UiInfoDialog>}
   </UiPanel>
 }

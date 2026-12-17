@@ -21,7 +21,7 @@ Open private HTTPS, use bootstrap on new database only, enroll TOTP or passkey. 
 | 11 | [Rules and labels](workflow.md) | Inactive/test scope before application | Results and audit |
 | 12 | [Bulk sends](bulk-settings.md) | Disabled initially | Synthetic campaign and quota |
 | 13 | [Web Push](push-settings.md) | Off until policy and HTTPS approved | Browser consent and revoke |
-| 14 | [Sender reputation](reputation.md) | Disabled until lists validated | Allow/block dry run |
+| 14 | [Spam filtering](reputation.md) | Disabled until lists validated | Allow/block dry run |
 | 15 | [Backup](backup.md) | Separate key, verified remote, restore off | Clone restore |
 | 16 | [Theme/logo](branding.md) | xtrapec preset, system theme | Contrast and separate session |
 | 17 | [Monitoring and quota](monitoring.md) | Worker only after smoke | Heartbeat, queues and space |

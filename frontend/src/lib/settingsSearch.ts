@@ -72,7 +72,7 @@ export const searchSections:SearchSection[] = [
   },
   {
     "page": "admin",
-    "section": "Reputazione mittenti",
+    "section": "Antispam",
     "labels": []
   },
   {

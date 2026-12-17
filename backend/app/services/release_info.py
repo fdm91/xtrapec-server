@@ -149,7 +149,7 @@ def checked_release(namespace,installed,arch,channel):
         result['release_url']=f'https://github.com/fdm91/xtrapec-server/releases/tag/v{target}'
         result['dockerhub_url']=f'https://hub.docker.com/r/{namespace}/xtrapec-api/tags'
         try:
-            result['upgrade']=plan(get_manifest(target),installed,target,arch,namespace,result['digests'],{'1.1.0':'039_message_features','1.0.0':'038_provider_retention','0.8.3':'037_mobile_push','0.8.2':'036_rule_run_reports'}.get(installed,'024_storage_monitor'))
+            result['upgrade']=plan(get_manifest(target),installed,target,arch,namespace,result['digests'],{'1.1.0':'040_discussion_reads','1.0.0':'038_provider_retention','0.8.3':'037_mobile_push','0.8.2':'036_rule_run_reports'}.get(installed,'024_storage_monitor'))
         except (HTTPError,URLError,OSError,ValueError,TypeError,KeyError,AttributeError):
             result['upgrade']={'state':'unverified','steps':[]}
     return result

@@ -424,6 +424,12 @@ class MessageComment(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
+class MessageCommentRead(Base):
+    __tablename__ = 'message_comment_reads'
+    comment_id: Mapped[str] = mapped_column(ForeignKey('message_comments.id', ondelete='CASCADE'), primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
+
+
 class Contact(Base):
     __tablename__ = 'contacts'
     __table_args__ = (UniqueConstraint('owner_id', 'email'),)

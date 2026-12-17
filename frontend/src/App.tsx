@@ -18,7 +18,7 @@ import { BrowserPushAdmin, BrowserPushPreferences, BrowserPushReminder } from '.
 import { UiPanel, UiDisclosure, UiFilterDialog, UiField, UiPageTitle, UiActionBar, UiActionMenu, useDialogFocus } from './components/UiPrimitives'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Activity, AlertCircle, Archive, ArrowRight, AtSign, BookOpen, Check, CheckCheck, ChevronRight, CircleHelp, Clock3, Download, FileText, Inbox, LayoutDashboard, LockKeyhole, LogOut, Mail, MailCheck, MailPlus, Menu, Plus, RefreshCcw, Reply, ReplyAll, Forward, Search, Send, Settings2, ShieldCheck, MoreHorizontal, Tags, KeyRound, UsersRound, Undo2, Palette, X } from 'lucide-react'
+import { Activity, AlertCircle, Archive, ArrowRight, AtSign, BookOpen, Check, CheckCheck, ChevronRight, CircleHelp, Clock3, Download, FileText, Inbox, LayoutDashboard, LockKeyhole, LogOut, Mail, MailCheck, MailPlus, Menu, Plus, RefreshCcw, Reply, ReplyAll, Forward, Search, Send, Settings2, ShieldCheck, ShieldAlert, MessageSquare, MoreHorizontal, Tags, KeyRound, UsersRound, Undo2, Palette, X } from 'lucide-react'
 import { Brand, AppFooter } from './components/Brand'
 import { BrandCustomization } from './components/BrandCustomization'
 import { LabelBadge } from './components/LabelBadge'
@@ -96,8 +96,15 @@ function StateTag({ value }: { value: string | null }) {
 function TransportTag({item}:{item:Message}) {
   const tr=useI18n()
   if(item.direction!=='inbound'||item.is_receipt)return null
-  const label=item.transport_state==='ordinary'?'Posta non PEC':item.transport_state==='anomalous'?'Trasporto anomalo':item.transport_state==='recognized_unverified'?'PEC non verificata':'Trasporto non classificato'
-  return <span className="tag" title={tr('La classificazione non dimostra l’autenticità della PEC.')}>{tr(label)}</span>
+  if (item.transport_state === 'verified' || item.transport_state === 'recognized_unverified') {
+    const verified = item.transport_state === 'verified'
+    const label = tr(verified ? 'PEC verificata' : 'PEC non verificata')
+    return <span className="tag ui-message-status" data-verified={verified || undefined} title={label} aria-label={label} role="img">
+      {verified ? <ShieldCheck size={16} aria-hidden="true"/> : <ShieldAlert size={16} aria-hidden="true"/>}
+    </span>
+  }
+  const label = item.transport_state === 'ordinary' ? 'Posta non PEC' : item.transport_state === 'anomalous' ? 'Trasporto anomalo' : 'Trasporto non classificato'
+  return <span className="tag">{tr(label)}</span>
 }
 
 function ReplyLock({item}:{item:Message}) {
@@ -447,7 +454,9 @@ function MessageList({ direction, boxes, messages, total, busy, selectedBox, set
             <small>{boxes.find(b=>b.id===m.mailbox_id)?.name}{m.direction==='outbound'&&` · ${tr('Inviata da')}: ${m.sent_by_name||tr('Operatore non disponibile (storico provider)')}`}</small></div></div></td>
         <td role="cell" data-mobile-cell="subject" data-label={tr('Oggetto')}><div className="subject-cell"><strong>{displaySubject(m.subject)||tr('(senza oggetto)')}</strong><small>{m.preview||tr('Messaggio PEC')}</small>{Boolean(m.labels?.length)&&<div className="message-labels">{m.labels?.map(label=><LabelBadge key={label.id} label={label}/>)}</div>}</div></td>
         <td className="date-cell" role="cell" data-mobile-cell="compact" data-label={tr('Data')}>{fmt(m.received_at,locale)}</td>
-        <td role="cell" data-mobile-cell="compact" data-label={tr('Stato')}>{m.is_receipt ? <span className="tag">{tr('Ricevuta tecnica')}</span> : <div className="ui-state-stack"><span className="ui-inline-status"><StateTag value={m.direction==='inbound'?m.workflow_state:m.delivery_status}/>{m.direction==='inbound'&&m.replied_at&&<span className="tag tag-managed">{tr('Risposta')}</span>}<ReplyLock item={m}/><TransportTag item={m}/></span>{currentUser.installation_mode!=='private'&&(inbox||boxes.find(b=>b.id===m.mailbox_id)?.mode==='controlled')&&<AssignmentSummary item={m}/>}</div>}</td><td className="message-action-cell" role="cell" data-mobile-cell="action" data-label={tr('Azioni')}><button type="button" className="btn btn-secondary btn-sm message-action-trigger" aria-label={`${tr('Azioni PEC')}: ${displaySubject(m.subject)}`} aria-haspopup="menu" aria-expanded={rowMenu?.id===m.id} onClick={e=>openRowActions(e,m)} onKeyDown={e=>e.stopPropagation()}><MoreHorizontal size={18}/><span>{tr('Azioni')}</span></button></td>
+        <td role="cell" data-mobile-cell="compact" data-label={tr('Stato')}>{m.is_receipt ? <span className="tag">{tr('Ricevuta tecnica')}</span> : <div className="ui-state-stack"><span className="ui-inline-status"><StateTag value={m.direction==='inbound'?m.workflow_state:m.delivery_status}/>{m.direction==='inbound'&&m.replied_at&&<span className="tag tag-managed">{tr('Risposta')}</span>}<ReplyLock item={m}/><TransportTag item={m}/></span>{!previewMode&&!!m.unread_comments&&<button type="button" className="btn btn-secondary btn-sm"
+          aria-label={`${tr('Commenti non letti')} (${m.unread_comments})`} onKeyDown={e=>e.stopPropagation()}
+          onClick={e=>{e.stopPropagation();focusAction(m,'discussion')}}><MessageSquare size={16} aria-hidden="true"/>{m.unread_comments}</button>}{currentUser.installation_mode!=='private'&&(inbox||boxes.find(b=>b.id===m.mailbox_id)?.mode==='controlled')&&<AssignmentSummary item={m}/>}</div>}</td><td className="message-action-cell" role="cell" data-mobile-cell="action" data-label={tr('Azioni')}><button type="button" className="btn btn-secondary btn-sm message-action-trigger" aria-label={`${tr('Azioni PEC')}: ${displaySubject(m.subject)}`} aria-haspopup="menu" aria-expanded={rowMenu?.id===m.id} onClick={e=>openRowActions(e,m)} onKeyDown={e=>e.stopPropagation()}><MoreHorizontal size={18}/><span>{tr('Azioni')}</span></button></td>
       </tr>)}</tbody></table></div>}
       <Pagination total={total} offset={offset} pageSize={pageSize} onChange={setOffset} onPageSizeChange={setPageSize} />
     </div>
@@ -463,7 +472,8 @@ function MessageList({ direction, boxes, messages, total, busy, selectedBox, set
           <button type="button" role="menuitem" onClick={()=>requestAction([selectedRow.id],'add_label')}><Tags size={16}/>{tr('Aggiungi etichetta')}</button>
           <button type="button" role="menuitem" onClick={()=>requestAction([selectedRow.id],'remove_label')}><Tags size={16}/>{tr('Rimuovi etichetta')}</button>
         </>}
-        {inbox&&!selectedRow.is_receipt&&boxes.find(b=>b.id===selectedRow.mailbox_id)?.permissions.reply&&<><button type="button" role="menuitem" disabled={!!selectedRow.reply_lock} onClick={()=>void replyFromRow(selectedRow,false)}><Reply size={16}/>{tr('Rispondi')}</button><button type="button" role="menuitem" disabled={!!selectedRow.reply_lock} onClick={()=>void replyFromRow(selectedRow,false,true)}><ReplyAll size={16}/>{tr('Rispondi a tutti')}</button></>}
+        {!previewMode&&currentUser.installation_mode==='enterprise'&&inbox&&!selectedRow.is_receipt&&<button type="button" role="menuitem" onClick={()=>focusAction(selectedRow,'discussion')}><MessageSquare size={16}/>{tr('Aggiungi commento')}</button>}
+        {!previewMode&&!selectedRow.is_receipt&&boxes.some(b=>b.id===selectedRow.mailbox_id&&(inbox?b.permissions.reply:b.permissions.send))&&<><button type="button" role="menuitem" disabled={!!selectedRow.reply_lock} onClick={()=>void replyFromRow(selectedRow,false)}><Reply size={16}/>{tr('Rispondi')}</button><button type="button" role="menuitem" disabled={!!selectedRow.reply_lock} onClick={()=>void replyFromRow(selectedRow,false,true)}><ReplyAll size={16}/>{tr('Rispondi a tutti')}</button></>}
         {boxes.find(b=>b.id===selectedRow.mailbox_id)?.permissions.send&&<button type="button" role="menuitem" onClick={()=>void replyFromRow(selectedRow,true)}><Forward size={16}/>{tr('Inoltra')}</button>}
         {operatorWorkflow&&canClaim(selectedRow,boxes.find(b=>b.id===selectedRow.mailbox_id))&&<button type="button" role="menuitem" onClick={()=>{setRowMenu(null);void post(`/messages/${selectedRow.id}/claim`).then(refresh).catch(e=>window.alert(tr(String(e.message||e))))}}>{tr('Prendi in carico')}</button>}
         {currentUser.role==='admin'&&selectedRow.reply_lock&&<button type="button" role="menuitem" onClick={()=>{setRowMenu(null);if(window.confirm(tr('Verificare che non ci siano invii SMTP in corso. Sbloccare la PEC?')))void post(`/messages/${selectedRow.id}/reply-lease/force-release`).then(refresh).catch(e=>window.alert(tr(String(e.message||e))))}}>{tr('Sblocca PEC')}</button>}
@@ -477,7 +487,7 @@ function MessageList({ direction, boxes, messages, total, busy, selectedBox, set
     </>,document.body)}
     {contactDetails.length>0&&<ContactDetails emails={contactDetails} onClose={()=>setContactDetails([])}/>}
     {contactEmails.length>0&&<ContactQuickAdd emails={contactEmails} onClose={()=>setContactEmails([])} notify={notify}/>}
-    {focusedAction&&<MessageActionDialog key={`${focusedAction.item.id}:${focusedAction.section}`} item={focusedAction.item} section={focusedAction.section} notify={notify} onClose={()=>setFocusedAction(null)} onSaved={()=>{setFocusedAction(null);refresh()}} openRelated={m=>{setFocusedAction(null);open(m)}}/>}
+    {focusedAction&&<MessageActionDialog onRead={refresh} key={`${focusedAction.item.id}:${focusedAction.section}`} item={focusedAction.item} section={focusedAction.section} notify={notify} onClose={()=>setFocusedAction(null)} onSaved={()=>{setFocusedAction(null);refresh()}} openRelated={m=>{setFocusedAction(null);open(m)}}/>}
     {actionDialog&&createPortal(<div className="action-modal-backdrop" onClick={()=>{if(!actionBusy)setActionDialog(null)}}>
       <form ref={actionDialogRef} tabIndex={-1} className="surface-panel action-modal" role="dialog" aria-modal="true" aria-label={tr('Conferma operazione PEC')}
         onClick={e=>e.stopPropagation()} onSubmit={submitAction}>
@@ -497,7 +507,7 @@ function MessageList({ direction, boxes, messages, total, busy, selectedBox, set
     </div>
 }
 
-type FocusedMessageAction = 'assignments'|'history'|'conversation'|'reject'
+type FocusedMessageAction = 'assignments'|'history'|'conversation'|'reject'|'discussion'
 type MessageHistoryData = {total:number;items:{id:string;at:string;action:string;actor_username:string|null;details:Record<string,unknown>}[]}
 type MessageConversationData = Paginated<Message> & {truncated?:boolean;method?:'rfc'|'subject_fallback'}
 function MessageHistory({history}:{history:MessageHistoryData|null}){
@@ -521,7 +531,7 @@ function RejectAssignmentDialog({item,onClose,onSaved,notify}:{item:Message;onCl
     {error&&<p role="alert">{error}</p>}<UiActionBar><button type="button" className="btn btn-danger" disabled={busy||!reason.trim()} onClick={()=>void submit()}>{tr('Conferma rifiuto')}</button></UiActionBar>
   </UiInfoDialog>
 }
-function MessageActionDialog({item,section,notify,onClose,onSaved,openRelated}:{item:Message;section:FocusedMessageAction;notify:(value:string)=>void;onClose:()=>void;onSaved:()=>void;openRelated:(message:Message)=>void}){
+function MessageActionDialog({item,section,notify,onClose,onSaved,openRelated,onRead}:{onRead:()=>void;item:Message;section:FocusedMessageAction;notify:(value:string)=>void;onClose:()=>void;onSaved:()=>void;openRelated:(message:Message)=>void}){
   const tr=useI18n()
   const [history,setHistory]=useState<MessageHistoryData|null>(null)
   const [conversation,setConversation]=useState<MessageConversationData|null>(null)
@@ -533,6 +543,10 @@ function MessageActionDialog({item,section,notify,onClose,onSaved,openRelated}:{
     if(section==='conversation')void get<MessageConversationData>(`/messages/${item.id}/conversation?limit=150`).then(v=>{if(active)setConversation(v)}).catch(failed)
     return()=>{active=false}
   },[item.id,section])
+  if(section==='discussion')return <UiInfoDialog title={tr('Discussione interna')} onClose={onClose}>
+    <strong>{displaySubject(item.subject)||tr('(senza oggetto)')}</strong>
+    <InternalDiscussion messageId={item.id} standalone onRead={onRead}/>
+  </UiInfoDialog>
   if(section==='reject')return <RejectAssignmentDialog item={item} notify={notify} onClose={onClose} onSaved={onSaved}/>
   return <UiInfoDialog title={tr(section==='assignments'?'Assegna':section==='history'?'Storico azioni':'Cerca nella conversazione')} onClose={onClose}>
     <strong>{displaySubject(item.subject)||tr('(senza oggetto)')}</strong>
@@ -631,10 +645,9 @@ function MessageDrawer({ id, boxes, onClose, notify, refresh, currentUser, onCom
     {preview&&onStopPreview&&<ImpersonationBanner preview={preview} onStop={onStopPreview}/>}<div className="drawer-top"><div><h2>{tr("Dettaglio messaggio")}</h2></div><button onClick={onClose} className="icon-button" aria-label={tr("Chiudi dettaglio")}><X size={22} /></button></div>
     {!item ? <Empty title={tr("Caricamento messaggio")} hint={tr("Recupero dettagli e allegati...")} /> : <>
       {rejectOpen&&<RejectAssignmentDialog item={item} notify={notify} onClose={()=>setRejectOpen(false)} onSaved={()=>{refresh();onClose()}}/>}
-      <div className="drawer-actionbar">{item.is_receipt ? <span className="tag">{tr('Ricevuta tecnica')}</span> : <span className="ui-inline-status"><StateTag value={item.direction === 'inbound' ? item.workflow_state : item.delivery_status}/>{item.direction==='inbound'&&item.replied_at&&<span className="tag tag-managed">{tr('Risposta')}</span>}<ReplyLock item={item}/></span>}
-      <TransportTag item={item}/>
+      <div className="drawer-actionbar">{item.is_receipt ? <span className="tag">{tr('Ricevuta tecnica')}</span> : <span className="ui-inline-status"><StateTag value={item.direction === 'inbound' ? item.workflow_state : item.delivery_status}/>{item.direction==='inbound'&&item.replied_at&&<span className="tag tag-managed">{tr('Risposta')}</span>}<ReplyLock item={item}/><TransportTag item={item}/></span>}
       {item.source_kind==='pst'&&<p className="muted">{tr('Archivio PST: EML ricostruito, non prova originale PEC.')}</p>}
-      <div className="action-group">{!preview&&box?.permissions.reply&&item.direction==='inbound'&&!item.is_receipt&&<><button type="button" className="btn btn-secondary" disabled={!!item.reply_lock} onClick={()=>composeReply(false)}><Reply size={16}/>{tr('Rispondi')}</button><button type="button" className="btn btn-secondary" disabled={!!item.reply_lock} onClick={()=>composeReply(false,true)}><ReplyAll size={16}/>{tr('Rispondi a tutti')}</button></>}{!preview&&box?.permissions.send&&<button type="button" className="btn btn-secondary" onClick={()=>composeReply(true)}><Forward size={16}/>{tr('Inoltra')}</button>}{canDownload&&<button className="btn btn-secondary" onClick={()=>void doDownload(`/messages/${item.id}/eml`,`${item.id}.eml`)}><Download size={16}/>{tr('EML originale')}</button>}
+      <div className="action-group">{!preview&&!item.is_receipt&&(item.direction==='inbound'?box?.permissions.reply:box?.permissions.send)&&<><button type="button" className="btn btn-secondary" disabled={!!item.reply_lock} onClick={()=>composeReply(false)}><Reply size={16}/>{tr('Rispondi')}</button><button type="button" className="btn btn-secondary" disabled={!!item.reply_lock} onClick={()=>composeReply(false,true)}><ReplyAll size={16}/>{tr('Rispondi a tutti')}</button></>}{!preview&&box?.permissions.send&&<button type="button" className="btn btn-secondary" onClick={()=>composeReply(true)}><Forward size={16}/>{tr('Inoltra')}</button>}{canDownload&&<button className="btn btn-secondary" onClick={()=>void doDownload(`/messages/${item.id}/eml`,`${item.id}.eml`)}><Download size={16}/>{tr('EML originale')}</button>}
       <UiActionMenu label={tr('Azioni')} items={[
         ...(currentUser.installation_mode!=='private'&&(item.direction==='inbound'||box?.mode==='controlled')&&!item.is_receipt&&box?.permissions.manage?[{label:tr('Assegna'),onClick:()=>{setManageOpen(false);setLabelsOpen(false);setAssignmentsOpen(true)}}]:[]),
         ...(operatorWorkflow&&!preview&&item.can_reject_assignment?[{label:tr('Rifiuta assegnazione'),danger:true,onClick:()=>setRejectOpen(true)}]:[]),
@@ -675,7 +688,7 @@ function MessageDrawer({ id, boxes, onClose, notify, refresh, currentUser, onCom
           {item.body_text || tr('Il messaggio non contiene testo visualizzabile. Scarica l’EML originale per esaminarlo.')}
         </div>}
       {!!item.attachments?.length && canDownload && <div className="attachments"><h3>{tr("Allegati (")}{item.attachments.length})</h3><button onClick={() => doDownload(`/messages/${item.id}/attachments.zip`,`${item.id}-allegati.zip`)}><Download size={17}/> {tr("Scarica tutti (ZIP)")}</button>{item.attachments.map(a => <button key={a.index} onClick={() => doDownload(`/messages/${item.id}/attachments/${a.index}`, a.filename)}><FileText size={18} /><span>{a.filename}</span><Download size={17} /></button>)}</div>}
-      {!preview&&currentUser.role==='admin'&&box&&<UiDisclosure title={tr('Conservazione PEC sul provider')}><ProviderRetentionPanel key={item.id} mailboxId={box.id} messageId={item.id} notify={notify}/></UiDisclosure>}
+
       {attachedLabels.length > 0 && <div className="message-labels" aria-label={tr('Etichette applicate')}>{attachedLabels.map(label=><LabelBadge key={label.id} label={label}/>)}</div>}
       {labelsOpen&&labelOptions.length > 0 && canWrite && <div className="drawer-management" id="message-label-editor"><h3>{tr("Gestisci etichette")}</h3><button className="btn btn-secondary btn-sm" onClick={()=>setLabelsOpen(false)}>{tr("Chiudi")}</button><div className="action-group">{labelOptions.map(l=><LabelBadge key={l.id} label={l} selected={attachedLabels.some(a=>a.id===l.id)} onClick={()=>void setLabel(l.id,!attachedLabels.some(a=>a.id===l.id))}/>)}</div></div>}
       {operatorWorkflow&&manageOpen&&item.direction === 'inbound' && !item.is_receipt && <div className="drawer-management" id="message-manage-editor">        {manageOpen && canWrite && <form className="stack-form" onSubmit={e=>{e.preventDefault(); if(!manageNote.trim()) return; if(!window.confirm(tr('Confermi che la PEC è stata gestita?')))return;void mutate(`/messages/${id}/state`,{state:'managed',confirmed:true,note:manageNote.trim()});setManageNote('');setManageOpen(false)}}>
@@ -685,7 +698,10 @@ function MessageDrawer({ id, boxes, onClose, notify, refresh, currentUser, onCom
       </div>}
       {currentUser.installation_mode!=='private' && assignmentsOpen && !item.is_receipt && box?.permissions.manage && (item.direction==='inbound'||box.mode==='controlled') &&
         <div className="ui-section-stack"><button className="btn btn-secondary btn-sm" onClick={()=>setAssignmentsOpen(false)}>{tr("Chiudi")}</button><MessageAssignments messageId={item.id} mailboxId={box.id} notify={notify} onSaved={()=>{void load();refresh()}}/></div>}
-      {!preview&&currentUser.installation_mode==='enterprise'&&item.direction==='inbound'&&!item.is_receipt&&<InternalDiscussion key={item.id} messageId={item.id}/>}
+      {!preview&&(currentUser.installation_mode==='enterprise'&&item.direction==='inbound'&&!item.is_receipt||currentUser.role==='admin'&&box)&&<div className="ui-section-stack">
+      {!preview&&currentUser.role==='admin'&&box&&<UiDisclosure title={tr('Conservazione PEC sul provider')}><ProviderRetentionPanel key={item.id} mailboxId={box.id} messageId={item.id} notify={notify}/></UiDisclosure>}
+      {currentUser.installation_mode==='enterprise'&&item.direction==='inbound'&&!item.is_receipt&&<InternalDiscussion key={item.id} messageId={item.id} onRead={refresh}/>}
+      </div>}
       <div className="drawer-management"><div className="action-group">
         {!preview&&(currentUser.role==='admin'||boxes.some(b=>b.id===item.mailbox_id&&(b.mode==='shared'?b.permissions.read||b.permissions.manage:currentUser.role!=='readonly'&&b.permissions.manage)))&&<button className="btn btn-secondary" type="button" onClick={()=>openAudit({message_id:item.id})}>{tr('Audit PEC')}</button>}
         <button className="btn btn-secondary" type="button" onClick={()=>{setHistoryOpen(v=>!v);if(!historyOpen)void loadHistory()}}>{tr('Storico azioni')} {historyOpen?'−':'+'}</button>
@@ -1202,7 +1218,7 @@ export function App() {
         {page === 'integrations' && user.role === 'admin'&&user.installation_mode!=='private' && <IntegrationsPage boxes={boxes} notify={notify}/>}
         {page === 'mailboxes' && <MailboxesPage boxes={allBoxes} summary={mailboxSummary} user={user} onChanged={()=>{void loadBoxes();void loadDashboard()}} notify={notify} openInbox={id=>{if(workspaceBoxes.some(b=>b.id===id))navigate('inbox',{mailboxId:id});else notify(tr('Casella nascosta: riattiva la visibilità nelle preferenze della casella.'))}} />}
         {page === 'users' && user.role === 'admin' && <UsersAdminPage openAudit={openAudit} notify={notify} self={user} boxes={allBoxes} onChanged={()=>void loadBoxes()}/>}
-        {page === 'admin' && user.role==='admin' && <div className="page-stack ui-section-stack"><div className="page-heading"><UiPageTitle page="admin"/><p>{tr('Configurazioni globali della piattaforma.')}</p></div><OperationsAdmin notify={notify}/><UiDisclosure title={tr('Backup e ripristino')}><BackupAdmin notify={notify}/></UiDisclosure><UiDisclosure title={tr('Registro log e syslog')}><LogPolicyAdmin notify={notify}/></UiDisclosure>{user.installation_mode!=='private'&&<UiDisclosure title={tr('Configurazione LDAP')}><IdentityAdmin users={[]} mailboxes={[]} notify={notify} mode="ldap"/></UiDisclosure>}<UiDisclosure title={tr('Permessi composizione')}><CompositionAdmin boxes={boxes} notify={notify} onSaved={refresh} privateMode={user.installation_mode==='private'}/></UiDisclosure><UiDisclosure title={tr('SMTP e notifiche')}><SystemMailAdmin notify={notify}/></UiDisclosure><UiDisclosure title={tr('Notifiche Web Push')}><BrowserPushAdmin notify={notify}/></UiDisclosure>{user.installation_mode!=='private'&&<UiDisclosure title={tr('Invii massivi')}><BulkCampaignSettings notify={notify}/></UiDisclosure>}<UiDisclosure title={tr('Indirizzo IP client')}><ClientIPAdmin notify={notify}/></UiDisclosure><UiDisclosure title={tr('Reputazione mittenti')}><PlatformExtrasAdmin notify={notify}/></UiDisclosure><UiDisclosure title={tr('Durata delle sessioni')}><SessionPolicyAdmin notify={notify}/></UiDisclosure><UiDisclosure title={tr('Policy password')}><PasswordPolicyAdmin notify={notify}/></UiDisclosure><UiDisclosure title={tr('Policy autenticazione forte')}><StrongAuthAdmin privateMode={user.installation_mode==='private'} notify={notify}/></UiDisclosure><UiDisclosure title={tr('Quote e spazio caselle PEC')}><MailboxQuotaDashboard notify={notify}/></UiDisclosure></div>}
+        {page === 'admin' && user.role==='admin' && <div className="page-stack ui-section-stack"><div className="page-heading"><UiPageTitle page="admin"/><p>{tr('Configurazioni globali della piattaforma.')}</p></div><OperationsAdmin notify={notify}/><UiDisclosure title={tr('Backup e ripristino')}><BackupAdmin notify={notify}/></UiDisclosure><UiDisclosure title={tr('Registro log e syslog')}><LogPolicyAdmin notify={notify}/></UiDisclosure>{user.installation_mode!=='private'&&<UiDisclosure title={tr('Configurazione LDAP')}><IdentityAdmin users={[]} mailboxes={[]} notify={notify} mode="ldap"/></UiDisclosure>}<UiDisclosure title={tr('Permessi composizione')}><CompositionAdmin boxes={boxes} notify={notify} onSaved={refresh} privateMode={user.installation_mode==='private'}/></UiDisclosure><UiDisclosure title={tr('SMTP e notifiche')}><SystemMailAdmin notify={notify}/></UiDisclosure><UiDisclosure title={tr('Notifiche Web Push')}><BrowserPushAdmin notify={notify}/></UiDisclosure>{user.installation_mode!=='private'&&<UiDisclosure title={tr('Invii massivi')}><BulkCampaignSettings notify={notify}/></UiDisclosure>}<UiDisclosure title={tr('Indirizzo IP client')}><ClientIPAdmin notify={notify}/></UiDisclosure><UiDisclosure title={tr('Antispam')}><PlatformExtrasAdmin notify={notify}/></UiDisclosure><UiDisclosure title={tr('Durata delle sessioni')}><SessionPolicyAdmin notify={notify}/></UiDisclosure><UiDisclosure title={tr('Policy password')}><PasswordPolicyAdmin notify={notify}/></UiDisclosure><UiDisclosure title={tr('Policy autenticazione forte')}><StrongAuthAdmin privateMode={user.installation_mode==='private'} notify={notify}/></UiDisclosure><UiDisclosure title={tr('Quote e spazio caselle PEC')}><MailboxQuotaDashboard notify={notify}/></UiDisclosure></div>}
         {page === 'audit' && <AuditWorkspace key={auditKey} context={auditContext} boxes={boxes} notify={notify} isAdmin={user.role==='admin'} />}
         {!preview&&page === 'customization' && <div className="ui-section-stack"><BrandCustomization motif={cardMotif} motifReady={cardMotifReady} onMotifChanged={setCardMotif} admin={user.role==='admin'} theme={themeSettings} onThemeChanged={setThemeSettings} revision={brandRevision} onChanged={setBrandRevision} notify={notify}/>{user.role==='admin'&&<UiDisclosure title={tr('Tema e logo globali')}><BrandCustomization admin global theme={themeSettings} onThemeChanged={setThemeSettings} revision={brandRevision} onChanged={setBrandRevision} notify={notify}/></UiDisclosure>}<PersonalSignatures userId={user.id} notify={notify}/><SignatureDefaults boxes={boxes} notify={notify}/></div>}
         {!preview&&page === 'security' && <SecurityPage user={user} onUser={setUser} notify={notify} />}

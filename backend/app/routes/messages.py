@@ -7,11 +7,11 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, Response
 from pydantic import EmailStr, BaseModel, Field, field_validator
 from starlette.background import BackgroundTask
-from sqlalchemy import Text, and_, or_, select, func, true, literal, union_all
+from sqlalchemy import Text, and_, or_, select, func, true, literal, union_all, tuple_
 from sqlalchemy.orm import Session as OrmSession, defer
 from app.database import get_db
 from app.dependencies import current_user, mailbox_permissions, need_mailbox, extra_permission, may_claim_unassigned
-from app.models import Mailbox, MailboxGrant, GroupMailboxGrant, GroupMember, AccessGroup, Message, User, AuditEvent, Label, MessageLabel, PecReceipt, LabelMailbox, MessageAssignee, MessageGroupAssignee
+from app.models import Mailbox, MailboxGrant, GroupMailboxGrant, GroupMember, AccessGroup, Message, User, AuditEvent, Label, MessageLabel, PecReceipt, LabelMailbox, MessageAssignee, MessageGroupAssignee, MessageComment, MessageCommentRead
 from app.schemas import AssignIn, AssignmentsIn, SendIn, StateIn, BatchActionIn, BulkDownloadIn
 from app.serializers import message_out, current_message_outputs
 from app.services.auditing import audit
@@ -253,7 +253,12 @@ def list_messages(mailbox_id: str | None = None, direction: str | None = None,
     from app.services.assignments import rejection_metadata, assignment_rejections
     rejectable=rejection_metadata(db,user,messages,assignments,receipt_ids,locks)
     rejected=assignment_rejections(db,user,messages,assignments,receipt_ids)
-    return {'total': count, 'next_cursor':next_cursor, 'items': [{**message_out(m), **(assignments.get(m.id,{}) if m.id not in receipt_ids else {}), 'reply_lock':locks.get(m.id), 'can_reject_assignment':m.id in rejectable, **({'assignment_rejection':rejected[m.id]} if m.id in rejected else {}), 'sent_by_name': creator_names.get(m.created_by_id), 'is_receipt': m.id in receipt_ids, 'labels': grouped_labels.get(m.id,[]), 'workflow_state': None if m.id in receipt_ids or m.direction == 'outbound' else m.workflow_state} for m in messages]}
+    from app.services.installation import mode
+    discussion_ids = [m.id for m in messages if m.direction == 'inbound' and m.id not in receipt_ids]
+    unread = dict(db.execute(select(MessageComment.message_id, func.count()).where(
+        MessageComment.message_id.in_(discussion_ids), unread_comment(user.id)
+    ).group_by(MessageComment.message_id)).all()) if discussion_ids and mode(db) == 'enterprise' else {}
+    return {'total': count, 'next_cursor':next_cursor, 'items': [{**message_out(m), 'unread_comments': unread.get(m.id, 0), **(assignments.get(m.id,{}) if m.id not in receipt_ids else {}), 'reply_lock':locks.get(m.id), 'can_reject_assignment':m.id in rejectable, **({'assignment_rejection':rejected[m.id]} if m.id in rejected else {}), 'sent_by_name': creator_names.get(m.created_by_id), 'is_receipt': m.id in receipt_ids, 'labels': grouped_labels.get(m.id,[]), 'workflow_state': None if m.id in receipt_ids or m.direction == 'outbound' else m.workflow_state} for m in messages]}
 
 
 def normalize_conversation_subject(subject: str) -> str:
@@ -329,6 +334,11 @@ def get_message(message_id: str, request: Request, user: User = Depends(current_
         try:
             raw = resolve_eml(msg.raw_path).read_bytes()
             display = get_display_message(raw, include_html=True)
+            if msg.source_kind == 'native' and msg.eml_sha256 and display.get('transport_state') == 'recognized_unverified':
+                from app.services.receipt_signature import verify_receipt_trust
+                if verify_receipt_trust(resolve_eml(msg.raw_path), expected_sha256=msg.eml_sha256,
+                                        envelope=True) == 'chain_crl_current_valid':
+                    display['transport_state'] = 'verified'
             files = [{'index': idx, 'filename': (part.get_filename() or f'allegato-{idx+1}')[:255],
                       'content_type': part.get_content_type()}
                      for idx, part in enumerate(attachments(raw))]
@@ -620,49 +630,105 @@ def discussion_message(db, user, message_id, *, locked=False):
     return msg, box
 
 
+def unread_comment(user_id):
+    return and_(
+        MessageComment.author_user_id.is_distinct_from(user_id),
+        ~select(MessageCommentRead.comment_id).where(
+            MessageCommentRead.comment_id == MessageComment.id, MessageCommentRead.user_id == user_id
+        ).exists(),
+    )
+
+
+def discussion_cursor(row):
+    if not row:
+        return None
+    at = row.at if row.at.tzinfo else row.at.replace(tzinfo=timezone.utc)
+    return f'{at.isoformat()}|{row.id}|{row.kind}'
+
+
+def parse_discussion_cursor(value):
+    try:
+        if len(value) > 100:
+            raise ValueError()
+        at, ident, kind = value.split('|')
+        instant = datetime.fromisoformat(at)
+        if instant.tzinfo is None or str(UUID(ident)) != ident or kind not in ('comment', 'rejection'):
+            raise ValueError()
+        return instant, ident, kind
+    except (ValueError, TypeError):
+        raise HTTPException(422, 'Invalid discussion cursor') from None
+
+
 @router.get('/{message_id}/comments')
 def list_comments(message_id: str, response: Response, limit: int = 50, before: str | None = None,
-                  user: User = Depends(current_user), db: OrmSession = Depends(get_db)):
-    from app.models import MessageComment
+                  user: User = Depends(current_user), db: OrmSession = Depends(get_db),
+                  after: str | None = None, focus_unread: bool = False):
     msg, box = discussion_message(db, user, message_id)
     response.headers['Cache-Control'] = 'private, no-store'
-    # Merge only metadata; decrypt bodies exclusively for the current page.
+    if before and after:
+        raise HTTPException(422, 'Invalid discussion cursor')
     events = union_all(
         select(MessageComment.id.label('id'), MessageComment.created_at.label('at'), literal('comment').label('kind')).where(MessageComment.message_id == msg.id),
         select(AuditEvent.id, AuditEvent.at, literal('rejection')).where(AuditEvent.message_id == msg.id, AuditEvent.action == 'message.assignment_rejected')
     ).subquery()
     limit = min(max(limit, 1), 100)
     query = select(events)
+    position = tuple_(events.c.at, events.c.id, events.c.kind)
+    first = None
+    if focus_unread and not (before or after):
+        first = db.execute(select(MessageComment.id, MessageComment.created_at.label('at')).where(
+            MessageComment.message_id == msg.id, unread_comment(user.id)
+        ).order_by(MessageComment.created_at, MessageComment.id).limit(1)).first()
+    forward = bool(after or first)
     if before:
-        try:
-            if len(before) > 100: raise ValueError()
-            at, ident, kind = before.split('|')
-            instant = datetime.fromisoformat(at)
-            if instant.tzinfo is None or str(UUID(ident)) != ident or kind not in ('comment','rejection'): raise ValueError()
-        except (ValueError, TypeError):
-            raise HTTPException(422, 'Invalid discussion cursor') from None
-        query = query.where(or_(events.c.at < instant, and_(events.c.at == instant,
-                            or_(events.c.id < ident, and_(events.c.id == ident, events.c.kind < kind)))))
-    rows = db.execute(query.order_by(events.c.at.desc(), events.c.id.desc(), events.c.kind.desc()).limit(limit + 1)).all()
-    page = rows[:limit]
-    comments = {c.id: c for c in db.scalars(select(MessageComment).where(MessageComment.message_id == msg.id, MessageComment.id.in_([r.id for r in page if r.kind == 'comment'])))}
+        query = query.where(position < parse_discussion_cursor(before))
+    elif after:
+        query = query.where(position > parse_discussion_cursor(after))
+    elif first:
+        query = query.where(position >= (first.at, first.id, 'comment'))
+    order = (events.c.at, events.c.id, events.c.kind)
+    rows = db.execute(query.order_by(*(order if forward else tuple(c.desc() for c in order))).limit(limit + 1)).all()
+    page = rows[:limit] if forward else list(reversed(rows[:limit]))
+    comments = {c.id: (c, is_unread, author) for c, is_unread, author in db.execute(
+        select(MessageComment, unread_comment(user.id), User)
+        .outerjoin(User, User.id == MessageComment.author_user_id)
+        .where(MessageComment.message_id == msg.id, MessageComment.id.in_([r.id for r in page if r.kind == 'comment'])))}
     rejections = {e.id: e for e in db.scalars(select(AuditEvent).where(AuditEvent.message_id == msg.id, AuditEvent.action == 'message.assignment_rejected', AuditEvent.id.in_([r.id for r in page if r.kind == 'rejection'])))}
-    # Preserve the existing confidentiality rule for historical rejection notes.
     manager = mailbox_permissions(db, user, box)[2]
     items = []
-    for row in reversed(page):
+    for row in page:
         if row.kind == 'comment' and row.id in comments:
-            c = comments[row.id]
-            items.append({'id': c.id, 'kind': 'comment', 'at': c.created_at, 'author': c.author_username, 'body': c.body})
+            c, is_unread, author = comments[row.id]
+            items.append({'id': c.id, 'kind': 'comment', 'at': c.created_at, 'body': c.body,
+                          'author': ((author.first_name + ' ' + author.last_name).strip() or author.username) if author else c.author_username,
+                          'author_email': author.email if author else None,
+                          'own': c.author_user_id == user.id, 'unread': bool(is_unread)})
         elif row.kind == 'rejection' and row.id in rejections:
             e = rejections[row.id]
             items.append({'id': e.id, 'kind': 'rejection', 'at': e.at, 'author': e.actor_username, 'body': (e.details or {}).get('note') if manager else None})
-    cursor = None
-    if len(rows) > limit:
-        last = page[-1]
-        at = last.at if last.at.tzinfo else last.at.replace(tzinfo=timezone.utc)
-        cursor = f'{at.isoformat()}|{last.id}|{last.kind}'
-    return {'items': items, 'next_cursor': cursor}
+    older = bool(page and (first or not forward and len(rows) > limit))
+    return {'items': items, 'next_cursor': discussion_cursor(page[0]) if older else None,
+            'newer_cursor': discussion_cursor(page[-1]) if forward and len(rows) > limit else None,
+            'first_unread_id': first.id if first else None}
+
+
+class DiscussionReadIn(BaseModel):
+    comment_ids: list[UUID] = Field(min_length=1, max_length=100)
+
+
+@router.post('/{message_id}/comments/read')
+def read_comments(message_id: str, payload: DiscussionReadIn, request: Request,
+                  user: User = Depends(current_user), db: OrmSession = Depends(get_db)):
+    if getattr(request.state, 'preview', None):
+        raise HTTPException(403, 'Anteprima in sola lettura')
+    msg, _ = discussion_message(db, user, message_id, locked=True)
+    ids = db.scalars(select(MessageComment.id).where(
+        MessageComment.message_id == msg.id, MessageComment.id.in_([str(i) for i in payload.comment_ids]),
+        unread_comment(user.id))).all()
+    db.add_all(MessageCommentRead(comment_id=cid, user_id=user.id) for cid in ids)
+    db.commit()
+    return {'ok': True}
+
 
 
 @router.post('/{message_id}/comments', status_code=201)

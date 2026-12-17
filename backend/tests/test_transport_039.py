@@ -25,6 +25,12 @@ class TransportTests(unittest.TestCase):
         self.assertEqual(classify(envelope(xml=b'<wrong/>')),'anomalous')
         self.assertEqual(classify(envelope(header=b'X-Trasporto: posta-certificata\r\nX-Ricevuta: accettazione')),'anomalous')
 
+    def test_signed_envelope_without_unsigned_outer_claim_is_recognized(self):
+        raw = envelope().split(b'\r\n', 1)[1]
+        self.assertEqual(classify(raw), 'recognized_unverified')
+        self.assertEqual(classify(raw.replace(b'application/pkcs7-signature', b'application/octet-stream')),
+                         'anomalous')
+
     def test_nested_forward_is_ordinary(self):
         raw=b'Content-Type: message/rfc822\r\n\r\n'+envelope()
         self.assertEqual(classify(raw),'ordinary')

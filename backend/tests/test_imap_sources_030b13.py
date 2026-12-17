@@ -416,7 +416,7 @@ def test_mapping_apply_conservative(env, monkeypatch, case):
     assert routes.mapping_apply(box.id, folder.id, routes.MappingApply(target='sent', confirmation=fresh['confirmation']), req(), admin, db)['changed'] == 0
 
 
-@pytest.mark.parametrize('case', ['reverse', 'duplicate', 'receipt', 'expired', 'other_admin', 'operator_change'])
+@pytest.mark.parametrize('case', ['reverse', 'duplicate', 'receipt', 'expired', 'other_admin', 'operator_change', 'read_audit'])
 def test_mapping_c2(env, monkeypatch, case):
     import time
     from app.routes import imap_folders as routes
@@ -442,6 +442,9 @@ def test_mapping_c2(env, monkeypatch, case):
         if case == 'receipt':
             db.add(PecReceipt(receipt_message_id=other.id, receipt_type='accettazione',
                               original_message_id='<synthetic@example.org>', reference_blind=blind('rfc', 'synthetic@example.org')))
+    if case == 'read_audit':
+        from app.services.auditing import audit
+        audit(db, 'message.read', admin, message_id=msg.id, mailbox_id=box.id)
     db.commit()
     target = 'inbound' if reverse else 'sent'
     preview = routes.mapping_preview(box.id, folder.id, target, admin, db)
@@ -464,6 +467,10 @@ def test_mapping_c2(env, monkeypatch, case):
     conn = Imap()
     monkeypatch.setattr(routes, 'imap_connect', lambda box: conn)
     payload = routes.MappingApply(target=target, confirmation=token)
+    if case == 'read_audit':
+        assert routes.mapping_apply(box.id, folder.id, payload, req(), admin, db)['changed'] == 1
+        assert msg.direction == 'outbound'
+        return
     if not reverse:
         with pytest.raises(HTTPException) as exc:
             routes.mapping_apply(box.id, folder.id, payload, req(), admin, db)

@@ -67,7 +67,7 @@ def verify_receipt_integrity(path: Path, *, expected_sha256: str | None=None) ->
         _VERIFY_SLOTS.release()
 
 
-def verify_receipt_trust(path: Path, expected:dict|None=None, *, expected_sha256: str|None=None) -> str:
+def verify_receipt_trust(path: Path, expected:dict|None=None, *, expected_sha256: str|None=None, envelope=False) -> str:
     """Current-time PKIX+CRL verification against explicitly configured anchors.
 
     A signed receipt is not a validated timestamp or legal preservation service.
@@ -102,6 +102,12 @@ def verify_receipt_trust(path: Path, expected:dict|None=None, *, expected_sha256
                 stderr=subprocess.DEVNULL,timeout=10,check=False)
             if result.returncode!=0:return 'not_validated'
             if not target.is_file() or target.stat().st_size>MAX_BYTES:return 'not_validated'
+            if envelope:
+                from app.services.mime import parse_daticert_xml
+                from app.services.pec_transport import envelope_kind
+                signed_entity = BytesParser(policy=policy.default).parsebytes(target.read_bytes())
+                kind, _ = envelope_kind(signed_entity, parse_daticert_xml)
+                return 'chain_crl_current_valid' if kind == 'posta-certificata' else 'not_validated'
             signed=extract_receipt(target.read_bytes())
             if not signed:return 'not_validated'
             # For reconciliation, only signed data, not an outer transport

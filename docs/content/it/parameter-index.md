@@ -16,7 +16,7 @@ Inventario ricavato da `settingsSearch.ts` della versione, non elenco di tutte l
 | `admin` | Notifiche Web Push | [push-settings](push-settings.md) |
 | `admin` | Invii massivi | [bulk-settings](bulk-settings.md) |
 | `admin` | Indirizzo IP client | [proxy-trust](proxy-trust.md) |
-| `admin` | Reputazione mittenti | [reputation](reputation.md) |
+| `admin` | Antispam | [reputation](reputation.md) |
 | `admin` | Durata delle sessioni | [session-policy](session-policy.md) |
 | `admin` | Policy autenticazione forte | [auth](auth.md) |
 | `admin` | Quote e spazio caselle PEC | [monitoring](monitoring.md) |

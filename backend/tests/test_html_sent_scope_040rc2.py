@@ -250,3 +250,19 @@ def test_origin_send_audit(lab,monkeypatch,operation,outcome):
     assert outbound_event is not None
     assert {event.details['operation_id'] for event in relevant} == {outbound_event.details['operation_id']}
     assert outbound_event.details['operation_id']
+
+
+def test_reply_to_sent_message_uses_original_recipients(lab, smtp):
+    db, admin, alice, bob, box, group, original, req, _ = lab
+    full_send(db, alice, box)
+    sent = send_outbound(db, box, alice, req[0], to=['recipient@example.org'],
+                         cc=['copy@example.org'], bcc=[], subject='Sent original', body='Synthetic')
+    with pytest.raises(HTTPException):
+        acquire(db, bob, req[1], sent['id'])
+    lease = acquire(db, alice, req[0], sent['id'])
+    assert lease['sender'] == 'recipient@example.org'
+    reply = send_outbound(db, box, alice, req[0], to=[lease['sender']],
+                          cc=['copy@example.org'], bcc=[], subject='Reply to sent', body='Synthetic',
+                          reply_message_id=sent['id'], reply_token=lease['token'], reply_mode='reply_all')
+    assert reply['reply_message_id'] == sent['id']
+    assert len(smtp) == 2

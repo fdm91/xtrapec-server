@@ -1,24 +1,21 @@
-"""Conservative PEC envelope recognition. Recognition is not signature or provider trust."""
+"""Conservative PEC envelope recognition; recognition alone cannot establish trust."""
 from email.message import Message
 
 
-def classify_transport(message: Message, parse_xml) -> str:
-    transport = message.get_all('X-Trasporto', [])
-    receipt = message.get_all('X-Ricevuta', [])
-    claims = bool(transport or receipt)
-    if len(transport) > 1 or len(receipt) > 1 or (transport and receipt):
-        return 'anomalous'
-    signed = (message.get_content_type() == 'multipart/signed'
-              and (message.get_param('protocol') or '').lower() in ('application/pkcs7-signature', 'application/x-pkcs7-signature'))
+def signed_envelope(message: Message) -> bool:
+    return (message.get_content_type() == 'multipart/signed'
+            and (message.get_param('protocol') or '').lower()
+            in ('application/pkcs7-signature', 'application/x-pkcs7-signature'))
+
+
+def envelope_kind(message: Message, parse_xml) -> tuple[str | None, bool]:
     xml_parts, original_parts = [], []
     stack = [message]
-    visited = 0
-    while stack:
+    for _ in range(250):
+        if not stack:
+            break
         part = stack.pop()
-        visited += 1
-        if visited > 250:
-            return 'unknown'
-        # Never inspect content of forwarded/attached messages.
+        # Do not inspect content of forwarded or attached messages.
         name = (part.get_filename() or '').casefold()
         if name == 'daticert.xml':
             xml_parts.append(part)
@@ -26,22 +23,38 @@ def classify_transport(message: Message, parse_xml) -> str:
             original_parts.append(part)
         elif part.get_content_maintype() == 'multipart':
             stack.extend(part.iter_parts())
-    if not claims:
-        return 'anomalous' if xml_parts else 'ordinary'
-    if not signed or len(xml_parts) != 1 or message.defects:
-        return 'anomalous'
+    if stack:
+        return None, True
+    clues = bool(xml_parts or original_parts)
+    if len(xml_parts) != 1:
+        return None, clues
     try:
         root = parse_xml(xml_parts[0].get_payload(decode=True) or b'')
     except (ValueError, TypeError):
-        return 'anomalous'
+        return None, clues
     if root is None or root.tag.rsplit('}', 1)[-1].lower() != 'postacert':
+        return None, clues
+    kind = (root.get('tipo') or '').strip().casefold()
+    if kind == 'posta-certificata' and len(original_parts) != 1:
+        return None, clues
+    return kind or None, clues
+
+
+def classify_transport(message: Message, parse_xml) -> str:
+    transport = message.get_all('X-Trasporto', [])
+    receipt = message.get_all('X-Ricevuta', [])
+    if len(transport) > 1 or len(receipt) > 1 or (transport and receipt):
         return 'anomalous'
-    kind = (root.get('tipo') or '').casefold()
-    if transport:
-        if str(transport[0]).strip().casefold() != 'posta-certificata' or kind != 'posta-certificata' or len(original_parts) != 1:
-            return 'anomalous'
-    elif not kind or kind == 'posta-certificata' or str(receipt[0]).strip().casefold() != kind:
+    signed = signed_envelope(message)
+    # Only the signed entity can supply the envelope metadata.
+    entity = next(message.iter_parts(), message) if signed else message
+    kind, clues = envelope_kind(entity, parse_xml)
+    if not transport and not receipt and not clues:
+        return 'ordinary'
+    if not signed or not kind or message.defects:
         return 'anomalous'
-    # A syntactically plausible signed envelope is still forgeable; trust is
-    # never promoted without cryptographic and provider-chain validation.
+    if transport and (str(transport[0]).strip().casefold() != 'posta-certificata' or kind != 'posta-certificata'):
+        return 'anomalous'
+    if receipt and (kind == 'posta-certificata' or str(receipt[0]).strip().casefold() != kind):
+        return 'anomalous'
     return 'recognized_unverified'
