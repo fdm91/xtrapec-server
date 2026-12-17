@@ -19,7 +19,7 @@ def rows():
         admin=User(username='administrator',email='admin@example.com',role='admin',password_hash='synthetic')
         reader=User(username='reader',email='reader@example.com',role='readonly',password_hash='synthetic')
         outsider=User(username='outsider',email='other@example.com',role='readonly',password_hash='synthetic')
-        box=Mailbox(name='Synthetic',email_address='mailbox@example.com',imap_host='imap.example.com',imap_username='synthetic',imap_password_encrypted='synthetic',smtp_host='smtp.example.com',smtp_username='synthetic',smtp_password_encrypted='synthetic')
+        box=Mailbox(initial_sync_policy='none',name='Synthetic',email_address='mailbox@example.com',imap_host='imap.example.com',imap_username='synthetic',imap_password_encrypted='synthetic',smtp_host='smtp.example.com',smtp_username='synthetic',smtp_password_encrypted='synthetic')
         db.add_all([admin,reader,outsider,box]);db.flush()
         db.add(MailboxGrant(user_id=reader.id,mailbox_id=box.id,can_read=True))
         msg=Message(mailbox_id=box.id,direction='inbound',subject='Synthetic');db.add(msg);db.commit()
