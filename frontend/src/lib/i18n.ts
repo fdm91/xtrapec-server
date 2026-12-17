@@ -66,6 +66,16 @@ export function t(locale: Locale, key: TranslationKey): string { return dictiona
 
 // Every new UI string must be present in both locales; scripts/check_i18n.py enforces this.
 const localizedEnglish: Record<string, string> = {
+  "Audit utente": "User audit",
+  "Audit PEC": "Message audit",
+  "Avvio risposta SMTP": "SMTP reply started",
+  "Risposta accettata dal server SMTP": "Reply accepted by SMTP server",
+  "Risposta SMTP parzialmente accettata": "SMTP reply partially accepted",
+  "Esito risposta SMTP incerto": "Unconfirmed SMTP reply outcome",
+  "Avvio inoltro SMTP": "SMTP forward started",
+  "Inoltro accettato dal server SMTP": "Forward accepted by SMTP server",
+  "Inoltro SMTP parzialmente accettato": "SMTP forward partially accepted",
+  "Esito inoltro SMTP incerto": "Unconfirmed SMTP forward outcome",
   "Conservazione PEC sul provider": "PEC retention on the provider",
   "Le PEC originali e lo storico restano conservati in XtraPEC. Nessuna cancellazione locale.": "Original certified messages and history remain in XtraPEC. No local deletion.",
   "Cancellazione in coda": "Deletion queued",

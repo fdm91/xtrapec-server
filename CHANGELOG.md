@@ -12,6 +12,8 @@ Modifiche sul branch di lavoro; collaudo, qualificazione immagini e pubblicazion
 - Verified additional-folder mapping correction interface (#47).
 - Updated security policy current release information (#39); private report form availability must be confirmed.
 
+- Contextual audit search from user and message actions and explicit reply/forward SMTP outcome events (#40, #45).
+
 ## 1.0.0 — 2026-12-15
 
 See / Vedi [release notes](RELEASE_NOTES_1.0.0.md) and [published release](https://github.com/fdm91/xtrapec-server/releases/tag/v1.0.0).

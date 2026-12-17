@@ -81,7 +81,18 @@ def send_outbound(db, box, user, request, *, to, cc, bcc, subject, body,
     from app.services.reply_leases import authorize_send,begin_send,finish_send
     in_reply_to,lease=authorize_send(db,box,user,request,to,cc,bcc,in_reply_to,reply_message_id,reply_token)
     from app.services.assignments import validate_forward,default_sent_assignments
-    validate_forward(db,user,box,forward_message_id,reply_message_id)
+    forwarded=validate_forward(db,user,box,forward_message_id,reply_message_id)
+    origin_id=reply_message_id or (forwarded.id if forwarded else None)
+    origin_mailbox_id=box.id if reply_message_id else (forwarded.mailbox_id if forwarded else None)
+    origin_action='reply' if reply_message_id else 'forward'
+
+    def audit_origin(phase, actor, refused_count=None):
+        # Record the operation on the explicitly authorized source, not on
+        # inferred RFC ancestors. Do not copy recipient or message contents.
+        if origin_id and origin_mailbox_id:
+            details={} if refused_count is None else {'refused_count':refused_count}
+            audit(db, f'message.{origin_action}_{phase}', actor, request=request,
+                  mailbox_id=origin_mailbox_id, message_id=origin_id, details=details)
     lease_id=lease.message_id if lease else None
     if campaign_recipient is not None:
         from sqlalchemy import select
@@ -119,6 +130,7 @@ def send_outbound(db, box, user, request, *, to, cc, bcc, subject, body,
                                       'attachment_count': len(files or []),
                                       'bulk_campaign_id': campaign_recipient.campaign_id if campaign_recipient else None,
                                       'bulk_recipient_id': campaign_recipient.id if campaign_recipient else None})
+    audit_origin('started', user)
     begin_send(lease)
     attempt_id=msg.id
     actor_id,mailbox_id=user.id,box.id
@@ -148,6 +160,7 @@ def send_outbound(db, box, user, request, *, to, cc, bcc, subject, body,
             if origin and origin.direction=='inbound':origin.replied_at=datetime.now(timezone.utc)
         audit(db, 'message.smtp_submitted', user, request=request, mailbox_id=box.id,
               message_id=msg.id, details={'refused_count': len(refused)})
+        audit_origin('partial' if refused else 'submitted', user, len(refused))
         db.commit()
     except Exception as exc:
         # Even a database failure after SMTP may follow provider acceptance.
@@ -165,6 +178,7 @@ def send_outbound(db, box, user, request, *, to, cc, bcc, subject, body,
                 finish_send(db,lease_id,reply_token)
                 audit(db,'message.smtp_unconfirmed',db.get(User,actor_id),request=request,mailbox_id=mailbox_id,
                       message_id=attempt_id,details={'error_type':type(exc).__name__})
+                audit_origin('unconfirmed', db.get(User,actor_id))
                 db.commit()
             else:
                 # A lost commit acknowledgement must not overwrite confirmed evidence.

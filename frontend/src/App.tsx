@@ -30,7 +30,7 @@ import { PlatformExtrasAdmin } from './components/PlatformExtrasAdmin'
 import { ClientIPAdmin } from './components/ClientIPAdmin'
 import { SystemMailAdmin } from './components/SystemMailAdmin'
 import { BulkCampaignSettings } from './components/BulkCampaignSettings'
-import { AuditWorkspace } from './components/AuditWorkspace'
+import { AuditWorkspace, auditEventLabel, type AuditContext } from './components/AuditWorkspace'
 import { IdentityAdmin } from './components/IdentityAdmin'
 import { useThemeSettings, useCardMotif } from './lib/theme'
 import { UsersAdminPage } from './components/UsersAdminPage'
@@ -183,8 +183,8 @@ const EMPTY_MESSAGE_FILTERS:MessageExtraFilters = {label_id:'',label_state:'',se
 
 function MessageList({ direction, boxes, messages, total, busy, selectedBox, setSelectedBox, search, setSearch,
   state, setState, offset, setOffset, pageSize, setPageSize, open, refresh, compose, showReceipts, setShowReceipts, currentUser,
-  fromDate, setFromDate, toDate, setToDate, extraFilters, setExtraFilters, startCompose, notify, previewMode=false }: {
-  previewMode?:boolean; direction: 'inbound' | 'outbound'; boxes: Mailbox[]; messages: Message[]; total: number; busy: boolean; currentUser: User;
+  fromDate, setFromDate, toDate, setToDate, extraFilters, setExtraFilters, startCompose, notify, openAudit, previewMode=false }: {
+  openAudit:(context:AuditContext)=>void; previewMode?:boolean; direction: 'inbound' | 'outbound'; boxes: Mailbox[]; messages: Message[]; total: number; busy: boolean; currentUser: User;
   selectedBox: string; setSelectedBox: (v: string) => void; search: string; setSearch: (v: string) => void;
   state: string; setState: (v: string) => void; offset: number; setOffset: (v: number) => void; pageSize:number; setPageSize:(n:number)=>void;
   open: (m: Message, section?: 'history'|'conversation'|'assignments') => void; refresh: () => void; compose: () => void;
@@ -462,6 +462,7 @@ function MessageList({ direction, boxes, messages, total, busy, selectedBox, set
         {savedContacts(selectedRow).length>0&&<button type="button" role="menuitem" onClick={()=>{setContactDetails(savedContacts(selectedRow));setRowMenu(null)}}><UsersRound size={16}/>{tr('Mostra contatto')}</button>}
         {unknownContacts(selectedRow).length>0&&<button type="button" role="menuitem" onClick={()=>{setContactEmails(unknownContacts(selectedRow));setRowMenu(null)}}><Plus size={16}/>{tr('Aggiungi contatto')}</button>}
         {downloadable(selectedRow)&&<button type="button" role="menuitem" onClick={()=>void downloadMessages([selectedRow.id])}><Download size={16}/>{tr('Scarica EML')}</button>}
+        {!previewMode&&(currentUser.role==='admin'||boxes.some(b=>b.id===selectedRow.mailbox_id&&(b.mode==='shared'?b.permissions.read||b.permissions.manage:currentUser.role!=='readonly'&&b.permissions.manage)))&&<button type="button" role="menuitem" onClick={()=>{setRowMenu(null);openAudit({message_id:selectedRow.id})}}><Activity size={16}/>{tr('Audit PEC')}</button>}
         <button type="button" role="menuitem" onClick={()=>focusAction(selectedRow,'history')}><Activity size={16}/>{tr('Storico azioni')}</button>
         <button type="button" role="menuitem" onClick={()=>focusAction(selectedRow,'conversation')}><Search size={16}/>{tr('Cerca nella conversazione')}</button>
       </div>
@@ -493,7 +494,7 @@ type MessageHistoryData = {total:number;items:{id:string;at:string;action:string
 type MessageConversationData = Paginated<Message> & {truncated?:boolean;method?:'rfc'|'subject_fallback'}
 function MessageHistory({history}:{history:MessageHistoryData|null}){
   const tr=useI18n(),locale=useLocale()
-  return <div className="history-list">{!history?<span>{tr('Caricamento storico...')}</span>:history.items.length===0?<p>{tr('Nessuna azione registrata')}</p>:history.items.map(e=><div className="history-event" key={e.id}><strong>{tr(({ 'message.read':'Lettura', 'message.state_changed':'Cambio stato', 'message.assigned':'Assegnazione', 'message.assignment_rejected':'Assegnazione rifiutata', 'message.rule_applied':'Applicazione regola PEC', 'message.label_added':'Etichetta aggiunta', 'message.label_removed':'Etichetta rimossa', 'message.download_eml':'Download EML', 'message.download_attachment':'Download allegato', 'message.download_receipt':'Download ricevuta', 'message.replied':'Risposta', 'message.forwarded':'Inoltro' } as Record<string,string>)[e.action] || e.action)}</strong><span>{e.actor_username||tr('Sistema')} · {fmt(e.at,locale)}</span>
+  return <div className="history-list">{!history?<span>{tr('Caricamento storico...')}</span>:history.items.length===0?<p>{tr('Nessuna azione registrata')}</p>:history.items.map(e=><div className="history-event" key={e.id}><strong>{auditEventLabel(e.action,tr)}</strong><span>{e.actor_username||tr('Sistema')} · {fmt(e.at,locale)}</span>
           {e.action==='message.state_changed'&&<div className="history-transition"><span className="from-state">{tr('Da')}: {tr(({unmanaged:'Da gestire',managed:'Gestita',spam:'Spam'} as Record<string,string>)[String(e.details?.from)]||String(e.details?.from||'—'))}</span><ArrowRight size={15}/><span className="to-state">{tr('A')}: {tr(({unmanaged:'Da gestire',managed:'Gestita',spam:'Spam'} as Record<string,string>)[String(e.details?.to)]||String(e.details?.to||'—'))}</span></div>}
           {typeof e.details?.note==='string' && Boolean(e.details.note) && <p>{e.details.note}</p>}</div>)}</div>
 }
@@ -535,7 +536,7 @@ function ContactAddresses({values,names}:{values:string[];names:Record<string,st
   return <div className="message-contact-addresses">{values.length?values.map((value,i)=>{const address=senderEmail(value);return <div key={`${i}:${value}`}><strong>{contactSender(value,names)}</strong>{address&&names[address]&&<small>{address}</small>}</div>}):<strong>—</strong>}</div>
 }
 
-function MessageDrawer({ id, boxes, onClose, notify, refresh, currentUser, onCompose, initialSection, openRelated, preview, onStopPreview }: { id: string; boxes: Mailbox[];
+function MessageDrawer({ id, boxes, onClose, notify, refresh, currentUser, onCompose, initialSection, openRelated, preview, onStopPreview,openAudit }: { openAudit:(context:AuditContext)=>void;id: string; boxes: Mailbox[];
   onClose: () => void; notify: (v: string) => void; refresh: () => void; currentUser: User; onCompose: (s: ComposeSeed) => void; initialSection?: 'history'|'conversation'|'assignments'|null; openRelated: (id: string) => void; preview?:ImpersonationPreview|null; onStopPreview?:()=>void }) {
   const tr = useI18n()
   const locale = useLocale()
@@ -675,6 +676,7 @@ function MessageDrawer({ id, boxes, onClose, notify, refresh, currentUser, onCom
       {currentUser.installation_mode!=='private' && assignmentsOpen && !item.is_receipt && box?.permissions.manage && (item.direction==='inbound'||box.mode==='controlled') &&
         <div className="ui-section-stack"><button className="btn btn-secondary btn-sm" onClick={()=>setAssignmentsOpen(false)}>{tr("Chiudi")}</button><MessageAssignments messageId={item.id} mailboxId={box.id} notify={notify} onSaved={()=>{void load();refresh()}}/></div>}
       <div className="drawer-management"><div className="action-group">
+        {!preview&&(currentUser.role==='admin'||boxes.some(b=>b.id===item.mailbox_id&&(b.mode==='shared'?b.permissions.read||b.permissions.manage:currentUser.role!=='readonly'&&b.permissions.manage)))&&<button className="btn btn-secondary" type="button" onClick={()=>openAudit({message_id:item.id})}>{tr('Audit PEC')}</button>}
         <button className="btn btn-secondary" type="button" onClick={()=>{setHistoryOpen(v=>!v);if(!historyOpen)void loadHistory()}}>{tr('Storico azioni')} {historyOpen?'−':'+'}</button>
         <button className="btn btn-secondary" type="button" onClick={()=>{setConversationOpen(v=>!v);if(!conversationOpen)void loadConversation()}}><Search size={16}/>{tr('Cerca nella conversazione')}</button>
         <button className="btn btn-secondary" type="button" onClick={()=>doDownload(`/audit/export.csv?message_id=${encodeURIComponent(item.id)}`,`xtrapec-audit-${item.id}.csv`)}><Download size={16}/>{tr('Esporta audit PEC')}</button>
@@ -1015,6 +1017,8 @@ export function App() {
   },[user?.id,user?.mfa_setup_required,user?.password_change_required,user?.installation_mode])
   const [initializing, setInitializing] = useState(true)
   const [page, setPage] = useState<Page>('dashboard')
+  const [auditContext,setAuditContext]=useState<AuditContext|undefined>(undefined)
+  const [auditKey,setAuditKey]=useState(0)
   const [allBoxes, setBoxes] = useState<Mailbox[]>([])
   const boxes=useMemo(()=>allBoxes.filter(b=>b.active),[allBoxes])
   const workspaceBoxes=useMemo(()=>boxes.filter(b=>b.dashboard_visible!==false),[boxes])
@@ -1114,10 +1118,11 @@ export function App() {
   useEffect(()=>{if(!user||preview||user.mfa_setup_required||user.password_change_required||user.installation_mode==='pending')return;let activity=Date.now();const touch=()=>{activity=Date.now()};const beat=()=>{if(!document.hidden&&Date.now()-activity<60000)void post('/auth/presence').catch(()=>{})};const events=['pointerdown','keydown','touchstart'];events.forEach(e=>window.addEventListener(e,touch,{passive:true}));beat();const timer=window.setInterval(beat,45000);return()=>{window.clearInterval(timer);events.forEach(e=>window.removeEventListener(e,touch))}},[user?.id,user?.mfa_setup_required,user?.password_change_required,user?.installation_mode,!!preview])
   const logout = async () => { try { await post('/auth/logout');if(preview){reloadSessionContext();return} setCompose(false);setComposeSeed(null);setManageReply(null);setCurrentMessage('');setDrawerInitialSection(null);setUser(null); setBoxes([]); setDashboardMessages([]); setMessages([]) } catch (e) { notify(e instanceof Error ? e.message : 'Logout fallito') } }
   const navigate = (p: Page, options?:{state?:string;mailboxId?:string}) => {
-    setSearchDestination(null);setPage(p); setMobileNav(false);setStatusOpen(false);setOffset(0);setSearch('');
+    setAuditContext(undefined);setSearchDestination(null);setPage(p); setMobileNav(false);setStatusOpen(false);setOffset(0);setSearch('');
     setState(options?.state??'');setFromDate('');setToDate('');
     setSelectedBox(options?.mailboxId||'');setExtraFilters({...EMPTY_MESSAGE_FILTERS});setShowReceipts(false)
   }
+  const openAudit=(context:AuditContext)=>{navigate('audit');setCurrentMessage('');setAuditContext(context);setAuditKey(v=>v+1)}
   useEffect(()=>{setBulkEnabled(false);if(!user||user.mfa_setup_required||user.password_change_required||user.installation_mode==='pending'||user.installation_mode==='private')return;let live=true;const check=()=>{if(!document.hidden)void get<{enabled:boolean}>('/bulk-campaigns/availability').then(r=>{if(live)setBulkEnabled(r.enabled)}).catch(()=>{if(live)setBulkEnabled(false)})};check();const timer=window.setInterval(check,30000);window.addEventListener('xtrapec-bulk-changed',check);document.addEventListener('visibilitychange',check);return()=>{live=false;window.clearInterval(timer);window.removeEventListener('xtrapec-bulk-changed',check);document.removeEventListener('visibilitychange',check)}},[user?.id,user?.mfa_setup_required,user?.password_change_required,user?.installation_mode])
   useEffect(()=>{if(page==='bulk'&&!bulkEnabled)setPage('dashboard')},[page,bulkEnabled])
   const [searchDestination,setSearchDestination]=useState<SearchDestination|null>(null)
@@ -1176,7 +1181,7 @@ export function App() {
       {statusOpen&&<div className="mailbox-health-menu"><h3>{tr('Stato connessioni')}</h3>{boxes.filter(b=>b.permissions.read).map(b=><button key={b.id} className="mailbox-health-row" onClick={()=>navigate('mailboxes')}><span className="ui-health-dot" data-status={!b.active||mailboxSummary.items.find(x=>x.mailbox_id===b.id)?.offline?'error':mailboxSummary.items.find(x=>x.mailbox_id===b.id)?.error||!mailboxSummary.items.find(x=>x.mailbox_id===b.id)?.online?'warning':'ok'} aria-hidden="true"/><strong>{b.name}</strong><small>{tr(!b.active?'Disattiva':mailboxSummary.items.find(x=>x.mailbox_id===b.id)?.offline?'Offline':mailboxSummary.items.find(x=>x.mailbox_id===b.id)?.error?'Errore sync':mailboxSummary.items.find(x=>x.mailbox_id===b.id)?.online?'Connessa':'Non verificato')}</small>{mailboxSummary.items.find(x=>x.mailbox_id===b.id)?.last_error&&<span className="health-error-detail">{mailboxSummary.items.find(x=>x.mailbox_id===b.id)?.last_error}</span>}</button>)}{boxes.length===0&&<p>{tr('Nessuna casella configurata')}</p>}{user.role==='admin'&&!preview&&<CompactHealth/>}</div>}</div><NotificationBell preview={!!preview} openMessage={id=>{setDrawerInitialSection(null);setCurrentMessage(id)}} navigateBoxes={()=>navigate('mailboxes')} navigateAdmin={()=>navigate('admin')}/><button className="top-avatar" disabled={!!preview} aria-label={translate('settings')} onClick={() => navigate('settings')}>{initials(user.first_name || user.username)}</button></div></header></div>
       <div className="content">
         {page === 'dashboard' && <Dashboard privateMode={user.installation_mode==='private'} boxes={boxes.filter(b=>b.dashboard_visible!==false)} messages={dashboardMessages} summary={dashboardSummary} totals={dashboardTotals} navigate={navigate} openMessage={id=>{setDrawerInitialSection(null);setCurrentMessage(id)}} />}
-        {(page === 'inbox' || page === 'outbox') && <MessageList previewMode={!!preview} direction={page === 'inbox' ? 'inbound' : 'outbound'} boxes={workspaceBoxes} messages={messages} total={total} busy={loading} selectedBox={selectedBox} setSelectedBox={setSelectedBox} search={search} setSearch={setSearch} state={state} setState={setState} showReceipts={showReceipts} setShowReceipts={setShowReceipts}
+        {(page === 'inbox' || page === 'outbox') && <MessageList openAudit={openAudit} previewMode={!!preview} direction={page === 'inbox' ? 'inbound' : 'outbound'} boxes={workspaceBoxes} messages={messages} total={total} busy={loading} selectedBox={selectedBox} setSelectedBox={setSelectedBox} search={search} setSearch={setSearch} state={state} setState={setState} showReceipts={showReceipts} setShowReceipts={setShowReceipts}
           fromDate={fromDate} setFromDate={setFromDate} toDate={toDate} setToDate={setToDate}
           extraFilters={extraFilters} setExtraFilters={setExtraFilters} currentUser={user} offset={offset} setOffset={setOffset} pageSize={messagePageSize} setPageSize={setMessagePageSize} open={(m,section) => {setDrawerInitialSection(section||null);setCurrentMessage(m.id)}} refresh={refresh} compose={()=>void openCompose(null)} startCompose={seed=>void openCompose(seed)} notify={notify} />}
         {page === 'bulk' && bulkEnabled && boxes.some(b=>b.permissions.bulk_send) && <BulkCampaignsPage boxes={boxes} notify={notify}/>}
@@ -1185,16 +1190,16 @@ export function App() {
         {page === 'workflow' && boxes.some(b=>b.permissions.manage) && <WorkflowPage preview={!!preview} privateMode={user.installation_mode==='private'} boxes={boxes} notify={notify}/>}
         {page === 'integrations' && user.role === 'admin'&&user.installation_mode!=='private' && <IntegrationsPage boxes={boxes} notify={notify}/>}
         {page === 'mailboxes' && <MailboxesPage boxes={allBoxes} summary={mailboxSummary} user={user} onChanged={()=>{void loadBoxes();void loadDashboard()}} notify={notify} openInbox={id=>{if(workspaceBoxes.some(b=>b.id===id))navigate('inbox',{mailboxId:id});else notify(tr('Casella nascosta: riattiva la visibilità nelle preferenze della casella.'))}} />}
-        {page === 'users' && user.role === 'admin' && <UsersAdminPage notify={notify} self={user} boxes={allBoxes} onChanged={()=>void loadBoxes()}/>}
+        {page === 'users' && user.role === 'admin' && <UsersAdminPage openAudit={openAudit} notify={notify} self={user} boxes={allBoxes} onChanged={()=>void loadBoxes()}/>}
         {page === 'admin' && user.role==='admin' && <div className="page-stack ui-section-stack"><div className="page-heading"><UiPageTitle page="admin"/><p>{tr('Configurazioni globali della piattaforma.')}</p></div><OperationsAdmin notify={notify}/><UiDisclosure title={tr('Backup e ripristino')}><BackupAdmin notify={notify}/></UiDisclosure><UiDisclosure title={tr('Registro log e syslog')}><LogPolicyAdmin notify={notify}/></UiDisclosure>{user.installation_mode!=='private'&&<UiDisclosure title={tr('Configurazione LDAP')}><IdentityAdmin users={[]} mailboxes={[]} notify={notify} mode="ldap"/></UiDisclosure>}<UiDisclosure title={tr('Permessi composizione')}><CompositionAdmin boxes={boxes} notify={notify} onSaved={refresh} privateMode={user.installation_mode==='private'}/></UiDisclosure><UiDisclosure title={tr('SMTP e notifiche')}><SystemMailAdmin notify={notify}/></UiDisclosure><UiDisclosure title={tr('Notifiche Web Push')}><BrowserPushAdmin notify={notify}/></UiDisclosure>{user.installation_mode!=='private'&&<UiDisclosure title={tr('Invii massivi')}><BulkCampaignSettings notify={notify}/></UiDisclosure>}<UiDisclosure title={tr('Indirizzo IP client')}><ClientIPAdmin notify={notify}/></UiDisclosure><UiDisclosure title={tr('Reputazione mittenti')}><PlatformExtrasAdmin notify={notify}/></UiDisclosure><UiDisclosure title={tr('Durata delle sessioni')}><SessionPolicyAdmin notify={notify}/></UiDisclosure><UiDisclosure title={tr('Policy password')}><PasswordPolicyAdmin notify={notify}/></UiDisclosure><UiDisclosure title={tr('Policy autenticazione forte')}><StrongAuthAdmin privateMode={user.installation_mode==='private'} notify={notify}/></UiDisclosure><UiDisclosure title={tr('Quote e spazio caselle PEC')}><MailboxQuotaDashboard notify={notify}/></UiDisclosure></div>}
-        {page === 'audit' && <AuditWorkspace boxes={boxes} notify={notify} isAdmin={user.role==='admin'} />}
+        {page === 'audit' && <AuditWorkspace key={auditKey} context={auditContext} boxes={boxes} notify={notify} isAdmin={user.role==='admin'} />}
         {!preview&&page === 'customization' && <div className="ui-section-stack"><BrandCustomization motif={cardMotif} motifReady={cardMotifReady} onMotifChanged={setCardMotif} admin={user.role==='admin'} theme={themeSettings} onThemeChanged={setThemeSettings} revision={brandRevision} onChanged={setBrandRevision} notify={notify}/>{user.role==='admin'&&<UiDisclosure title={tr('Tema e logo globali')}><BrandCustomization admin global theme={themeSettings} onThemeChanged={setThemeSettings} revision={brandRevision} onChanged={setBrandRevision} notify={notify}/></UiDisclosure>}<PersonalSignatures userId={user.id} notify={notify}/><SignatureDefaults boxes={boxes} notify={notify}/></div>}
         {!preview&&page === 'security' && <SecurityPage user={user} onUser={setUser} notify={notify} />}
         {!preview&&page === 'settings' && <SettingsPage user={user} onUser={setUser} notify={notify} />}
         <AppFooter authenticated admin={user.role==='admin'}/>
       </div>
     </main>
-    {currentMessage && <MessageDrawer preview={preview} onStopPreview={stopPreview} key={`${currentMessage}:${drawerInitialSection||""}`} id={currentMessage} initialSection={drawerInitialSection} openRelated={id=>{setDrawerInitialSection(null);setCurrentMessage(id)}} boxes={boxes} onClose={() => setCurrentMessage('')} notify={notify} refresh={refresh} currentUser={user} onCompose={seed=>void openCompose(seed)} />}
+    {currentMessage && <MessageDrawer openAudit={openAudit} preview={preview} onStopPreview={stopPreview} key={`${currentMessage}:${drawerInitialSection||""}`} id={currentMessage} initialSection={drawerInitialSection} openRelated={id=>{setDrawerInitialSection(null);setCurrentMessage(id)}} boxes={boxes} onClose={() => setCurrentMessage('')} notify={notify} refresh={refresh} currentUser={user} onCompose={seed=>void openCompose(seed)} />}
     {usesOperatorWorkflow(user.installation_mode)&&manageReply&&<UiInfoDialog compact positive title={tr('Conferma gestione PEC')} description={tr('Risposta accettata dal server SMTP. Vuoi marcare la PEC originale come gestita?')} onClose={()=>setManageReply(null)} confirmLabel={tr('Segna gestita')} onConfirm={()=>{const id=manageReply;setManageReply(null);void post(`/messages/${id}/manage-after-reply`).then(refresh).catch(e=>notify(e.message))}}/>}
     {compose && <Compose privateMode={user.installation_mode==='private'} boxes={boxes} initialBox={selectedBox} seed={composeSeed} onClose={closeCompose} notify={notify} onSent={replyId => {refresh();setDraftRefreshKey(n=>n+1);loadDraftCount();if(replyId&&usesOperatorWorkflow(user.installation_mode))void get<Message>(`/messages/${replyId}`).then(m=>{if(m.workflow_state==='unmanaged'&&boxes.find(b=>b.id===m.mailbox_id)?.permissions.workflow)setManageReply(replyId)}).catch(()=>{})}} />}
     {toast && <ErrorBanner message={toast} onClose={() => setToast('')} />}

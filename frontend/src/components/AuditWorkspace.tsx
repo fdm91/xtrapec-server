@@ -1,16 +1,27 @@
 import { UiPageTitle } from './UiPrimitives'
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { ChevronDown, ChevronUp, Download, RotateCcw, Search } from 'lucide-react'
-import { download, get } from '../lib/api'
+import { download, api } from '../lib/api'
 import { useI18n, useLocale } from '../lib/i18n'
 import type { Audit, Mailbox, Paginated } from '../lib/types'
 import { Pagination } from './Pagination'
 import { PrincipalSearch } from './PrincipalSearch'
 import { UiActionBar, UiField, UiPanel, UiDisclosure, UiFilterDialog } from './UiPrimitives'
 
+export type AuditContext={user_id?:string;message_id?:string;label?:string}
 type AuditFilters={action:string;user_id:string;message_id:string;start:string;end:string;sender:string;recipient:string;subject:string}
 const empty:AuditFilters={action:'',user_id:'',message_id:'',start:'',end:'',sender:'',recipient:'',subject:''}
 const eventNames:Record<string,string>={
+  "message.replied":"Risposta",
+  "message.forwarded":"Inoltro",
+  "message.reply_started":"Avvio risposta SMTP",
+  "message.reply_submitted":"Risposta accettata dal server SMTP",
+  "message.reply_partial":"Risposta SMTP parzialmente accettata",
+  "message.reply_unconfirmed":"Esito risposta SMTP incerto",
+  "message.forward_started":"Avvio inoltro SMTP",
+  "message.forward_submitted":"Inoltro accettato dal server SMTP",
+  "message.forward_partial":"Inoltro SMTP parzialmente accettato",
+  "message.forward_unconfirmed":"Esito inoltro SMTP incerto",
   "signature.binding_updated":"Firma obbligatoria aggiornata",
   "signature.default_updated":"Firma predefinita aggiornata",
   "branding.personal_theme_updated":"Modifica tema personale",
@@ -175,13 +186,16 @@ const eventNames:Record<string,string>={
 const day=(value:string, end=false)=>value?new Date(`${value}T${end?'23:59:59':'00:00:00'}`).toISOString():''
 const formatDate=(value:string,locale:'it'|'en')=>new Intl.DateTimeFormat(locale==='it'?'it-IT':'en-GB',{dateStyle:'short',timeStyle:'short'}).format(new Date(value))
 
-export function AuditWorkspace({boxes,isAdmin,notify}:{boxes:Mailbox[];isAdmin:boolean;notify:(msg:string)=>void}){
+export function auditEventLabel(action:string,tr:(s:string)=>string){return eventNames[action]?tr(eventNames[action]):tr('Evento registrato')+' · '+action.replace(/[._]/g,' ')}
+
+export function AuditWorkspace({boxes,isAdmin,notify,context}:{boxes:Mailbox[];isAdmin:boolean;notify:(msg:string)=>void;context?:AuditContext}){
+  const initial={...empty,user_id:isAdmin?context?.user_id||'':'',message_id:context?.message_id||''}
   const tr=useI18n(),locale=useLocale()
-  const [draft,setDraft]=useState<AuditFilters>(empty)
-  const [applied,setApplied]=useState<AuditFilters>(empty)
+  const [draft,setDraft]=useState<AuditFilters>(initial)
+  const [applied,setApplied]=useState<AuditFilters>(initial)
   const [selectedBoxes,setSelectedBoxes]=useState<string[]>([])
   const [appliedBoxes,setAppliedBoxes]=useState<string[]>([])
-  const [operatorName,setOperatorName]=useState('')
+  const [operatorName,setOperatorName]=useState(context?.label||context?.user_id||'')
   const [items,setItems]=useState<Audit[]>([])
   const [total,setTotal]=useState(0)
   const [offset,setOffset]=useState(0)
@@ -198,19 +212,24 @@ export function AuditWorkspace({boxes,isAdmin,notify}:{boxes:Mailbox[];isAdmin:b
     appliedBoxes.forEach(id=>params.append('mailbox_ids',id))
     return params
   },[applied,appliedBoxes])
-  const reload=useCallback(async()=>{
+  const reload=useCallback(async(signal:AbortSignal)=>{
     setBusy(true)
     try{
       const args=new URLSearchParams(query)
       args.set('offset',String(offset));args.set('limit',String(limit))
-      const data=await get<Paginated<Audit>>(`/audit?${args.toString()}`)
-      setItems(data.items);setTotal(data.total)
-    }catch(e){notify(e instanceof Error?e.message:tr('Impossibile caricare il registro audit'))}
-    finally{setBusy(false)}
+      const data=await api<Paginated<Audit>>(`/audit?${args.toString()}`,{signal})
+      if(!signal.aborted){setItems(data.items);setTotal(data.total)}
+    }catch(e){if(!signal.aborted)notify(e instanceof Error?e.message:tr('Impossibile caricare il registro audit'))}
+    finally{if(!signal.aborted)setBusy(false)}
   },[query,offset,limit,revision,notify,tr])
-  useEffect(()=>{void reload()},[reload])
+  useEffect(()=>{const controller=new AbortController();void reload(controller.signal);return()=>controller.abort()},[reload])
   const apply=()=>{setApplied({...draft});setAppliedBoxes([...selectedBoxes]);setOffset(0);setSelected(null)}
   const clear=()=>{setDraft({...empty});setApplied({...empty});setSelectedBoxes([]);setAppliedBoxes([]);setOperatorName('');setOffset(0);setSelected(null)}
+  const focusContext=(key:'user_id'|'message_id',value:string,label?:string)=>{
+    const filters={...applied,[key]:value}
+    setDraft(filters);setApplied(filters);setSelectedBoxes([...appliedBoxes]);setOffset(0);setSelected(null)
+    if(key==='user_id')setOperatorName(label||value)
+  }
   const exportFiltered=async()=>{
     try{await download(`/audit/export.csv?${query.toString()}`,'xtrapec-audit-filtrato.csv')}
     catch(e){notify(e instanceof Error?e.message:tr('Esportazione audit non riuscita'))}
@@ -220,6 +239,7 @@ export function AuditWorkspace({boxes,isAdmin,notify}:{boxes:Mailbox[];isAdmin:b
     <div className="page-heading">
       <UiPageTitle page="audit"/><p>{tr('Consulta, filtra ed esporta le operazioni registrate.')}</p></div>
     <UiPanel title={tr('Ricerca eventi')} description={tr('Imposta i filtri e premi Cerca. I risultati non cambiano mentre compili i campi.')}>
+      {(applied.user_id||applied.message_id)&&<div className="ui-help-text">{applied.user_id&&<p>{tr('Operatore')}: {operatorName||applied.user_id}</p>}{applied.message_id&&<p>{tr('ID messaggio')}: {applied.message_id}</p>}</div>}
       <UiFilterDialog title={`${tr('Filtri')} · ${count}`} className="ui-filter-group">
       <div className="ui-audit-filter-grid">
         <UiField title={tr('Dalla data')}><input type="date" value={draft.start} max={draft.end||undefined} onChange={e=>update('start',e.target.value)}/></UiField>
@@ -257,7 +277,7 @@ export function AuditWorkspace({boxes,isAdmin,notify}:{boxes:Mailbox[];isAdmin:b
         <th role="columnheader" scope="col">{tr('Data e ora')}</th><th role="columnheader" scope="col">{tr('Evento')}</th><th role="columnheader" scope="col">{tr('Operatore')}</th><th role="columnheader" scope="col">{tr('Casella')}</th><th role="columnheader" scope="col">{tr('Dettaglio')}</th>
       </tr></thead><tbody role="rowgroup">{items.map(item=><Fragment key={item.id}><tr role="row">
         <td className="date-cell" role="cell" data-mobile-cell="primary" data-label={tr('Data e ora')}>{formatDate(item.at,locale)}</td>
-        <td role="cell" data-mobile-cell="field" data-label={tr('Evento')}><strong>{eventNames[item.action]?tr(eventNames[item.action]):tr('Evento registrato')+' · '+item.action.replace(/[._]/g,' ')}</strong><small className="ui-help-text ui-event-code">{item.action}</small></td>
+        <td role="cell" data-mobile-cell="field" data-label={tr('Evento')}><strong>{auditEventLabel(item.action,tr)}</strong><small className="ui-help-text ui-event-code">{item.action}</small></td>
         <td role="cell" data-mobile-cell="field" data-label={tr('Operatore')}>{item.actor_email||(item.actor_user_id?tr('Email storica non disponibile'):tr('Sistema'))}{typeof item.details?.impersonated_username==='string'&&<small className="ui-help-text ui-event-code">{tr('Utente impersonato')}: {item.details.impersonated_username}</small>}{typeof item.details?.target_username==='string'&&item.action==='auth.impersonation_started'&&<small className="ui-help-text ui-event-code">{tr('Utente impersonato')}: {item.details.target_username}</small>}</td>
         <td role="cell" data-mobile-cell="field" data-label={tr('Casella')}>{boxes.find(box=>box.id===item.mailbox_id)?.name||'—'}</td>
         <td role="cell" data-mobile-cell="action" data-label={tr('Dettaglio')}><button className="btn btn-secondary btn-sm" type="button" aria-expanded={selected===item.id}
@@ -267,6 +287,8 @@ export function AuditWorkspace({boxes,isAdmin,notify}:{boxes:Mailbox[];isAdmin:b
             <div><dt>{tr('Indirizzo IP')}</dt><dd>{item.ip||'—'}</dd></div>
             <div><dt>{tr('ID messaggio')}</dt><dd className="monospaced">{item.message_id||'—'}</dd></div>
             <div><dt>{tr('ID casella')}</dt><dd className="monospaced">{item.mailbox_id||'—'}</dd></div></dl>
+          <UiActionBar>{isAdmin&&item.actor_user_id&&<button className="btn btn-secondary btn-sm" onClick={()=>focusContext('user_id',item.actor_user_id!,item.actor_email||item.actor_username||undefined)}>{tr('Audit utente')}</button>}
+          {item.message_id&&<button className="btn btn-secondary btn-sm" onClick={()=>focusContext('message_id',item.message_id!)}>{tr('Audit PEC')}</button>}</UiActionBar>
           <strong>{tr('Dati evento')}</strong>
           <dl className="ui-audit-attributes">{Object.entries(item.details||{}).map(([key,value])=><div key={key}>
             <dt>{key}</dt><dd>{typeof value==='string'?value:JSON.stringify(value)}</dd></div>)}</dl>
