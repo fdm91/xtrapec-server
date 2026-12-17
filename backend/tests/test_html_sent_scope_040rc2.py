@@ -206,31 +206,38 @@ def test_draft_mutation_rejects_stale_revision(lab, smtp):
     assert db.get(Draft,saved['id']).status=='draft'
 
 
-@pytest.mark.parametrize('operation', ['reply','forward'])
-@pytest.mark.parametrize('outcome', ['submitted','partial','unconfirmed'])
+@pytest.mark.parametrize('operation', ['reply', 'reply_all', 'forward'])
+@pytest.mark.parametrize('outcome', ['submitted', 'partial', 'failed', 'unconfirmed'])
 def test_origin_send_audit(lab,monkeypatch,operation,outcome):
+    from smtplib import SMTPRecipientsRefused
     from app.models import AuditEvent
     db,admin,alice,bob,box,group,original,req,_=lab
     full_send(db,alice,box)
     replace_assignments(db,box,original,user_ids=[alice.id],group_ids=[]);db.commit()
     class Server:
         def send_message(self, message, **kwargs):
-            if outcome=='unconfirmed':raise OSError('synthetic')
+            if outcome == 'unconfirmed':
+                raise OSError('synthetic')
+            if outcome == 'failed':
+                raise SMTPRecipientsRefused({recipient: (550, b'Rejected') for recipient in kwargs['to_addrs']})
             return {'refused@example.org':(550,b'Rejected')} if outcome=='partial' else {}
     @contextmanager
     def connect(_):yield Server()
     monkeypatch.setattr('app.services.connections.smtp_connect',connect)
-    if operation=='reply':
+    if operation in ('reply', 'reply_all'):
         lease=acquire(db,alice,req[0],original.id)
-        origin={'reply_message_id':original.id,'reply_token':lease['token']}
+        origin = {'reply_message_id': original.id, 'reply_token': lease['token'], 'reply_mode': operation}
     else:origin={'forward_message_id':original.id}
     def execute():
         return send_outbound(db,box,alice,req[0],to=['sender@example.org','refused@example.org'],
                              cc=[],bcc=[],subject='Synthetic',body='Synthetic',**origin)
-    if outcome=='unconfirmed':
-        with pytest.raises(HTTPException) as exc:execute()
-        assert exc.value.status_code==502
-    else:execute()
+    if outcome in ('failed', 'unconfirmed'):
+        with pytest.raises(HTTPException) as exc:
+            execute()
+        assert exc.value.status_code == 502
+        sent_id = exc.value.detail['message_id']
+    else:
+        sent_id = execute()['id']
     events=list(db.scalars(select(AuditEvent).where(AuditEvent.message_id==original.id,
         AuditEvent.action.like(f'message.{operation}_%'))))
     relevant=[e for e in events if e.action in {f'message.{operation}_started',f'message.{operation}_{outcome}'}]
@@ -238,3 +245,8 @@ def test_origin_send_audit(lab,monkeypatch,operation,outcome):
     assert {e.action for e in relevant}=={f'message.{operation}_started',f'message.{operation}_{outcome}'}
     assert all(e.actor_user_id==alice.id and e.mailbox_id==box.id for e in relevant)
     assert all('recipient' not in e.details and 'body' not in e.details for e in relevant)
+    outbound_event = db.scalar(select(AuditEvent).where(AuditEvent.message_id == sent_id,
+                                                     AuditEvent.action == 'message.send_started'))
+    assert outbound_event is not None
+    assert {event.details['operation_id'] for event in relevant} == {outbound_event.details['operation_id']}
+    assert outbound_event.details['operation_id']
