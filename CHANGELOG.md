@@ -22,6 +22,8 @@ Modifiche sul branch di lavoro; collaudo, qualificazione immagini e pubblicazion
 - Authenticated IMAP re-verification of proposed connection/activation and explicit special-folder exclusion semantics (#47). Existing UID snapshots cannot be repointed to another namespace.
 - Opt-in installation-owned Android gateway discovery, TLS and address pinning, provider identity validation and non-replay of old grants (#3). Signed Android/provider acceptance and independent gateway image qualification remain pending.
 - Nginx Web candidate pinned to 1.30.9 (#18). New image scan, SBOM, source/license and runtime acceptance pending.
+- The API build pins signed Alpine packages for BusyBox 1.37.0-r35, SQLite 3.54.1-r1 and libffi 3.8.3-r0.
+  La build API vincola i pacchetti Alpine firmati per BusyBox 1.37.0-r35, SQLite 3.54.1-r1 e libffi 3.8.3-r0.
 - Candidate installation ZIP generation and validation of local and remote Portainer variants (#50).
 
 Schema: `039_message_features`; pre-upgrade backup and isolated restore are required. No historical release assets changed.

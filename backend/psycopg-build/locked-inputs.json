@@ -11,10 +11,12 @@
   "profiles": {
     "libpq-builder": {
       "count": 56,
-      "sha256": "46ed98bdd56eca61a64a68998e5b451879ee6903ad9159128c8c076fe4c7f9b9",
+      "sha256": "97b8abcdf519a307edd751692050718af4bb445d45f20b0836bab2dfee1af5ea",
       "apks": [
         "binutils-2.45.1-r1.apk",
         "build-base-0.5-r4.apk",
+        "busybox-1.37.0-r35.apk",
+        "busybox-binsh-1.37.0-r35.apk",
         "file-5.47-r2.apk",
         "fortify-headers-3.0.1-r2.apk",
         "g++-15.2.0-r5.apk",
@@ -24,7 +26,7 @@
         "jansson-2.15.0-r0.apk",
         "libatomic-15.2.0-r5.apk",
         "libcrypto3-3.5.10-r0.apk",
-        "libffi-3.8.2-r0.apk",
+        "libffi-3.8.3-r0.apk",
         "libgcc-15.2.0-r5.apk",
         "libgcc-static-15.2.0-r5.apk",
         "libgomp-15.2.0-r5.apk",
@@ -42,21 +44,27 @@
         "openssl-dev-3.5.10-r0.apk",
         "patch-2.8.1-r0.apk",
         "pkgconf-2.5.1-r0.apk",
+        "sqlite-libs-3.54.1-r1.apk",
+        "ssl_client-1.37.0-r35.apk",
         "zlib-1.4-r0.apk",
         "zstd-libs-1.6.0-r1.apk"
       ]
     },
     "libpq-runtime": {
       "count": 33,
-      "sha256": "e822a6fe49c19f6182a4996eb47cc867683b4b07ef4a5ab38333285fb67a3b43",
+      "sha256": "18b5529b1bd906698bb12676838ab2ff79f6c40710458d00c40ba320a33db822",
       "apks": [
+        "busybox-1.37.0-r35.apk",
+        "busybox-binsh-1.37.0-r35.apk",
         "libcrypto3-3.5.10-r0.apk",
-        "libffi-3.8.2-r0.apk",
+        "libffi-3.8.3-r0.apk",
         "libgcc-15.2.0-r5.apk",
         "libpq-18.7-r0.apk",
         "libssl3-3.5.10-r0.apk",
         "libstdc++-15.2.0-r5.apk",
         "openssl-3.5.10-r0.apk",
+        "sqlite-libs-3.54.1-r1.apk",
+        "ssl_client-1.37.0-r35.apk",
         "zlib-1.4-r0.apk"
       ]
     }
@@ -73,6 +81,18 @@
       "bytes": 1340,
       "sha256": "3ac72e74e96150995e8d797b6c33fc3b46d69e3667c47bd0ff25ce89f9fc4eaf",
       "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/build-base-0.5-r4.apk"
+    },
+    {
+      "file": "busybox-1.37.0-r35.apk",
+      "bytes": 505165,
+      "sha256": "a3b1ce37f7196f6996a01815b530cbabbef2240880d453302b5a6e5bc9f24dc2",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/busybox-1.37.0-r35.apk"
+    },
+    {
+      "file": "busybox-binsh-1.37.0-r35.apk",
+      "bytes": 1567,
+      "sha256": "be137b9cc3e728ce2535d1f32eaeb7700865e7595562c61a2962913e21bf7b6e",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/busybox-binsh-1.37.0-r35.apk"
     },
     {
       "file": "file-5.47-r2.apk",
@@ -129,10 +149,10 @@
       "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libcrypto3-3.5.10-r0.apk"
     },
     {
-      "file": "libffi-3.8.2-r0.apk",
-      "bytes": 21171,
-      "sha256": "626b8ca00072038446b7d3a369fa466e185f1d0de10125c00873768a65eeb368",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libffi-3.8.2-r0.apk"
+      "file": "libffi-3.8.3-r0.apk",
+      "bytes": 22833,
+      "sha256": "b20cb6ad84888133688e3b90e3bf10dcb11d2264e74465bcda9b728f2ffacbe4",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libffi-3.8.3-r0.apk"
     },
     {
       "file": "libgcc-15.2.0-r5.apk",
@@ -235,6 +255,18 @@
       "bytes": 53905,
       "sha256": "20cc47b76b82e9424a35ecc4fdd7bd904ef49ada1684214910fae31bc0cab737",
       "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/pkgconf-2.5.1-r0.apk"
+    },
+    {
+      "file": "sqlite-libs-3.54.1-r1.apk",
+      "bytes": 891645,
+      "sha256": "62a785ac27234323eff314f85dde8ab5f90b5a85874d7823e796707a77b209e5",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/sqlite-libs-3.54.1-r1.apk"
+    },
+    {
+      "file": "ssl_client-1.37.0-r35.apk",
+      "bytes": 4685,
+      "sha256": "80d68aab6e9dbab419e3c0b1db4ad09ba3bd383fcb70661508fc2f1a2625bbcf",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/ssl_client-1.37.0-r35.apk"
     },
     {
       "file": "zlib-1.4-r0.apk",

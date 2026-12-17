@@ -46,7 +46,7 @@ class PackagingTests(unittest.TestCase):
         self.assertIn('locked_inputs.py wheel /native-inputs /wheelhouse',api)
         self.assertNotIn('apk upgrade',api)
         self.assertIn('--network=none --mount=type=bind,from=native_inputs',api)
-        self.assertIn('e822a6fe49c19f6182a4996eb47cc867683b4b07ef4a5ab38333285fb67a3b43',read('backend/psycopg-build/locked-inputs.json'))
+        self.assertIn('18b5529b1bd906698bb12676838ab2ff79f6c40710458d00c40ba320a33db822',read('backend/psycopg-build/locked-inputs.json'))
         self.assertIn('psycopg_c-3.3.2.tar.gz#sha256=a65927731d394cc77bbf85d02d0311d7843616a4a627f3e816e94ad3a052ef83',wheel)
         self.assertIn('--no-index --no-deps --no-build-isolation',wheel)
         self.assertIn('ENV PSYCOPG_IMPL=c',api)
