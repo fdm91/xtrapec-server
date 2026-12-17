@@ -16,6 +16,9 @@ from app.services.imap_discovery import discover_folders
 from app.services.folder_mapping import configure_folders
 from app.services.auditing import audit
 
+from app.services.worker_guard import try_mailbox_transaction_lock
+
+
 router = APIRouter(prefix='/mailboxes', tags=['IMAP Archive'])
 
 
@@ -43,6 +46,8 @@ def archive_settings(box_id: str, admin: User = Depends(only_admin), db: Session
 @router.put('/{box_id}/archive')
 def configure_archive(box_id: str, payload: MailboxArchiveIn, request: Request,
                       admin: User = Depends(only_admin), db: Session = Depends(get_db)):
+    if not try_mailbox_transaction_lock(db, box_id):
+        raise HTTPException(409, 'Sincronizzazione in corso: riprovare')
     need_mailbox(db, admin, box_id, 'manage')
     row = db.get(MailboxArchive, box_id)
     if row is not None:
@@ -82,6 +87,8 @@ def configure_archive(box_id: str, payload: MailboxArchiveIn, request: Request,
 @router.patch('/{box_id}/archive')
 def update_archive(box_id: str, payload: MailboxArchiveUpdate, request: Request,
                    admin: User = Depends(only_admin), db: Session = Depends(get_db)):
+    if not try_mailbox_transaction_lock(db, box_id):
+        raise HTTPException(409, 'Sincronizzazione in corso: riprovare')
     need_mailbox(db, admin, box_id, 'manage')
     row = db.get(MailboxArchive, box_id)
     if row is None:
@@ -129,6 +136,8 @@ def discover_archive(box_id: str, admin: User = Depends(only_admin), db: Session
 @router.post('/{box_id}/archive/folders', status_code=201)
 def add_archive_folder(box_id: str, payload: FolderMappingIn, request: Request,
                        admin: User = Depends(only_admin), db: Session = Depends(get_db)):
+    if not try_mailbox_transaction_lock(db, box_id):
+        raise HTTPException(409, 'Sincronizzazione in corso: riprovare')
     need_mailbox(db, admin, box_id, 'manage')
     if db.get(MailboxArchive, box_id) is None:
         raise HTTPException(404, 'Configurare prima archivio PEC')

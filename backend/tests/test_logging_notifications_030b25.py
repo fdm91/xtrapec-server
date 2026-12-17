@@ -118,3 +118,30 @@ def test_retention_preserves_unsent_and_uncertain(db,monkeypatch):
     db.commit()
     assert prune_once(db,now)==1
     assert not db.get(AuditEvent,sent.id) and db.get(AuditEvent,pending.id) and db.get(AuditEvent,uncertain.id)
+
+
+@pytest.mark.parametrize('enabled', [False, True])
+def test_batch_audit_forwarding_and_rollback(db, enabled):
+    from app.services.auditing import audit_many
+    from app.services.audit_integrity import status
+    admin, _, box = data(db)
+    db.add(LogPolicy(id=1, enabled=enabled, host='collector.example.org', transport='tls'))
+    db.commit()
+    entries = [(None, {'index': i}) for i in range(25)]
+    events = audit_many(db, 'test.batch', admin, request=request(), mailbox_id=box.id, entries=entries)
+    ids = [e.id for e in events]
+    db.commit()
+    assert len(set(ids)) == 25
+    for i, eid in enumerate(ids):
+        event = db.get(AuditEvent, eid)
+        assert status(event) == 'valid'
+        assert event.details['index'] == i and event.actor_user_id == admin.id
+        job = db.get(AuditForward, eid)
+        assert bool(job) == enabled
+        if job:
+            assert job.destination.startswith('tls:collector.example.org:')
+    pending = audit_many(db, 'test.rollback', admin, entries=entries)
+    pending_ids = [e.id for e in pending]
+    db.flush()
+    db.rollback()
+    assert all(db.get(AuditEvent, eid) is None and db.get(AuditForward, eid) is None for eid in pending_ids)

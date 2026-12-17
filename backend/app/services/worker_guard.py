@@ -79,3 +79,15 @@ def mailbox_session(mailbox_id: str):
                     conn.execute(text('SELECT pg_advisory_unlock(:key)'),{'key':key})
                     conn.commit()
     finally:dedicated.dispose()
+
+
+def try_mailbox_transaction_lock(db, mailbox_id: str) -> bool:
+    """Share the worker's lock namespace until the API transaction ends.
+
+    SQLite is isolated development only; no cross-process guarantee.
+    Call before reading mutable mailbox state, and commit only after all writes.
+    """
+    if db.get_bind().dialect.name != 'postgresql':
+        return True
+    return bool(db.scalar(text('SELECT pg_try_advisory_xact_lock(:key)'),
+                          {'key': mailbox_lock_id(mailbox_id)}))

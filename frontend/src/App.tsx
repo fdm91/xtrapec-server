@@ -937,12 +937,15 @@ function NewMailbox({ onCreated, notify,privateMode=false }: { privateMode?:bool
   const [provider, setProvider] = useState('manual')
   const [shareCredentials,setShareCredentials] = useState(false)
   const [folderMappings,setFolderMappings]=useState<FolderMap[]>([])
+  const [discoveryProof,setDiscoveryProof]=useState('')
+  const [discoveryRevision,setDiscoveryRevision]=useState(0)
+  const invalidateDiscovery=()=>{setDiscoveryProof('');setFolderMappings([])}
   const field = (key: keyof typeof values) => ({ value: values[key], onChange: (e: { target: { value: string } }) => {
-    if(['imap_host','imap_port','imap_security','imap_username','imap_password'].includes(key))setFolderMappings([])
+    if(['imap_host','imap_port','imap_security','imap_username','imap_password','imap_folder'].includes(key)){invalidateDiscovery();setDiscoveryRevision(n=>n+1)}
     setValues(v => ({ ...v, [key]: e.target.value })) } })
   const submit = async (event: FormEvent) => {
-    event.preventDefault(); setBusy(true)
-    try { await post('/mailboxes', { ...values, folder_mappings:folderMappings, smtp_same_credentials:shareCredentials, initial_sync_cutoff_date: values.initial_sync_policy === 'until_date' ? values.initial_sync_cutoff_date : null, imap_port: +values.imap_port, smtp_port: +values.smtp_port, poll_seconds: +values.poll_seconds }); notify('Casella configurata'); onCreated() }
+    event.preventDefault(); if(!discoveryProof){notify(tr('Rileva e conferma nuovamente le cartelle IMAP'));return} setBusy(true)
+    try { await post('/mailboxes', { ...values, discovery_proof:discoveryProof, folder_mappings:folderMappings, smtp_same_credentials:shareCredentials, initial_sync_cutoff_date: values.initial_sync_policy === 'until_date' ? values.initial_sync_cutoff_date : null, imap_port: +values.imap_port, smtp_port: +values.smtp_port, poll_seconds: +values.poll_seconds }); notify('Casella configurata'); onCreated() }
     catch (e) { notify(e instanceof Error ? e.message : 'Creazione casella fallita') }
     finally { setBusy(false) }
   }
@@ -950,14 +953,16 @@ function NewMailbox({ onCreated, notify,privateMode=false }: { privateMode?:bool
     <div className="config-grid"><FormField label={tr('Provider PEC')}><select value={provider} onChange={e=>{
       setProvider(e.target.value)
       const preset=PEC_PROVIDERS[e.target.value as keyof typeof PEC_PROVIDERS]
+      if(preset){invalidateDiscovery();setDiscoveryRevision(n=>n+1)}
       if(preset)setValues(v=>({...v,...preset,imap_security:'ssl',smtp_security:'ssl'}))
     }}><option value="manual">{tr('Configurazione manuale')}</option><option value="aruba">{tr('Aruba PEC')}</option><option value="legalmail">{tr('Legalmail / InfoCert')}</option><option value="register">{tr('Register.it PEC')}</option><option value="postecert">{tr('PosteCert')}</option><option value="postecertifica">{tr('PosteCertifica')}</option></select></FormField></div>
     <div className="config-grid"><FormField label={tr("Nome visualizzato")}><input required {...field('name')} placeholder={tr(privateMode?"Casella PEC personale":"PEC Aziendale")} /></FormField><FormField label={tr("Indirizzo PEC")}><input required type="email" {...field('email_address')} placeholder={tr(privateMode?"nome@pec.it":"azienda@pec.it")} /></FormField>{!privateMode&&<FormField label={tr("Modalità")}><select {...field('mode')}><option value="shared">{tr("Accesso totale")}</option><option value="controlled">{tr("Accesso controllato")}</option></select></FormField>}</div>
     <h3 className="fieldset-heading">{tr("Posta in entrata · IMAP")}</h3><div className="config-grid"><FormField label={tr("Host IMAP")}><input required {...field('imap_host')} placeholder={tr("imap.pec-provider.it")} /></FormField><FormField label={tr("Porta")}><input required type="number" {...field('imap_port')} /></FormField><FormField label={tr("Sicurezza")}><select {...field('imap_security')}><option value="ssl">{tr("SSL/TLS")}</option><option value="starttls">{tr("STARTTLS")}</option></select></FormField><FormField label={tr("Username IMAP")}><input required autoComplete="off" {...field('imap_username')} /></FormField><FormField label={tr("Password IMAP")}><input required type="password" autoComplete="new-password" {...field('imap_password')} /></FormField><FormField label={tr("Cartella")}><input required {...field('imap_folder')} /></FormField></div>
     <UiPanel title={tr('Cartelle IMAP e classificazione')}
       description={tr('Scegli le cartelle da sincronizzare prima di creare la casella.')}>
-    <ImapFolderDiscovery buttonLabel={tr('Rileva cartelle della PEC')} endpoint="/mailboxes/imap/discover" credentials={{imap_host:values.imap_host,imap_port:Number(values.imap_port),imap_security:values.imap_security,imap_username:values.imap_username,imap_password:values.imap_password}}
-      initialPrimary={values.imap_folder} onSelection={(primary,maps)=>{setValues(v=>({...v,imap_folder:primary}));setFolderMappings(maps);notify(tr('Mappatura cartelle pronta'))}} notify={notify}/>
+    <ImapFolderDiscovery buttonLabel={tr('Rileva cartelle della PEC')} key={discoveryRevision} requireProof onInvalidate={invalidateDiscovery} endpoint="/mailboxes/imap/discover-confirmable" credentials={{imap_host:values.imap_host,imap_port:Number(values.imap_port),imap_security:values.imap_security,imap_username:values.imap_username,imap_password:values.imap_password}}
+      initialPrimary={values.imap_folder} onSelection={(primary,maps,proof)=>{setDiscoveryProof(proof||'');setValues(v=>({...v,imap_folder:primary}));setFolderMappings(maps);notify(tr('Mappatura cartelle pronta'))}} notify={notify}/>
+    {!discoveryProof&&<p className="ui-help-text">{tr('Rileva e conferma nuovamente le cartelle IMAP')}</p>}
     {folderMappings.length>0&&<p className="ui-help-text">{folderMappings.length} {tr('cartelle pronte per la sincronizzazione')}</p>}
     </UiPanel>
     <h3 className="fieldset-heading">{tr("Posta in uscita · SMTP")}</h3>    <label className="ui-checkline"><input type="checkbox" checked={shareCredentials} onChange={e=>setShareCredentials(e.target.checked)}/>{tr('Usa le stesse credenziali IMAP anche per SMTP')}</label>
@@ -971,7 +976,7 @@ function NewMailbox({ onCreated, notify,privateMode=false }: { privateMode?:bool
       {values.initial_sync_policy === 'until_date' && <div className="initial-sync-date"><FormField label={tr("Data limite (inclusa)")}><input required type="date" {...field('initial_sync_cutoff_date')} /></FormField></div>}
       <div className="note-warning"><ShieldCheck size={18} /> {tr("La scelta viene registrata nell'audit e non potrà essere modificata dopo la creazione della casella. Viene usata la data di ricezione IMAP, non la data scritta dal mittente. La classificazione non cambia i messaggi sul server PEC: riguarda solo XtraPEC.")}</div>
     </section>
-    <div className="form-actions"><Button disabled={busy} icon={<Plus size={17} />} type="submit">{tr(busy ? 'Salvataggio...' : 'Aggiungi casella')}</Button></div></form>
+    <div className="form-actions"><Button disabled={busy||!discoveryProof} icon={<Plus size={17} />} type="submit">{tr(busy ? 'Salvataggio...' : 'Aggiungi casella')}</Button></div></form>
 }
 
 function SettingsPage({ user, onUser, notify }: { user: User; onUser: (u: User) => void; notify: (v: string) => void }) {

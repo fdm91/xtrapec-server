@@ -11,8 +11,7 @@ from app.models import Label
 from sqlalchemy import select
 
 LIST_LINE = re.compile(rb'^\s*\((?P<flags>[^)]*)\)\s+(?P<delimiter>"(?:\\.|[^"])*"|NIL)\s+(?P<name>.*)$', re.I)
-_SENT_NAMES = {'sent', 'sent items', 'sent mail', 'posta inviata', 'inviata', 'inviati', 'outbox'}
-_SKIP_NAMES = {'drafts', 'bozze', 'trash', 'cestino', 'junk', 'spam', 'deleted items'}
+_SENT_NAMES = {'sent', 'sent items', 'sent mail', 'posta inviata', 'inviata', 'inviati', 'posta spedita'}
 
 
 def _modified_utf7(name: str) -> str:
@@ -36,7 +35,7 @@ def parse_list_line(line):
     if not match:
         return None
     flags = match['flags'].decode('ascii', 'replace').split()
-    if any(f.casefold() == r'\noselect' for f in flags):
+    if any(f.casefold() in (r'\noselect', r'\nonexistent') for f in flags):
         return None
     raw = match['name'].strip()
     if raw.startswith(b'"') and raw.endswith(b'"'):
@@ -45,21 +44,29 @@ def parse_list_line(line):
         remote = raw.decode('ascii')
     except UnicodeDecodeError:
         # UTF8=ACCEPT may return raw UTF-8 instead of modified UTF7.
-        remote = raw.decode('utf-8', errors='replace')
+        try:
+            remote = raw.decode('utf-8')
+        except UnicodeDecodeError:
+            return None
     if not remote or len(remote) > 250 or any(ch in remote for ch in '\r\n\x00'):
         return None
     delimiter = match['delimiter'].decode('ascii', 'replace').strip('"')
     label = _modified_utf7(remote)
     short = label.split(delimiter)[-1] if delimiter and delimiter != 'NIL' else label
     lowered = short.casefold()
-    if any(f.casefold() == r'\sent' for f in flags) or lowered in _SENT_NAMES:
-        suggestion = 'sent'
-    elif any(f.casefold() in (r'\drafts', r'\trash', r'\junk') for f in flags) or lowered in _SKIP_NAMES:
-        suggestion = 'skip'
-    else:
-        suggestion = 'inbound'
+    special = {f.casefold() for f in flags} & {
+        r'\sent', r'\drafts', r'\trash', r'\junk', r'\archive',
+        r'\all', r'\flagged', r'\important'}
+    # Only the actual INBOX is primary. Unknown folders require opt-in.
     if remote.casefold() == 'inbox':
         suggestion = 'primary'
+    elif special:
+        suggestion = 'sent' if special == {r'\sent'} else 'skip'
+    elif lowered in _SENT_NAMES:
+        suggestion = 'sent'
+    else:
+        suggestion = 'skip'
+
     return {'remote_name': remote, 'display_name': label,
             'suggested_role': suggestion, 'flags': flags}
 
@@ -68,7 +75,22 @@ def discover_folders(connection):
     result, lines = connection.list()
     if result != 'OK':
         raise RuntimeError('IMAP LIST failed')
-    folders = [item for line in (lines or []) if (item := parse_list_line(line))]
+    folders = []
+    seen = set()
+    for line in lines or []:
+        item = parse_list_line(line)
+        if item is None:
+            match = LIST_LINE.match(line) if isinstance(line, bytes) else None
+            if match and set(match['flags'].lower().split()) & {b'\\noselect', b'\\nonexistent'}:
+                continue
+            raise ValueError('Incomplete IMAP LIST response')
+        key = item['remote_name'].casefold()
+        if key in seen:
+            raise ValueError('Ambiguous IMAP folder names')
+        seen.add(key)
+        folders.append(item)
+    if not folders:
+        raise ValueError('Empty IMAP LIST response')
     if len(folders) > 250:
         raise ValueError('Il provider espone troppe cartelle: massimo 250 per rilevamento')
     return folders

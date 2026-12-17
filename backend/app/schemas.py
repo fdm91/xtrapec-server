@@ -83,6 +83,7 @@ class MailboxIn(BaseModel):
     initial_sync_policy: Literal['all', 'until_date', 'none']
     initial_sync_cutoff_date: date | None = None
 
+    discovery_proof: str = Field(default='', max_length=200000)
     folder_mappings: list['FolderMappingIn'] = Field(default_factory=list, max_length=200)
 
     @field_validator('initial_sync_cutoff_date')

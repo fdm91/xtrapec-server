@@ -1303,6 +1303,7 @@ const localizedEnglish: Record<string, string> = {
   "Cartelle archivio selezionate": "Archive folders selected",
   "nuove cartelle selezionate": "new folders selected",
   "Salva archivio PEC": "Save PEC archive",
+  "Rileva e conferma nuovamente le cartelle IMAP": "Discover and confirm the IMAP folders again",
   "Mappatura cartelle pronta": "Folder mapping ready",
   "cartelle pronte per la sincronizzazione": "folders ready for synchronization",
   "Inviata da": "Sent by",

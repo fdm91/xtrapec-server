@@ -1,4 +1,8 @@
 from datetime import datetime, timedelta, timezone
+import hashlib
+import hmac
+import json
+from cryptography.fernet import InvalidToken
 from fastapi import APIRouter, Depends, HTTPException, Request, Query
 from sqlalchemy import select, func, or_
 from sqlalchemy.orm import Session as OrmSession
@@ -6,10 +10,13 @@ from app.database import get_db
 from app.dependencies import current_user, mailbox_permissions, need_mailbox, only_admin, may_bulk_send
 from app.models import Mailbox, MailboxGrant, GroupMailboxGrant, GroupMember, AccessGroup, User
 from app.schemas import GrantIn, MailboxIn, MailboxUpdate, ImapDiscoveryIn
-from app.security import encrypt_secret
+from app.security import encrypt_secret, fernet
 from app.serializers import grant_out, mailbox_out
 from app.services.auditing import audit
 from app.services.connections import imap_connect, smtp_connect
+
+from app.services.worker_guard import try_mailbox_transaction_lock
+
 
 router = APIRouter(prefix='/mailboxes', tags=['Mailboxes'])
 
@@ -93,7 +100,8 @@ def create_mailbox(payload: MailboxIn, request: Request, user: User = Depends(on
         raise HTTPException(409, 'Casella gia registrata')
     from app.services.installation import mode
     if mode(db)=='private' and payload.mode!='shared':raise HTTPException(422,'Funzione disponibile solo in modalità aziendale')
-    fields = payload.model_dump(exclude={'imap_password', 'smtp_password', 'smtp_same_credentials', 'folder_mappings'})
+    _verify_discovery(payload, user)
+    fields = payload.model_dump(exclude={'imap_password', 'smtp_password', 'smtp_same_credentials', 'folder_mappings', 'discovery_proof'})
     fields['email_address'] = str(payload.email_address).lower()
     if payload.smtp_same_credentials:
         fields['smtp_username'] = payload.imap_username
@@ -117,6 +125,8 @@ def create_mailbox(payload: MailboxIn, request: Request, user: User = Depends(on
 @router.patch('/{box_id}')
 def update_mailbox(box_id: str, payload: MailboxUpdate, request: Request,
                    user: User = Depends(only_admin), db: OrmSession = Depends(get_db)):
+    if not try_mailbox_transaction_lock(db, box_id):
+        raise HTTPException(409, 'Sincronizzazione in corso: riprovare')
     box = need_mailbox(db, user, box_id, 'manage')
     update = payload.model_dump(exclude_unset=True)
     from app.services.installation import mode
@@ -245,6 +255,8 @@ def set_grant(box_id: str, payload: GrantIn, request: Request, user: User = Depe
 @router.post('/{box_id}/sync')
 def request_sync(box_id: str, request: Request, user: User = Depends(current_user),
                  db: OrmSession = Depends(get_db)):
+    if not try_mailbox_transaction_lock(db, box_id):
+        raise HTTPException(409, 'Sincronizzazione in corso: riprovare')
     box = need_mailbox(db, user, box_id, 'manage')
     if not box.active:raise HTTPException(403,'Casella PEC disabilitata')
     box.last_sync_at = None
@@ -400,3 +412,41 @@ def discover_new_account(payload: ImapDiscoveryIn, admin: User = Depends(only_ad
         if conn:
             try: conn.logout()
             except Exception: pass
+
+
+def _connection_fingerprint(payload):
+    from app.config import get_settings
+    values = [payload.imap_host, payload.imap_port, payload.imap_security,
+              payload.imap_username, payload.imap_password]
+    return hmac.new(get_settings().app_encryption_key.strip().encode(),
+                    b'xtrapec-imap-discovery-v1\0' + json.dumps(values).encode(),
+                    hashlib.sha256).hexdigest()
+
+
+def _issue_discovery(payload, user, folders):
+    claims = {'purpose': 'mailbox-create-v1', 'user': user.id,
+              'connection': _connection_fingerprint(payload),
+              'folders': [row['remote_name'] for row in folders]}
+    return fernet().encrypt(json.dumps(claims).encode()).decode()
+
+
+def _verify_discovery(payload, user):
+    try:
+        claims = json.loads(fernet().decrypt(payload.discovery_proof.encode(), ttl=600))
+        if (claims['purpose'] != 'mailbox-create-v1' or claims['user'] != user.id
+                or not hmac.compare_digest(claims['connection'], _connection_fingerprint(payload))):
+            raise ValueError('invalid proof')
+        names = set(claims['folders'])
+        if (payload.imap_folder.casefold() != 'inbox' or payload.imap_folder not in names
+                or any(m.remote_name not in names for m in payload.folder_mappings)):
+            raise ValueError('invalid mapping')
+    except (ValueError, TypeError, KeyError, UnicodeError, InvalidToken):
+        raise HTTPException(422, 'Rileva e conferma nuovamente le cartelle IMAP') from None
+
+
+@router.post('/imap/discover-confirmable')
+def discover_confirmable_account(payload: ImapDiscoveryIn, admin: User = Depends(only_admin)):
+    folders = discover_new_account(payload, admin)
+    if not any(row['remote_name'].casefold() == 'inbox' for row in folders):
+        raise HTTPException(422, 'Rileva e conferma nuovamente le cartelle IMAP')
+    return {'folders': folders, 'discovery_proof': _issue_discovery(payload, admin, folders)}

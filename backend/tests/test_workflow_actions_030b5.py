@@ -97,6 +97,8 @@ def test_shared_smtp_password_create_and_update(records):
     db,operator,reader,box,mails,label,request=records
     data=MailboxIn(name='Other',email_address='other@pec.example.org',imap_host='imap.example.org',imap_username='x',imap_password='some-secret',smtp_host='smtp.example.org',smtp_same_credentials=True,initial_sync_policy='none')
     admin=User(username='owner',email='owner@example.org',role='admin',active=True,password_hash='x');db.add(admin);db.flush()
+    from app.routes.mailboxes import _issue_discovery
+    data.discovery_proof=_issue_discovery(data,admin,[{'remote_name':'INBOX'}])
     response=create_mailbox(data,request,admin,db)
     other=db.get(Mailbox,response['id'])
     assert other.smtp_username=='x' and decrypt_secret(other.smtp_password_encrypted)=='some-secret'

@@ -41,6 +41,15 @@ def enqueue(db,event):
         db.add(AuditForward(event_id=event.id,queued_at=event.at,destination=target(cfg)))
 
 
+def enqueue_many(db, events):
+    policy_lock(db)
+    cfg = db.scalar(select(LogPolicy).where(LogPolicy.id == 1).execution_options(populate_existing=True))
+    if cfg and cfg.enabled:
+        destination = target(cfg)
+        db.add_all([AuditForward(event_id=event.id, queued_at=event.at,
+                                 destination=destination) for event in events])
+
+
 def connection(cfg):
     sock=socket.create_connection((cfg.host,cfg.port),timeout=3)
     if cfg.transport=='tcp':return sock
