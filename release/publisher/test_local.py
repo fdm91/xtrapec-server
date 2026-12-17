@@ -42,6 +42,38 @@ class LocalTests(unittest.TestCase):
         self.assertIs(p.verify_inputs(self.root,self.m),self.m)
         p.check_fresh(self.m)
 
+    def test_optional_upgrade_manifest_must_match_publish_target(self):
+        target = self.m['version']
+        self.m['images']['api']['platform_digest'] = 'sha256:' + 'b'*64
+        metadata = {'format': 1, 'target': target, 'namespace': 'fdm91', 'tested_edges': [{
+            'from': '1.0.0', 'to': target, 'source_schema': '038_provider_retention',
+            'source_postgres_major': 17, 'architectures': ['amd64'],
+        }], 'releases': {target: {
+            'schema': self.m['schema'], 'postgres_major': 17,
+            'images': {'amd64': {'api': self.m['images']['api']['platform_digest'], 'web': D, 'postgres': D}},
+        }}}
+        folder = self.root / 'assets'
+        path = folder / 'upgrade-manifest.json'
+        sums = folder / 'SHA256SUMS.txt'
+
+        def update_asset():
+            path.write_text(json.dumps(metadata))
+            self.m['assets'][path.name] = p.sha(path)
+            sums.write_text(''.join(f'{digest}  {name}\n' for name, digest in sorted(self.m['assets'].items())
+                                    if name != sums.name))
+            self.m['assets'][sums.name] = p.sha(sums)
+
+        update_asset()
+        p.verify_inputs(self.root, self.m)
+        with patch.dict(metadata['releases'][target]['images']['amd64'], postgres='sha256:' + 'c'*64):
+            update_asset()
+            with self.assertRaisesRegex(ValueError, 'upgrade target differs'):
+                p.verify_inputs(self.root, self.m)
+        with patch.dict(metadata, tested_edges=[{**metadata['tested_edges'][0], 'to': '1.0.0'}]):
+            update_asset()
+            with self.assertRaisesRegex(ValueError, 'invalid edge'):
+                p.verify_inputs(self.root, self.m)
+
     def test_invalid_version_and_order(self):
         for v in ('1.01.0','1.0.0-rc.0','../1.0.0','v1.0.0'):
             with self.assertRaises(ValueError): p.version_key(v)
