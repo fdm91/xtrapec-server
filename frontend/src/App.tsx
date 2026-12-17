@@ -142,7 +142,7 @@ function Login({ onLogged, notify, onLocale }: { onLogged: (user: User) => void;
   }
   return <div className="login-screen">
     <div className="login-decoration login-decoration-one" /><div className="login-decoration login-decoration-two" />
-    <div className="login-top"><Brand /><div className="login-language"><select aria-label={tr("Lingua interfaccia")} value={locale} onChange={e=>onLocale(e.target.value as Locale)}><option value="it">Italiano</option><option value="en">English</option></select><span className="version-chip">{tr('v1.0.0')}</span></div></div>
+    <div className="login-top"><Brand /><div className="login-language"><select aria-label={tr("Lingua interfaccia")} value={locale} onChange={e=>onLocale(e.target.value as Locale)}><option value="it">Italiano</option><option value="en">English</option></select><span className="version-chip">{tr('v1.1.0')}</span></div></div>
     <div className="login-layout">
       <section className="login-box"><div className="login-box-heading"><div className="login-avatar"><LockKeyhole size={23} /></div><h2>{tr("Accedi a XtraPEC")}</h2><p>{tr("Inserisci le tue credenziali per continuare.")}</p></div>
         {recover?<AccountRecovery kind="password" username={username} notify={notify} onBack={()=>{setRecover(false);setPassword('')}}/>:mfa ? <LoginSecondFactor challenge={mfa.challenge_token} methods={mfa.methods} onLogged={onLogged} notify={notify} onBack={()=>{setMfa(null);setPassword('')}} /> :
