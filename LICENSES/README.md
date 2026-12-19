@@ -25,7 +25,7 @@ See [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) for the scope and the re
 | `psycopg-3.3.2/LICENSE.txt` | [psycopg/psycopg @ 3.3.2](https://github.com/psycopg/psycopg/blob/3.3.2/LICENSE.txt) | `0a041280bd00a9d068f503b8ee7ce35214bd24a1` |
 | `postgresql-17.12/COPYRIGHT` | [postgres/postgres @ REL_17_12](https://github.com/postgres/postgres/blob/REL_17_12/COPYRIGHT) | `0a397648dcd3c2177acc58bd7daecd11ad64be62` |
 | `libpq-18.7/COPYRIGHT` | [postgres/postgres @ REL_18_7](https://github.com/postgres/postgres/blob/REL_18_7/COPYRIGHT) | `0a397648dcd3c2177acc58bd7daecd11ad64be62` |
-| `nginx-1.30.8/LICENSE` | [nginx/nginx @ release-1.30.8](https://github.com/nginx/nginx/blob/release-1.30.8/LICENSE) | `4366554533723cee5e155e317b0eb014867c1f0a` |
+| `nginx-1.30.8/LICENSE` | [nginx/nginx @ release-1.30.8](https://github.com/nginx/nginx/blob/release-1.30.8/LICENSE), [nginx/nginx @ release-1.30.9](https://github.com/nginx/nginx/blob/21dca23bb2faa1addffc4ba9b8fa0ff0e41f0a25/LICENSE) | `4366554533723cee5e155e317b0eb014867c1f0a` |
 | `lucide-0.468.0/LICENSE` | [lucide-icons/lucide @ 0.468.0](https://github.com/lucide-icons/lucide/blob/0.468.0/LICENSE) | `325e8ff0aae2dde3134c1ceed780a11d7bd8f544` |
 | `reference/Apache-2.0.txt` | [spdx/license-list-data @ d46e94e2c78ceede1cfc63cfa0396472d2798d4c](https://github.com/spdx/license-list-data/blob/d46e94e2c78ceede1cfc63cfa0396472d2798d4c/text/Apache-2.0.txt) | `137069b823873b8bcf42979bcf8e9371052d26a2` |
 | `reference/GPL-2.0-only.txt` | [spdx/license-list-data @ d46e94e2c78ceede1cfc63cfa0396472d2798d4c](https://github.com/spdx/license-list-data/blob/d46e94e2c78ceede1cfc63cfa0396472d2798d4c/text/GPL-2.0-only.txt) | `17cb286430a4d8094e473d06bd7f50f40438ddba` |

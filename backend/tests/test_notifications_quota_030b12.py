@@ -251,3 +251,39 @@ def test_legacy_unscoped_emails_suppressed(env,monkeypatch):
     db.commit()
     assert process_outbox(db)==0
     assert db.scalar(select(EmailOutbox).where(EmailOutbox.dedupe_key=='old-unscoped')).status=='suppressed'
+
+
+@pytest.mark.parametrize('worker_first', [False, True])
+def test_disabled_mail_never_replays_legacy_queue(env, monkeypatch, worker_first):
+    from app.routes.system_mail import MailSettingsIn, put_settings
+    from app.services.admin_alerts import emit
+    db, admin, alice, outsider, box, msg, config = env
+    config.enabled = False
+    db.add(EmailOutbox(dedupe_key='legacy', to_address=admin.email, subject='Old',
+                       body='Old', kind='initial_sync_report', user_id=admin.id))
+    db.commit()
+    sent = []
+    monkeypatch.setattr('app.services.system_mail.send_email', lambda *args: sent.append(args))
+    for i in range(10):
+        emit(db, 'initial_sync_report', str(i), 'Report', 'Report', 'Synthetic', 'Synthetic')
+    db.commit()
+    assert len(list(db.scalars(select(EmailOutbox)))) == 1
+    assert len(list(db.scalars(select(Notification)))) == 10
+    emit(db, 'initial_sync_report', '0', 'Report', 'Report', 'Synthetic', 'Synthetic')
+    db.commit()
+    assert len(list(db.scalars(select(Notification)))) == 10
+    if worker_first:
+        assert process_outbox(db) == 0
+    settings = MailSettingsIn(enabled=True, host='smtp.example.com', from_address='system@example.com')
+    put_settings(settings, req(), admin, db)
+    assert db.scalar(select(EmailOutbox).where(EmailOutbox.dedupe_key=='legacy')).status == 'suppressed'
+    assert process_outbox(db) == 0 and not sent
+    emit(db, 'initial_sync_report', 'new', 'Report', 'Report', 'Synthetic', 'Synthetic')
+    db.commit()
+    assert process_outbox(db) == 1 and len(sent) == 1
+    emit(db, 'initial_sync_report', 'pending', 'Report', 'Report', 'Synthetic', 'Synthetic')
+    db.commit()
+    put_settings(MailSettingsIn(enabled=False), req(), admin, db)
+    assert not db.scalar(select(EmailOutbox.id).where(EmailOutbox.status=='pending'))
+    put_settings(settings, req(), admin, db)
+    assert process_outbox(db) == 0 and len(sent) == 1

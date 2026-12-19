@@ -37,7 +37,7 @@ def message_out(msg: Message):
     result = {k: getattr(msg, k) for k in (
         'id', 'mailbox_id', 'direction', 'sender', 'recipients', 'cc', 'bcc', 'subject',
         'preview', 'received_at', 'workflow_state', 'delivery_status',
-        'source_kind','replied_at','size_bytes', 'assigned_to_user_id', 'created_by_id', 'internet_message_id', 'rfc_message_id')}
+        'source_kind','transport_state','replied_at','size_bytes', 'assigned_to_user_id', 'created_by_id', 'internet_message_id', 'rfc_message_id')}
     if msg.direction == 'outbound':
         result['workflow_state'] = None
         result['sender_attribution'] = 'xtrapec' if msg.created_by_id else 'provider_legacy'

@@ -110,8 +110,8 @@ export function UiActionMenu({items,label='Azioni'}:{label?:string;items:{label:
 }
 
 /** Details with one content wrapper and consistent spacing, regardless of page. */
-export function UiDisclosure({title,children,help,className=''}:{title:string;children:ReactNode;help?:string;className?:string}){
-  return <details className={`ui-disclosure ${className}`}><summary>{title}{help&&<span className="ui-disclosure-help" onClick={e=>{e.preventDefault();e.stopPropagation()}}><UiHelp title={title} description={help}/></span>}</summary><div className="ui-disclosure-body">{children}</div></details>
+export function UiDisclosure({title,children,help,className='',onToggle}:{title:string;children:ReactNode;help?:string;className?:string;onToggle?:(open:boolean)=>void}){
+  return <details className={`ui-disclosure ${className}`} onToggle={event=>onToggle?.(event.currentTarget.open)}><summary>{title}{help&&<span className="ui-disclosure-help" onClick={e=>{e.preventDefault();e.stopPropagation()}}><UiHelp title={title} description={help}/></span>}</summary><div className="ui-disclosure-body">{children}</div></details>
 }
 
 /** One DOM for desktop and mobile. Desktop content is always available; mobile starts collapsed. */

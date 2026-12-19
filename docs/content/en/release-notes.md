@@ -1,5 +1,24 @@
 # 1.0.0 — first stable in preparation
 
+## 1.1.0 candidate — unpublished
+
+Enable filtering and scoring under **Administration → Spam filtering**. The initial threshold is 6. Choose **Sender email address** to match the original address in rules. Set the HTTPS origin and Firebase client under **Administration → Android push gateway**, then check readiness. Provider deletion pauses when disk monitoring is absent, stale or above 95% usage.
+
+Schema `041_admin_controls` (from 038): take a verified backup and test isolated restore before migration. Enterprise incoming-message discussions allow all effective readers, including readonly users, to comment without gaining other permissions. Encrypted plain text, chronological paging; historical rejection markers reference retained audit records and preserve existing reason visibility. Single reply/reply-all/forward have distinct SMTP events and shared operation identifiers without revealing recipients.
+
+Transport states distinguish ordinary mail, anomalous transport, recognized PEC envelopes, and unclassified data. They are not proof of authenticity. Historical rows remain unclassified until detail rendering or controlled local processing; `python -m app.cli.classify_transport --limit 100` is a candidate maintenance command, using `--after` with its returned cursor, without modifying original EML or a provider. Explicit allow rules take precedence; an administrator may add/remove one exact ordinary-mail sender at instance scope, with no automatic deletion or implicit global learning.
+
+In the mail list, the internal discussion counter shows unread comments from other participants and opens the thread at the first unread comment. Use Actions → Add comment to write from the list. The green shield identifies a recognized PEC envelope and the red shield indicates ordinary email. The colour describes the message type and does not attest signature validity. Anomalous or insufficient evidence retains a text label. In Sent, Reply and Reply all start from the original recipients and require send permission. Configure local lists in Administration → Spam filtering. Reading a message keeps it eligible for IMAP correction. Messages with links or operational changes require manual review.
+
+IMAP: changed connection parameters and reactivation require authenticated LIST; remote drafts remain excluded (not local drafts), junk/trash/ambiguous folders initially excluded. Snapshotted namespaces cannot be silently repointed.
+
+Android gateway: deployment-owned opt-in, no central fallback. Variables: `MOBILE_PUSH_GATEWAY_ENABLED=false`, `MOBILE_PUSH_GATEWAY_URL` (verified HTTPS origin), `MOBILE_PUSH_GATEWAY_PROJECT`, `MOBILE_PUSH_GATEWAY_APP_ID`, `MOBILE_PUSH_GATEWAY_CLIENT_API_KEY` (restricted Firebase client configuration, never a service-account credential). Authenticated discovery returns configuration only when ready and provider identity matches. Saving in Administration overrides environment defaults for API and worker. Old grants cannot be sent to different configurations. Keep disabled until signed APK, independent projects, gateway and images are qualified. The gateway is outside the default stack. Provider payloads remain generic; the app must verify session/ACL and consent before private preview.
+
+Candidate Nginx: 1.30.9; verify image with Trivy, SBOM, licensing and affected regressions. To build remote kit alternatives before checksumming: `python release/publisher/remote_portainer.py local-installation.zip --installation-zip candidate-installation.zip`. Do not modify published 1.0.0 archives. Bind only the Web port to a private host IP, restrict Docker forwarding to the trusted reverse proxy and terminate TLS there.
+
+All changes are candidates: no release, deployment or device/provider acceptance implied.
+
+
 **Status: private candidate, unpublished.** Linux AMD64, PostgreSQL 17, schema `038_provider_retention`. Functional source derives from the 0.8.3 candidate; 1.0.0 requires new qualification bound to its exact commit and images.
 
 Final interface correction: version 1.0.0 in the shared footer in Italian and English, and a Developed by FDM91 link to the official GitHub profile. No change to APIs, permissions, database or dependencies; differential qualification of the new web image and exact commit identity remains mandatory.

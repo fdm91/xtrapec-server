@@ -22,7 +22,7 @@ def session_allowed(db, user, session, now):
 
 def device_allowed(db, device, user, box, kind, message, now):
     if (not device or not user or device.user_id != user.id or utc(device.expires_at) <= now
-            or kind not in KINDS):
+            or device.gateway_id != relay.identity() or kind not in KINDS):
         return False
     if not session_allowed(db,user,db.get(Session,device.session_id),now):
         return False
@@ -31,6 +31,7 @@ def device_allowed(db, device, user, box, kind, message, now):
     return authorized(db,device,user,box,message,kind)
 
 
+@relay.configured
 def eligible_devices(db,user,box,kind,message):
     if not relay.enabled():
         return []
@@ -41,6 +42,7 @@ def eligible_devices(db,user,box,kind,message):
     return [d for d in devices if device_allowed(db,d,user,box,kind,message,now)]
 
 
+@relay.configured
 def enqueue_mobile_push(db, notification, devices):
     if not relay.enabled():
         return
@@ -48,6 +50,7 @@ def enqueue_mobile_push(db, notification, devices):
         db.add(MobilePushJob(device_id=device.id,notification_id=notification.id))
 
 
+@relay.configured
 def process_mobile_push(db, limit=1):
     """Only the existing coordinator/combined worker invokes this.
     PostgreSQL SKIP LOCKED claims are committed before I/O. No blind resend.
@@ -69,6 +72,8 @@ def process_mobile_push(db, limit=1):
         return 0
     # Let the database compare timestamps; SQLite ORM objects may be offset-naive.
     # Expire the identity map after bulk DML rather than evaluating date predicates in Python.
+    gateway_id = relay.identity()
+    db.execute(delete(MobilePushDevice).where(MobilePushDevice.gateway_id.is_(None) | (MobilePushDevice.gateway_id != gateway_id)).execution_options(synchronize_session=False))
     db.commit()
     db.expire_all()
     accepted = 0

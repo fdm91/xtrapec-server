@@ -121,3 +121,52 @@ def monitor_storage(db, *, now=None, cfg=None):
                         subject=en if english else it, body=body, kind=kind, user_id=user.id)
     db.commit()
     return transitions
+
+
+def retention_block(cfg):
+    data = snapshot(cfg)
+    if data['state'] != 'ready' or set(data['unavailable_roles']).intersection(('host','mail','docker','postgres')):
+        return 'HostMonitorUnavailable'
+    for disk in data['filesystems']:
+        if set(disk['roles']).intersection(('host', 'mail', 'postgres', 'docker')):
+            if disk['used_bytes'] > 19 * disk['available_bytes']:
+                return 'HostStorageFull'
+    return None
+
+
+def monitor_retention(db, cfg):
+    """Emit a single mandatory pair per active admin and incident."""
+    from app.models import PROVIDER_TABLES, EmailOutbox
+    from app.services.system_mail import policy_lock
+    policy_lock(db, exclusive=True)
+    policy = PROVIDER_TABLES.policy
+    active = cfg.provider_retention_enabled and db.scalar(
+        select(policy.c.mailbox_id).where(policy.c.enabled.is_(True)).limit(1))
+    reason = retention_block(cfg) if active else None
+    state = db.get(StorageAlertState, 'retention')
+    if not reason:
+        if state:
+            db.delete(state)
+        db.commit()
+        return
+    severity = 'full' if reason == 'HostStorageFull' else 'unavailable'
+    if state and state.severity == severity:
+        db.commit()
+        return
+    if not state:
+        state = StorageAlertState(filesystem_key='retention')
+        db.add(state)
+    state.severity, state.sample_at = severity, datetime.now(timezone.utc)
+    incident = uuid4().hex
+    for user in db.scalars(select(User).where(User.role=='admin', User.active.is_(True), User.admin_disabled.is_(False))):
+        if user.locale == 'en':
+            cause = 'Disk usage above 95%' if severity == 'full' else 'Host disk monitoring unavailable'
+            title = cause + '. Provider retention is paused until resolved.'
+        else:
+            cause = 'Disco oltre il 95%' if severity == 'full' else 'Monitoraggio disco host non disponibile'
+            title = cause + '. Retention sul provider sospesa fino alla risoluzione del problema.'
+        db.add(Notification(user_id=user.id, kind='retention_paused', title=title, in_app_visible=True))
+        if user.email:
+            db.add(EmailOutbox(dedupe_key=f'retention:{incident}:{user.id}', to_address=user.email,
+                               subject=title, body=title, kind='retention_paused', user_id=user.id))
+    db.commit()

@@ -47,6 +47,27 @@ def validate_expression(node):
     return node
 
 
+def sender_header(message):
+    """Use the archived original for PEC address rules, including historical runs."""
+    if getattr(message, 'transport_state', None) not in ('verified', 'recognized_unverified'):
+        return message.sender or ''
+    import hashlib
+    from app.services.storage import resolve_eml
+    from app.services.mime import _nested_original
+    from app.services.mime_exact import parse_exact
+    digest = message.eml_sha256
+    cached = getattr(message, '_rule_from', None)
+    if cached and cached[0] == digest:
+        return cached[1]
+    raw = resolve_eml(message.raw_path).read_bytes()
+    if not digest or hashlib.sha256(raw).hexdigest() != digest:
+        raise ValueError('Invalid original digest')
+    original = _nested_original(parse_exact(raw))
+    value = str(original.get('From', ''))[:998] if original is not None else ''
+    message._rule_from = (digest, value)
+    return value
+
+
 def expression_matches(node, message):
     fields = {'subject': message.subject or '', 'sender': message.sender or '',
               'body': (message.body_text or '')[:1000000]}
@@ -64,11 +85,11 @@ def expression_matches(node, message):
         n=int(value)
         return {'gte':size>=n,'lte':size<=n,'gt':size>n,'lt':size<n,'equals':size==n}[node['operator']]
     if node['field']=='sender_address':
-        haystacks=[parseaddr(fields['sender'])[1]]
+        haystacks=[parseaddr(sender_header(message))[1]]
     elif node['field'] in ('recipient','recipient_domain'):
         haystacks=[*(getattr(message,'recipients',None) or []),*(getattr(message,'cc',None) or []),*(getattr(message,'bcc',None) or [])]
     elif node['field']=='sender_domain':
-        address=parseaddr(fields['sender'])[1]
+        address=parseaddr(sender_header(message))[1]
         haystacks=[address.rsplit('@',1)[-1]] if '@' in address else []
     else:
         haystacks = [fields[node['field']]] if node['field'] != 'all' else list(fields.values())

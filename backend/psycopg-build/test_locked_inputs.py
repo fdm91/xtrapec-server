@@ -9,7 +9,7 @@ import locked_inputs as f
 class LockedInputsTests(unittest.TestCase):
     def test_exact_lock_shape(self):
         f.validate_lock()
-        self.assertEqual(len(f.LOCK["apks"]), 31)
+        self.assertEqual(len(f.LOCK["apks"]), 35)
 
     def test_tampered_archive_fails_before_extraction(self):
         with tempfile.TemporaryDirectory() as d:

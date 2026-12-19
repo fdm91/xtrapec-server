@@ -86,7 +86,7 @@ def test_imap_folder_listing_roles_and_no_select():
     folders=discover_folders(Imap())
     assert len(folders)==4
     assert {x['remote_name']:x['suggested_role'] for x in folders} == {
-        'INBOX':'primary','Sent':'sent','Clienti/PEC':'inbound','Cestino':'skip'}
+        'INBOX':'primary','Sent':'sent','Clienti/PEC':'skip','Cestino':'skip'}
     assert parse_list_line(b'(\\Sent) "/" "Sent Items"')['suggested_role']=='sent'
     assert parse_list_line(b'(\\NoSelect) "/" "Unselectable"') is None
 
@@ -204,11 +204,15 @@ def test_archive_changes_blocked_after_first_snapshot(env):
 def test_mailbox_create_mappings_atomic(env):
     db,admin,box=env
     from unittest.mock import patch
-    data=MailboxIn(name='New',email_address='new@pec.it',imap_host='imap.invalid',
-        imap_username='new@pec.it',imap_password='secret',smtp_host='smtp.invalid',
-        smtp_username='new@pec.it',smtp_password='secret',initial_sync_policy='all',
+    data=MailboxIn(name='New',email_address='new@example.com',imap_host='imap.invalid',
+        imap_username='new@example.com',imap_password='secret',smtp_host='smtp.invalid',
+        smtp_username='new@example.com',smtp_password='secret',initial_sync_policy='all',
         folder_mappings=[FolderMappingIn(remote_name='Sent',kind='sent'),
-                         FolderMappingIn(remote_name='Clienti',kind='inbound')])
+                         FolderMappingIn(remote_name='Clienti/PEC',kind='inbound')])
+    from app.routes.mailboxes import discover_confirmable_account
+    from app.schemas import ImapDiscoveryIn
+    with patch('app.services.connections.imap_connect_credentials', return_value=Imap()):
+        data.discovery_proof=discover_confirmable_account(ImapDiscoveryIn(**data.model_dump()),admin)['discovery_proof']
     with patch('app.routes.mailboxes.encrypt_secret',return_value='ENCRYPTED'):
         created=create_mailbox(data,req(),admin,db)
     assert created['imap_folder']=='INBOX'
@@ -263,3 +267,339 @@ def test_additional_folder_truncated_eml_retains_cursor(env, monkeypatch):
     assert db.scalar(select(MessageImapLocation.id)) is None
     assert sync_folder(db, Imap(), box, folder)[0] == 1
     assert folder.next_uid == 2
+
+
+@pytest.mark.parametrize('line,role', [
+    (b'(\\Junk) "/" "Sent"', 'skip'),
+    (b'(\\Sent) "/" "Bozze"', 'sent'),
+    (b'(\\Sent \\Trash) "/" "Sent"', 'skip'),
+    (b'() "." "INBOX.Posta inviata"', 'sent'),
+    (b'() "/" "INBOX/Bozze"', 'skip'),
+    (b'() "/" "Custom"', 'skip'),
+    (b'() "/" "Outbox"', 'skip'),
+])
+def test_discovery_safe_suggestions(line, role):
+    assert parse_list_line(line)['suggested_role'] == role
+
+
+@pytest.mark.parametrize('lines', [[], [b'broken'], [b'() "/" "INBOX"', b'broken'],
+    [b'() "/" "INBOX"', b'() "/" "inbox"']])
+def test_discovery_rejects_incomplete_or_ambiguous_list(lines):
+    conn = Mock()
+    conn.list.return_value = ('OK', lines)
+    with pytest.raises(ValueError):
+        discover_folders(conn)
+
+
+@pytest.mark.parametrize('change', ['missing','tampered','expired','host','port','security','username','password','user','unknown','primary'])
+def test_create_requires_bound_discovery(env, monkeypatch, change):
+    from app.routes.mailboxes import discover_confirmable_account
+    from app.schemas import ImapDiscoveryIn
+    from app.security import fernet
+    db, admin, box = env
+    connection = Imap()
+    monkeypatch.setattr('app.services.connections.imap_connect_credentials', lambda *args: connection)
+    data = MailboxIn(name='New', email_address='new@example.com', imap_host='imap.invalid',
+        imap_username='new@example.com', imap_password='synthetic', smtp_host='smtp.invalid',
+        smtp_same_credentials=True, initial_sync_policy='none')
+    discovery = discover_confirmable_account(ImapDiscoveryIn(**data.model_dump()), admin)
+    data.discovery_proof = discovery['discovery_proof']
+    if change == 'missing': data.discovery_proof = ''
+    elif change == 'tampered': data.discovery_proof = 'invalid'
+    elif change == 'expired':
+        import time
+        cipher = fernet()
+        data.discovery_proof = cipher.encrypt_at_time(cipher.decrypt(data.discovery_proof.encode()), int(time.time())-601).decode()
+    elif change == 'host': data.imap_host = 'other.invalid'
+    elif change == 'port': data.imap_port = 143
+    elif change == 'security': data.imap_security = 'starttls'
+    elif change == 'username': data.imap_username = 'other'
+    elif change == 'password': data.imap_password = 'changed'
+    elif change == 'user': admin = User(id='other-admin', role='admin')
+    elif change == 'unknown': data.folder_mappings = [FolderMappingIn(remote_name='Unknown', kind='sent')]
+    elif change == 'primary': data.imap_folder = 'Sent'
+    with pytest.raises(HTTPException) as err:
+        create_mailbox(data, req(), admin, db)
+    assert err.value.status_code == 422
+    assert db.scalar(select(Mailbox).where(Mailbox.email_address=='new@example.com')) is None
+    assert not connection.selects
+
+
+def test_confirmable_discovery_rejects_missing_inbox_and_connection_failure(env, monkeypatch):
+    from app.routes.mailboxes import discover_confirmable_account
+    from app.schemas import ImapDiscoveryIn
+    db, admin, box = env
+    data = ImapDiscoveryIn(imap_host='imap.invalid', imap_username='synthetic', imap_password='synthetic')
+    connection = Mock()
+    connection.list.return_value = ('OK', [b'() "/" "Sent"'])
+    monkeypatch.setattr('app.services.connections.imap_connect_credentials', lambda *args: connection)
+    with pytest.raises(HTTPException) as err:
+        discover_confirmable_account(data, admin)
+    assert err.value.status_code == 422
+    connection.logout.assert_called_once()
+    connection.list.side_effect = OSError('synthetic failure')
+    with pytest.raises(HTTPException) as err:
+        discover_confirmable_account(data, admin)
+    assert err.value.status_code == 502
+
+
+
+def test_mapping_preview_read_only_and_scoped(env):
+    from app.routes.imap_folders import mapping_preview
+    db, admin, box = env
+    folder = configure_folders(db, box.id, [FolderMappingIn(remote_name='Sent', kind='inbound')])[0]
+    folder.uidvalidity = '110'
+    folder.next_uid = 9
+    msg = Message(mailbox_id=box.id, direction='inbound', imap_uid=5, uidvalidity='100')
+    db.add(msg)
+    db.flush()
+    db.add(MessageImapLocation(message_id=msg.id, folder_id=folder.id, uidvalidity='110', imap_uid=8))
+    db.commit()
+    result = mapping_preview(box.id, folder.id, 'sent', admin, db)
+    assert result['linked_messages'] == result['direction_mismatches'] == 1
+    assert result['shared_or_local_mismatches'] == 1
+    assert result['advisory_only'] is True
+    assert result['next_uid'] == 9
+    assert mapping_preview(box.id, folder.id, 'inbound', admin, db)['direction_mismatches'] == 0
+    assert not db.new and not db.dirty and not db.deleted
+    assert folder.kind == 'inbound' and msg.direction == 'inbound'
+    with pytest.raises(HTTPException) as exc:
+        mapping_preview(box.id, folder.id, 'trash', admin, db)
+    assert exc.value.status_code == 422
+    with pytest.raises(HTTPException) as exc:
+        mapping_preview(box.id, 'missing', 'sent', admin, db)
+    assert exc.value.status_code == 404
+
+
+@pytest.mark.parametrize('case', ['success', 'stale', 'uidvalidity', 'rollback', 'conflict'])
+def test_mapping_apply_conservative(env, monkeypatch, case):
+    from app.routes import imap_folders as routes
+    db, admin, box = env
+    folder = configure_folders(db, box.id, [FolderMappingIn(remote_name='Sent', kind='inbound')])[0]
+    folder.uidvalidity = '110'
+    folder.next_uid = 9
+    msg = Message(mailbox_id=box.id, direction='inbound', raw_path='synthetic.eml', eml_sha256='a'*64)
+    db.add(msg)
+    db.flush()
+    db.add(MessageImapLocation(message_id=msg.id, folder_id=folder.id, uidvalidity='110', imap_uid=8))
+    db.add(MessageLabel(message_id=msg.id, label_id=folder.label_id))
+    if case == 'conflict':
+        msg.workflow_state = 'managed'
+    db.commit()
+    preview = routes.mapping_preview(box.id, folder.id, 'sent', admin, db)
+    if case == 'conflict':
+        assert preview['blocked_reason'] == 'message_conflict' and preview['confirmation'] is None
+        return
+    assert preview['eligible_messages'] == 1
+    payload = routes.MappingApply(target='sent', confirmation=preview['confirmation'])
+    conn = Imap(validity='111' if case == 'uidvalidity' else '110')
+    monkeypatch.setattr(routes, 'imap_connect', lambda box: conn)
+    if case == 'stale':
+        folder.next_uid = 10
+        db.commit()
+    if case == 'rollback':
+        def fail(*args, **kwargs):
+            raise RuntimeError('synthetic audit failure')
+        monkeypatch.setattr(routes, 'audit', fail)
+    if case != 'success':
+        with pytest.raises(RuntimeError if case == 'rollback' else HTTPException):
+            routes.mapping_apply(box.id, folder.id, payload, req(), admin, db)
+        assert msg.direction == 'inbound' and folder.kind == 'inbound'
+        return
+    assert routes.mapping_apply(box.id, folder.id, payload, req(), admin, db)['changed'] == 1
+    assert (msg.direction, msg.workflow_state, msg.delivery_status) == ('outbound', 'not_applicable', 'imported')
+    assert folder.next_uid == 9 and msg.raw_path == 'synthetic.eml' and msg.eml_sha256 == 'a'*64
+    assert db.scalar(select(MessageLabel.id).where(MessageLabel.message_id == msg.id))
+    with pytest.raises(HTTPException):
+        routes.mapping_apply(box.id, folder.id, payload, req(), admin, db)
+    fresh = routes.mapping_preview(box.id, folder.id, 'sent', admin, db)
+    assert routes.mapping_apply(box.id, folder.id, routes.MappingApply(target='sent', confirmation=fresh['confirmation']), req(), admin, db)['changed'] == 0
+
+
+@pytest.mark.parametrize('case', ['reverse', 'duplicate', 'receipt', 'expired', 'other_admin', 'operator_change', 'read_audit'])
+def test_mapping_c2(env, monkeypatch, case):
+    import time
+    from app.routes import imap_folders as routes
+    from app.models import PecReceipt
+    from app.services.pec_crypto import blind
+    db, admin, box = env
+    reverse = case == 'reverse'
+    folder = configure_folders(db, box.id, [FolderMappingIn(remote_name='Sent', kind='sent' if reverse else 'inbound')])[0]
+    folder.uidvalidity = '110'
+    msg = Message(mailbox_id=box.id, direction='outbound' if reverse else 'inbound',
+                  workflow_state='not_applicable' if reverse else 'unmanaged',
+                  delivery_status='imported' if reverse else None,
+                  raw_path='synthetic.eml', eml_sha256='b'*64,
+                  internet_message_id='<synthetic@example.org>')
+    db.add(msg)
+    db.flush()
+    db.add(MessageImapLocation(message_id=msg.id, folder_id=folder.id, uidvalidity='110', imap_uid=8))
+    if case in {'duplicate', 'receipt'}:
+        other = Message(mailbox_id=box.id, direction='inbound', raw_path='other.eml',
+                        eml_sha256='b'*64 if case == 'duplicate' else 'c'*64)
+        db.add(other)
+        db.flush()
+        if case == 'receipt':
+            db.add(PecReceipt(receipt_message_id=other.id, receipt_type='accettazione',
+                              original_message_id='<synthetic@example.org>', reference_blind=blind('rfc', 'synthetic@example.org')))
+    if case == 'read_audit':
+        from app.services.auditing import audit
+        audit(db, 'message.read', admin, message_id=msg.id, mailbox_id=box.id)
+    db.commit()
+    target = 'inbound' if reverse else 'sent'
+    preview = routes.mapping_preview(box.id, folder.id, target, admin, db)
+    if case in {'duplicate', 'receipt'}:
+        assert preview['blocked_reason'] == 'message_conflict'
+        assert preview['confirmation'] is None
+        return
+    token = preview['confirmation']
+    assert token
+    if case == 'expired':
+        cipher = routes.fernet()
+        token = cipher.encrypt_at_time(cipher.decrypt(token.encode()), int(time.time()) - 601).decode()
+    if case == 'other_admin':
+        admin = User(username='other', email='other@example.org', role='admin', is_owner=True, password_hash='x')
+        db.add(admin)
+        db.commit()
+    if case == 'operator_change':
+        msg.workflow_state = 'managed'
+        db.commit()
+    conn = Imap()
+    monkeypatch.setattr(routes, 'imap_connect', lambda box: conn)
+    payload = routes.MappingApply(target=target, confirmation=token)
+    if case == 'read_audit':
+        assert routes.mapping_apply(box.id, folder.id, payload, req(), admin, db)['changed'] == 1
+        assert msg.direction == 'outbound'
+        return
+    if not reverse:
+        with pytest.raises(HTTPException) as exc:
+            routes.mapping_apply(box.id, folder.id, payload, req(), admin, db)
+        assert exc.value.status_code == 409
+        assert not conn.selects
+        assert msg.direction == 'inbound' and folder.kind == 'inbound'
+        return
+    assert routes.mapping_apply(box.id, folder.id, payload, req(), admin, db)['changed'] == 1
+    assert (msg.direction, msg.workflow_state, msg.delivery_status) == ('inbound', 'unmanaged', None)
+    assert folder.label_id is not None
+    assert msg.raw_path == 'synthetic.eml' and msg.eml_sha256 == 'b'*64
+
+
+@pytest.mark.parametrize('count', [5000, 5001])
+def test_mapping_c3_batch_limit(env, count):
+    from app.routes import imap_folders as routes
+    db, admin, box = env
+    folder = configure_folders(db, box.id, [FolderMappingIn(remote_name='Sent', kind='inbound')])[0]
+    folder.uidvalidity = '110'
+    # Already correctly classified rows exercise the actual folder size boundary
+    # without creating thousands of encrypted payloads or remote operations.
+    for uid in range(1, count + 1):
+        msg = Message(mailbox_id=box.id, direction='outbound', workflow_state='not_applicable',
+                      delivery_status='imported')
+        db.add(msg)
+        db.flush()
+        db.add(MessageImapLocation(message_id=msg.id, folder_id=folder.id, uidvalidity='110', imap_uid=uid))
+    db.commit()
+    result = routes.mapping_preview(box.id, folder.id, 'sent', admin, db)
+    assert result['linked_messages'] == count
+    assert result['blocked_reason'] == ('batch_limit' if count > 5000 else None)
+    assert bool(result['confirmation']) == (count == 5000)
+    assert folder.kind == 'inbound'
+
+
+def test_mapping_c3_original_and_creator(env, monkeypatch, tmp_path):
+    from hashlib import sha256
+    from app.config import get_settings
+    from app.routes import imap_folders as routes
+    from app.services.storage import store_eml, resolve_eml
+    db, admin, box = env
+    monkeypatch.setattr(get_settings(), 'storage_root', str(tmp_path))
+    folder = configure_folders(db, box.id, [FolderMappingIn(remote_name='Sent', kind='inbound')])[0]
+    folder.uidvalidity = '110'
+    raw = Imap().raw
+    path = store_eml(box.id, '110', 8, raw)
+    digest = sha256(raw).hexdigest()
+    msg = Message(mailbox_id=box.id, direction='inbound', raw_path=path, eml_sha256=digest,
+                  size_bytes=len(raw), created_by_id=admin.id)
+    db.add(msg); db.flush()
+    db.add(MessageImapLocation(message_id=msg.id, folder_id=folder.id, uidvalidity='110', imap_uid=8))
+    db.add(MessageLabel(message_id=msg.id, label_id=folder.label_id))
+    db.commit()
+    assert routes.mapping_preview(box.id, folder.id, 'sent', admin, db)['blocked_reason'] == 'message_conflict'
+    msg.created_by_id = None; db.commit()
+    before = (tmp_path / path).read_bytes()
+    preview = routes.mapping_preview(box.id, folder.id, 'sent', admin, db)
+    monkeypatch.setattr(routes, 'imap_connect', lambda box: Imap())
+    assert routes.mapping_apply(box.id, folder.id, routes.MappingApply(target='sent', confirmation=preview['confirmation']), req(), admin, db)['changed'] == 1
+    assert (tmp_path / path).read_bytes() == before
+    assert resolve_eml(path).read_bytes() == raw
+    assert msg.raw_path == path and msg.eml_sha256 == digest and msg.size_bytes == len(raw)
+    assert db.scalar(select(MessageLabel.id).where(MessageLabel.message_id == msg.id))
+
+
+def test_mapping_c31_mass_apply(env, monkeypatch, tmp_path):
+    from hashlib import sha256
+    from sqlalchemy import func
+    from app.config import get_settings
+    from app.models import AuditEvent
+    from app.routes import imap_folders as routes
+    from app.services.storage import store_eml, resolve_eml
+    db, admin, box = env
+    monkeypatch.setattr(get_settings(), 'storage_root', str(tmp_path))
+    folder = configure_folders(db, box.id, [FolderMappingIn(remote_name='Sent', kind='inbound')])[0]
+    folder.uidvalidity = '110'; folder.next_uid = 5002
+    db.flush()
+    originals = {}
+    for uid in range(1, 5002):
+        raw = f'From: fixture@example.invalid\r\nSubject: synthetic {uid}\r\n\r\nBody\r\n'.encode()
+        path = store_eml(box.id, '110', uid, raw)
+        msg = Message(mailbox_id=box.id, direction='inbound', workflow_state='unmanaged',
+                      raw_path=path, eml_sha256=sha256(raw).hexdigest(), size_bytes=len(raw))
+        db.add(msg); db.flush()
+        loc = MessageImapLocation(message_id=msg.id, folder_id=folder.id, uidvalidity='110', imap_uid=uid)
+        if uid == 5001:
+            extra = (msg, loc)
+        else:
+            db.add(loc)
+            originals[msg.id] = (path, sha256(raw).hexdigest())
+    db.commit()
+    preview = routes.mapping_preview(box.id, folder.id, 'sent', admin, db)
+    assert preview['eligible_messages'] == 5000 and preview['confirmation']
+    db.add(extra[1]); db.commit()
+    conn = Imap()
+    monkeypatch.setattr(routes, 'imap_connect', lambda box: conn)
+    with pytest.raises(HTTPException) as exc:
+        routes.mapping_apply(box.id, folder.id, routes.MappingApply(target='sent', confirmation=preview['confirmation']), req(), admin, db)
+    assert exc.value.status_code == 409 and not conn.selects
+    assert folder.kind == 'inbound'
+    assert db.scalar(select(func.count()).select_from(Message).where(Message.direction == 'outbound')) == 0
+    assert db.scalar(select(func.count()).select_from(AuditEvent).where(AuditEvent.action == 'message.mapping_corrected')) == 0
+    db.delete(extra[1]); db.delete(extra[0]); db.commit()
+    preview = routes.mapping_preview(box.id, folder.id, 'sent', admin, db)
+    assert routes.mapping_apply(box.id, folder.id, routes.MappingApply(target='sent', confirmation=preview['confirmation']), req(), admin, db)['changed'] == 5000
+    assert folder.kind == 'sent' and folder.next_uid == 5002
+    assert db.scalar(select(func.count()).select_from(AuditEvent).where(AuditEvent.action == 'message.mapping_corrected')) == 5000
+    rows = db.scalars(select(Message)).all()
+    assert len(rows) == 5000
+    for msg in rows:
+        path, digest = originals[msg.id]
+        assert (msg.direction, msg.workflow_state, msg.delivery_status) == ('outbound', 'not_applicable', 'imported')
+        assert (msg.raw_path, msg.eml_sha256) == (path, digest)
+        assert sha256(resolve_eml(path).read_bytes()).hexdigest() == digest
+    assert db.scalar(select(func.count()).select_from(MessageImapLocation)) == 5000
+
+
+def test_existing_mapping_reverification(env,monkeypatch):
+    from app.routes.mailboxes import _reverify_existing_imap
+    from app.services import connections
+    db,admin,box=env
+    folder=MailboxFolder(mailbox_id=box.id,remote_name='Sent',kind='sent',enabled=True)
+    db.add(folder);db.commit()
+    conn=Imap()
+    connect=Mock(return_value=conn)
+    monkeypatch.setattr(connections,'imap_connect_credentials',connect)
+    _reverify_existing_imap(db,box,{'imap_password':'synthetic'})
+    assert not conn.selects and connect.call_args.args[-1]=='synthetic'
+    monkeypatch.setattr(conn,'list',lambda:('OK',[b'() "/" "INBOX"']))
+    from fastapi import HTTPException
+    with pytest.raises(HTTPException) as exc:_reverify_existing_imap(db,box,{'imap_password':'synthetic'})
+    assert exc.value.status_code==409

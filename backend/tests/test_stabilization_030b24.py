@@ -32,7 +32,8 @@ def test_static_donation_api(db):
     assert row.donation_url=='https://legacy.invalid/old'  # retained only for legacy rollback
 
 
-def test_active_toggle_keeps_grants_and_cursors(db):
+def test_active_toggle_keeps_grants_and_cursors(db,monkeypatch):
+    monkeypatch.setattr("app.routes.mailboxes._reverify_existing_imap",lambda *args:None)
     admin,user,box=data(db);box.next_uid=321;box.uidvalidity='42';box.initial_snapshot_uidvalidity='42'
     msg=Message(mailbox_id=box.id,direction='inbound',subject='Existing',raw_path='unchanged.eml');db.add(msg);db.commit()
     disabled=update_mailbox(box.id,MailboxUpdate(active=False),request(),admin,db)

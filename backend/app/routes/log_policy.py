@@ -24,7 +24,6 @@ class Settings(BaseModel):
     transport:Literal['tls','tcp']='tls'
     @model_validator(mode='after')
     def validate_policy(self):
-        if self.retention_days and self.retention_days<184:raise ValueError('Retention must be zero or at least 184 days')
         self.host=self.host.strip()
         if self.enabled and not self.host:raise ValueError('Syslog host required')
         if self.host:

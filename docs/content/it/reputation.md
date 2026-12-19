@@ -1,6 +1,6 @@
-# Reputazione mittenti
+# Antispam
 
-Percorso: Amministrazione → Reputazione mittenti. Solo admin. Classificatore locale, non DNSBL, SPF/DKIM o verifica giuridica del mittente PEC. Indirizzi e domini normalizzati senza distinzione maiuscole, massimo 500 voci per lista; niente wildcard o pattern arbitrari. L'allow prevale sul block anche se l'allow è il dominio e block è indirizzo.
+Percorso: Amministrazione → Antispam. Solo admin. Classificatore locale, non DNSBL, SPF/DKIM o verifica giuridica del mittente PEC. Indirizzi e domini normalizzati senza distinzione maiuscole, massimo 500 voci per lista; niente wildcard o pattern arbitrari. L'allow prevale sul block anche se l'allow è il dominio e block è indirizzo.
 
 1. Lascia disabilitato inizialmente. Inserisci esempi sintetici: allow `ufficio@example.invalid`, block `other.example.invalid`. Evita domini interi se includono mittenti legittimi.
 2. Usa Test mittente con valori non salvati; verifica decisione allow/block/neutral/invalid. Il test non modifica messaggi e non contatta provider. Salva solo dopo revisione.

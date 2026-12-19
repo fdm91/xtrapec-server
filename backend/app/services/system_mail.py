@@ -9,11 +9,50 @@ import smtplib
 import ssl
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
-from sqlalchemy import select
+from contextlib import contextmanager
+from sqlalchemy import select, text, update
 from app.models import EmailOutbox, Mailbox, Message, MailboxEmailPreference, UserEmailPreference, SystemMailSettings, User
 from app.security import decrypt_secret
 
 log = logging.getLogger('xtrapec.system_mail')
+MAIL_POLICY_LOCK = 0x585452414D41494C
+
+
+def policy_lock(db, *, exclusive=False):
+    if db.get_bind().dialect.name == 'postgresql':
+        fn = 'pg_advisory_xact_lock' if exclusive else 'pg_advisory_xact_lock_shared'
+        db.execute(text(f'SELECT {fn}(:key)'), {'key': MAIL_POLICY_LOCK})
+
+
+def current_config(db):
+    return db.scalar(select(SystemMailSettings).where(SystemMailSettings.id == 1)
+                     .execution_options(populate_existing=True))
+
+
+def suppress_pending(db):
+    # Keep the event identity and delivery history; clear obsolete payloads.
+    db.execute(update(EmailOutbox).where(EmailOutbox.kind!='retention_paused', EmailOutbox.status.in_(('pending', 'retry')))
+               .values(status='suppressed', body='').execution_options(synchronize_session='fetch'))
+
+
+@contextmanager
+def delivery_guard(db):
+    # The physical connection owns the lock across the durable SMTP claim/commit.
+    # A configuration edit waits only for the current bounded send, never a queue.
+    bind = db.get_bind()
+    if bind.dialect.name != 'postgresql':
+        yield True
+        return
+    with (bind.engine if hasattr(bind, 'engine') else bind).connect() as conn:
+        acquired = bool(conn.scalar(text('SELECT pg_try_advisory_lock_shared(:key)'), {'key': MAIL_POLICY_LOCK}))
+        conn.commit()
+        try:
+            yield acquired
+        finally:
+            if acquired and not conn.invalidated:
+                conn.execute(text('SELECT pg_advisory_unlock_shared(:key)'), {'key': MAIL_POLICY_LOCK})
+                conn.commit()
+
 
 
 def config_safe(config):
@@ -127,6 +166,10 @@ def is_email_allowed(db, user, box, kind, *, message=None):
 
 
 def enqueue(db, *, key, address, subject, body, kind, user_id=None, mailbox_id=None, message_id=None):
+    policy_lock(db)
+    config = current_config(db)
+    if not config or not config.enabled:
+        return False
     # DB uniqueness provides a second barrier to duplicate emails.
     if db.scalar(select(EmailOutbox.id).where(EmailOutbox.dedupe_key == key)):
         return False
@@ -148,17 +191,33 @@ def enqueue_notification(db, user: User, box, kind, notification):
 
 
 def process_outbox(db, *, limit=20):
+    sent = 0
+    for _ in range(max(0, min(limit, 100))):
+        with delivery_guard(db) as acquired:
+            if not acquired:
+                break
+            processed, delivered = _process_one(db)
+        sent += delivered
+        if not processed:
+            break
+    return sent
+
+
+def _process_one(db):
     # Remove expired or revoked recovery payloads even when delivery is disabled.
     from sqlalchemy import update
     from app.models import LoginChallenge
     valid_keys=select(LoginChallenge.id).where(LoginChallenge.purpose.in_(("password_recovery","mfa_recovery","email_login")),LoginChallenge.expires_at>datetime.now(timezone.utc),LoginChallenge.attempts<5)
     db.execute(update(EmailOutbox).where(EmailOutbox.kind.in_(("password_recovery","mfa_recovery","email_login")),EmailOutbox.status=="pending",~EmailOutbox.dedupe_key.in_(select("recovery:"+LoginChallenge.id).where(LoginChallenge.id.in_(valid_keys)))).values(status="suppressed",body="").execution_options(synchronize_session="fetch"))
     db.commit()
-    config = db.get(SystemMailSettings, 1)
+    config = current_config(db)
     if not config or not config.enabled:
-        return 0
+        suppress_pending(db)
+        db.commit()
+        return False, 0
     pending = db.scalars(select(EmailOutbox).where(EmailOutbox.status == 'pending')
-                         .order_by(EmailOutbox.created_at, EmailOutbox.id).limit(limit)).all()
+                         .order_by(EmailOutbox.created_at, EmailOutbox.id).limit(1)
+                         .with_for_update(skip_locked=True).execution_options(populate_existing=True)).all()
     sent = 0
     for item in pending:
         user = db.get(User, item.user_id) if item.user_id else None
@@ -181,7 +240,7 @@ def process_outbox(db, *, limit=20):
             allowed = bool(user and user.active and not user.admin_disabled and user.role=='admin'
                            and user.email == item.to_address and item.mailbox_id is None and item.message_id is None
                            and config.send_sync_errors and user_email_choices(db,user)['sync_errors'])
-        elif item.kind in ('security_login','backup_failure','audit_integrity_alert','initial_sync_report'):
+        elif item.kind in ('retention_paused','security_login','backup_failure','audit_integrity_alert','initial_sync_report'):
             allowed = bool(user and user.active and not user.admin_disabled and user.email == item.to_address
                            and item.mailbox_id is None and item.message_id is None
                            and (item.kind=='security_login' or user.role=='admin'))
@@ -213,4 +272,6 @@ def process_outbox(db, *, limit=20):
             item.error_type = type(exc).__name__[:100]
             log.warning('System email not confirmed: id=%s error=%s', item.id, type(exc).__name__)
         db.commit()
-    return sent
+    if not pending:
+        db.commit()
+    return bool(pending), sent

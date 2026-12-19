@@ -66,7 +66,7 @@ def ingest(db,root,sha,mailbox_id,mapping,apply=False):
         p=checked(root,('pst-'+sha)+'/eml/'+rel)
         with p.open('rb') as f:raw=f.read(get_settings().max_message_bytes+1)
         if len(raw)!=entry['size'] or hashlib.sha256(raw).hexdigest()!=entry['sha256']:raise ValueError('EML changed')
-        parsed=parse_email(raw);stats['verified']+=1
+        parsed=parse_email(raw);parsed['transport_state']='unknown';stats['verified']+=1
         if not apply:continue
         existing=db.scalar(select(Message.id).where(Message.mailbox_id==mailbox_id,Message.direction==direction,Message.eml_sha256==entry['sha256']).limit(1))
         if not existing:

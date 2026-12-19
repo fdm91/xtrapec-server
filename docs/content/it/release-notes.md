@@ -1,5 +1,24 @@
 # 1.0.0 — prima stable in preparazione
 
+## Candidata 1.1.0 — non pubblicata
+
+In **Amministrazione → Antispam**, abilita il filtro e il punteggio. La soglia iniziale è 6. Per l'indirizzo originale scegli **Indirizzo del mittente** nelle regole. In **Amministrazione → Gateway push Android** configura l'origine HTTPS e il client Firebase, poi verifica il gateway. La cancellazione dal provider è sospesa se manca il monitoraggio disco, la misura è scaduta o l'uso supera il 95%.
+
+Schema `041_admin_controls` (da 038): eseguire backup verificato e prova di ripristino isolata prima di migrare. Discussioni Enterprise su PEC in arrivo: anche utenti in sola lettura possono commentare le PEC accessibili, senza altri permessi. Testo cifrato, paginazione cronologica; i rifiuti storici derivano dall'audit finché conservato e mantengono le autorizzazioni della motivazione. Risposta singola/a tutti e inoltro hanno eventi SMTP distinti; l'identificatore operazione collega gli eventi senza esporre destinatari.
+
+Il nuovo indicatore distingue posta ordinaria, trasporto anomalo, busta PEC riconosciuta e dati non classificati. Non costituisce prova di autenticità. I messaggi storici restano non classificati fino alla lettura del dettaglio o elaborazione locale verificata; `python -m app.cli.classify_transport --limit 100` è un comando candidato da eseguire in manutenzione, con paginazione `--after` usando il cursore restituito e nessuna modifica a EML o provider. Le liste consentite prevalgono sul blocco; un amministratore può aggiungere/rimuovere un singolo mittente di posta ordinaria a livello istanza, senza cancellazione o apprendimento globale implicito.
+
+Nella lista PEC, il contatore Discussione interna indica i commenti altrui da leggere e apre la conversazione sul primo commento non letto. Per scrivere dalla lista usa Azioni → Aggiungi commento. Lo scudo verde identifica una busta PEC riconosciuta, quello rosso la posta ordinaria. Il colore indica il tipo di messaggio e non attesta la validità della firma. I trasporti anomali e i dati insufficienti mantengono un avviso testuale. Da Posta inviata, Rispondi e Rispondi a tutti partono dai destinatari originali e richiedono il permesso di invio. Le liste locali si configurano in Amministrazione → Antispam. La lettura non impedisce la correzione IMAP. Messaggi con collegamenti o modifiche operative richiedono una verifica manuale.
+
+IMAP: cambio connessione o riattivazione richiedono LIST autenticato; le bozze remote rimangono escluse (non sono bozze locali), spam/cestino/cartelle ambigue esclusi per impostazione iniziale. I namespace con snapshot non possono essere ripuntati automaticamente.
+
+Gateway Android: configurazione volontaria di deployment, senza fallback centrale. Variabili `MOBILE_PUSH_GATEWAY_ENABLED=false`, `MOBILE_PUSH_GATEWAY_URL` (origine HTTPS verificabile), `MOBILE_PUSH_GATEWAY_PROJECT`, `MOBILE_PUSH_GATEWAY_APP_ID`, `MOBILE_PUSH_GATEWAY_CLIENT_API_KEY` (configurazione client Firebase con restrizioni, mai credenziali service account). L'API autenticata restituisce configurazione solo se pronta e coerente. Il salvataggio in Amministrazione prevale sulle variabili di ambiente per API e worker. I vecchi grant non vengono riutilizzati su configurazioni differenti. Lasciare disabilitato finché non qualificati APK firmato, progetti indipendenti, gateway e immagini. Il gateway rimane esterno allo stack predefinito. Il payload provider è generico; l'app deve verificare sessione/ACL e consenso prima del preview privato.
+
+Nginx candidato: 1.30.9, aggiornamento immagine da verificare con Trivy, SBOM, licenze e regressioni. Per generare il kit remoto prima di calcolare i checksum: `python release/publisher/remote_portainer.py local-installation.zip --installation-zip candidate-installation.zip`. Non alterare gli ZIP 1.0.0 pubblicati. Solo il web può pubblicare la porta privata; limitare via firewall Docker l'accesso al reverse proxy fidato, terminare TLS sul proxy.
+
+Tutte le modifiche sono candidate: nessun rilascio, deploy o collaudo provider/Android implicito.
+
+
 **Stato: candidata privata, non pubblicata.** Linux AMD64, PostgreSQL 17, schema `038_provider_retention`. Il codice funzionale deriva dalla candidata 0.8.3; la 1.0.0 richiede nuova qualificazione legata al commit e alle immagini esatte.
 
 Correzione finale dell'interfaccia: versione 1.0.0 nel footer condiviso, in italiano e inglese, e collegamento Developed by FDM91 al profilo GitHub ufficiale. Nessuna modifica alle API, ai permessi, al database o alle dipendenze; qualificazione differenziale della nuova immagine web e identità del commit ancora obbligatorie.
