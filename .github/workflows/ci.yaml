@@ -172,6 +172,7 @@ jobs:
         env:
           DATABASE_URL: 'sqlite+pysqlite:///:memory:'
           PYTHONPATH: backend
+          APP_ENCRYPTION_KEY: 'YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE='
           XTRAPEC_TEST_PG_URL: postgresql+psycopg://xtrapec:ci-test-only@localhost:5432/xtrapec
         run: python -m pytest -q backend/tests/test_postgres_locks_030b24.py
   frontend:
