@@ -5,6 +5,8 @@
 Changes on the release branch; acceptance, image qualification and publication are pending.
 Modifiche sul branch di lavoro; collaudo, qualificazione immagini e pubblicazione ancora da effettuare.
 
+- Discussioni con contatori personali, risposte da Inviate, scudi per tipo di posta, indirizzo originale nelle regole, antispam a punteggio, configurazione push Android e blocco della retention con disco a rischio.
+- Per-user discussion counters, Sent replies, mail-type shields, original address rules, spam scoring, Android gateway settings and disk safeguards for provider retention.
 - Audit retention accepts administrator-defined durations from 1 to 36500 days, or 0 for no automatic expiry (#51).
 - Disabled platform email suppresses pending legacy notifications and prevents historical replay while retaining independent in-app alerts (#53).
 - Improved toast contrast and focus visibility (#46).

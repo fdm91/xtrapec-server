@@ -59,6 +59,7 @@ def require_session(db,request,user):
 
 
 @router.get('/push-status')
+@relay.configured
 def push_status(request:Request,response:Response,user:User=Depends(current_user),db:OrmSession=Depends(get_db)):
     require_session(db,request,user)
     db.rollback()  # Release the session read transaction before checking readiness.
@@ -71,6 +72,7 @@ def push_status(request:Request,response:Response,user:User=Depends(current_user
 
 
 @router.get('/notification-previews')
+@relay.configured
 def notification_previews(request: Request, response: Response,
                           user: User = Depends(current_user), db: OrmSession = Depends(get_db)):
     """Fetch recent authorized new-mail previews for this authenticated device.
@@ -143,6 +145,7 @@ async def grant_input(request:Request):
 
 
 @router.put('/devices/current')
+@relay.configured
 def register(request:Request,user:User=Depends(current_user),db:OrmSession=Depends(get_db),
              credentials=Depends(grant_input)):
     session=require_session(db,request,user)

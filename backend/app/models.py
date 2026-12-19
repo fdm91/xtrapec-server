@@ -902,6 +902,8 @@ class ClientIPSettings(Base):
 class PlatformExtras(Base):
     __tablename__='platform_extras'
     id: Mapped[int] = mapped_column(Integer,primary_key=True)
+    spam_policy: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    android_gateway: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     reputation_enabled: Mapped[bool] = mapped_column(Boolean,default=False,nullable=False)
     reputation_allow: Mapped[list] = mapped_column(JSON,default=list,nullable=False)
     reputation_block: Mapped[list] = mapped_column(JSON,default=list,nullable=False)

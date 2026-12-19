@@ -10,6 +10,10 @@
 
 ## Italiano
 
+**Candidata 1.1.0** · [Novità e aggiornamento](RELEASE_NOTES_1.1.0.md)
+
+In **Amministrazione → Antispam**, abilita il filtro e il punteggio. La soglia iniziale è 6. Per l'indirizzo originale scegli **Indirizzo del mittente** nelle regole. In **Amministrazione → Gateway push Android** configura l'origine HTTPS e il client Firebase, poi verifica il gateway. La cancellazione dal provider è sospesa se manca il monitoraggio disco, la misura è scaduta o l'uso supera il 95%. [Guida operativa](docs/ADMIN_1.1.0.md).
+
 **xtraPEC è un software open source e self-hosted per gestire la posta elettronica certificata (PEC) da un'unica interfaccia.** Si installa sulla propria infrastruttura e si collega alle caselle già fornite dai gestori PEC tramite IMAP e SMTP: non richiede la creazione di un nuovo indirizzo PEC.
 
 La prima versione stabile, [1.0.0](https://github.com/fdm91/xtrapec-server/releases/tag/v1.0.0), è stata pubblicata il 15 dicembre 2026 per Linux amd64. Il codice in `develop` può differire dalla release pubblicata: per installare il software usare sempre gli artefatti della versione scelta, non i template di sviluppo.
@@ -33,7 +37,7 @@ La modalità viene scelta durante la configurazione iniziale. Non cambiare modal
 | Dati e ripristino | Cifratura applicativa di dati sensibili ed EML, indici ciechi, backup selettivi e completi, destinazioni locali/NAS e remote supportate, ripristino isolato. |
 | Interfaccia | Italiano e inglese, temi chiaro/scuro/sistema, layout responsive e PWA. |
 
-Le funzionalità dipendono dalla modalità, dai permessi e dalle integrazioni configurate. La PWA non è un archivio offline. Il client Android ha un ciclo di distribuzione indipendente: **il push nativo Android non è disponibile nella 1.0.0**. Il gateway opzionale self-hosted è pianificato per una versione successiva; non è necessario installarlo per usare il server. Web Push browser, email e notifiche interne restano disponibili secondo configurazione.
+Le funzionalità dipendono dalla modalità, dai permessi e dalle integrazioni configurate. La PWA non è un archivio offline. Il client Android ha un ciclo di distribuzione indipendente: **il push nativo Android non è disponibile nella 1.0.0**. La candidata 1.1.0 include la configurazione del gateway self-hosted opzionale. Non è necessario installarlo per usare il server. Web Push browser, email e notifiche interne restano disponibili secondo configurazione.
 
 ### Immagini e versioni
 
@@ -90,6 +94,10 @@ I contributi sono benvenuti; leggi [AGENTS.md](AGENTS.md) e le policy pertinenti
 
 ## English
 
+**1.1.0 candidate** · [Changes and upgrade](RELEASE_NOTES_1.1.0.md#english)
+
+Enable filtering and scoring under **Administration → Spam filtering**. The initial threshold is 6. Choose **Sender email address** to match the original address in rules. Set the HTTPS origin and Firebase client under **Administration → Android push gateway**, then check readiness. Provider deletion pauses when disk monitoring is absent, stale or above 95% usage. [Operations guide](docs/ADMIN_1.1.0.md#english).
+
 **xtraPEC is open-source, self-hosted software for managing certified email (PEC) from a single interface.** Install it on your own infrastructure and connect existing PEC mailboxes over IMAP and SMTP; no new PEC address is required.
 
 The first stable release, [1.0.0](https://github.com/fdm91/xtrapec-server/releases/tag/v1.0.0), was published on 15 December 2026 for Linux amd64. The `develop` branch may differ from the published version. Always install from the selected release artifacts, not development templates.
@@ -113,7 +121,7 @@ Choose the mode during initial setup. Do not convert an existing database simply
 | Data and recovery | Application encryption for sensitive data and EML files, blind indexes, selective/full backups, supported local/NAS and remote targets, isolated restore. |
 | Interface | Italian/English, light/dark/system themes, responsive layout and PWA. |
 
-Features depend on mode, permissions and configured integrations. The PWA is not an offline archive. The Android client has an independent release cycle: **native Android push is unavailable in 1.0.0**. An optional self-hosted gateway is planned for a later version and is not required to run the server. Browser Web Push, email and in-app notifications remain separate.
+Features depend on mode, permissions and configured integrations. The PWA is not an offline archive. The Android client has an independent release cycle: **native Android push is unavailable in 1.0.0**. The 1.1.0 candidate supports optional self-hosted gateway configuration. Browser Web Push, email and in-app notifications remain separate.
 
 ### Images and versions
 

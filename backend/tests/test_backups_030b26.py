@@ -27,7 +27,7 @@ def new_db(path):
     @event.listens_for(e,'connect')
     def fk(conn,_):conn.execute('PRAGMA foreign_keys=ON')
     Base.metadata.create_all(e)
-    with e.begin() as c:c.exec_driver_sql('CREATE TABLE alembic_version (version_num varchar(32) NOT NULL)');c.exec_driver_sql("INSERT INTO alembic_version VALUES ('040_discussion_reads')")
+    with e.begin() as c:c.exec_driver_sql('CREATE TABLE alembic_version (version_num varchar(32) NOT NULL)');c.exec_driver_sql("INSERT INTO alembic_version VALUES ('041_admin_controls')")
     return e
 
 

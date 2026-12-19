@@ -63,22 +63,56 @@ def validated_origin(value):
     return 'https://' + ('[' + host + ']' if ':' in host else host) + (':' + str(port) if port != 443 else '')
 
 
+from contextvars import ContextVar
+from functools import wraps
+from inspect import signature
+
+_override = ContextVar('android_gateway', default=None)
+
+
+def configured(fn):
+    """Pin one database configuration through grant verification and delivery."""
+    params = signature(fn)
+
+    @wraps(fn)
+    def wrapped(*args, **kwargs):
+        from app.models import PlatformExtras
+        from sqlalchemy import select
+        db = params.bind(*args, **kwargs).arguments['db']
+        value = db.scalar(select(PlatformExtras.android_gateway).where(PlatformExtras.id == 1))
+        token = _override.set(value)
+        try:
+            return fn(*args, **kwargs)
+        finally:
+            _override.reset(token)
+    return wrapped
+
+
 def configuration():
     if ORIGIN is not None:  # In-process synthetic protocol tests only.
         return {'gateway_url': validated_origin(ORIGIN)}
+    override = _override.get()
+    if override is not None:
+        return gateway_config(**override)
     cfg = get_settings()
-    if not cfg.mobile_push_gateway_enabled:
+    return gateway_config(cfg.mobile_push_gateway_enabled, cfg.mobile_push_gateway_url,
+                          cfg.mobile_push_gateway_project, cfg.mobile_push_gateway_app_id,
+                          cfg.mobile_push_gateway_client_api_key)
+
+
+def gateway_config(enabled, gateway_url, project_id, app_id, client_api_key):
+    if not enabled:
         return None
     try:
-        origin = validated_origin(cfg.mobile_push_gateway_url)
+        origin = validated_origin(gateway_url)
     except ValueError:
         return None
-    if not re.fullmatch(r'[a-z][a-z0-9-]{4,28}[a-z0-9]', cfg.mobile_push_gateway_project) or not re.fullmatch(r'1:[0-9]{5,24}:android:[a-f0-9]{8,64}', cfg.mobile_push_gateway_app_id):
+    if not re.fullmatch(r'[a-z][a-z0-9-]{4,28}[a-z0-9]', project_id) or not re.fullmatch(r'1:[0-9]{5,24}:android:[a-f0-9]{8,64}', app_id):
         return None
-    if not re.fullmatch(r'[A-Za-z0-9_-]{20,128}', cfg.mobile_push_gateway_client_api_key):
+    if not re.fullmatch(r'[A-Za-z0-9_-]{20,128}', client_api_key):
         return None
-    return {'gateway_url': origin, 'provider': 'fcm', 'project_id': cfg.mobile_push_gateway_project,
-            'app_id': cfg.mobile_push_gateway_app_id, 'client_api_key': cfg.mobile_push_gateway_client_api_key}
+    return {'gateway_url': origin, 'provider': 'fcm', 'project_id': project_id,
+            'app_id': app_id, 'client_api_key': client_api_key}
 
 
 def identity():

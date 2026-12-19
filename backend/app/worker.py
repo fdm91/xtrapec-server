@@ -66,6 +66,14 @@ def _sync_one(box_id, now):
 def _imap_cycle(now):
     errors=0
     with SessionLocal() as db:
+        try:
+            from app.services.host_storage import monitor_retention
+            monitor_retention(db, get_settings())
+        except Exception:
+            db.rollback()
+            log.exception('Retention monitor failed')
+            errors += 1
+    with SessionLocal() as db:
         ids=list(db.scalars(select(Mailbox.id).where(Mailbox.active.is_(True)).order_by(Mailbox.name)))
         concurrency=get_settings().worker_imap_concurrency if db.bind.dialect.name=='postgresql' else 1
     if concurrency>1 and ids:

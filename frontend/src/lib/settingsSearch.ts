@@ -72,6 +72,11 @@ export const searchSections:SearchSection[] = [
   },
   {
     "page": "admin",
+    "section": "Gateway push Android",
+    "labels": []
+  },
+  {
+    "page": "admin",
     "section": "Antispam",
     "labels": []
   },

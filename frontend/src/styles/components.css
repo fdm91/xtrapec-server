@@ -645,4 +645,4 @@ input[type=checkbox],input[type=radio] {width:18px;height:18px;min-height:18px;f
 .ui-discussion-entry[data-discussion-highlight] {outline:2px solid var(--ui-primary);outline-offset:2px;}
 .ui-discussion-entry small,.ui-discussion-entry time {display:block;font-size:var(--ui-font-sm);}
 .ui-message-status {color:var(--ui-status-negative);}
-.ui-message-status[data-verified] {color:var(--ui-status-positive);}
+.ui-message-status[data-pec] {color:var(--ui-status-positive);}

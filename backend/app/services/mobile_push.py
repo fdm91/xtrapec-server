@@ -31,6 +31,7 @@ def device_allowed(db, device, user, box, kind, message, now):
     return authorized(db,device,user,box,message,kind)
 
 
+@relay.configured
 def eligible_devices(db,user,box,kind,message):
     if not relay.enabled():
         return []
@@ -41,6 +42,7 @@ def eligible_devices(db,user,box,kind,message):
     return [d for d in devices if device_allowed(db,d,user,box,kind,message,now)]
 
 
+@relay.configured
 def enqueue_mobile_push(db, notification, devices):
     if not relay.enabled():
         return
@@ -48,6 +50,7 @@ def enqueue_mobile_push(db, notification, devices):
         db.add(MobilePushJob(device_id=device.id,notification_id=notification.id))
 
 
+@relay.configured
 def process_mobile_push(db, limit=1):
     """Only the existing coordinator/combined worker invokes this.
     PostgreSQL SKIP LOCKED claims are committed before I/O. No blind resend.

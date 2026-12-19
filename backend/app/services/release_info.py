@@ -11,10 +11,10 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, build_opener, HTTPRedirectHandler, ProxyHandler
 from app.config import get_settings
 
-VERSION = '1.0.0'
+VERSION = '1.1.0'
 NOTES = {
-    'it': ['Modalità Personal semplificata ed Enterprise con autorizzazioni per casella.', 'Motivi Aurora, Bubbles, Eclipse e Nessun motivo; temi chiaro, scuro e sistema.', 'Sincronizzazione IMAP, archivio PEC originale, ricevute, composizione e bozze.', 'MFA, passkey browser e integrazione Android compatibile con il gateway ufficiale.', 'Notifiche email localizzate e API autenticata per le anteprime Android; il client deve supportarle.', 'Retention e ripristino sul provider: opt-in, disattivati per impostazione predefinita e subordinati ai prerequisiti di recupero.'],
-    'en': ['Simplified Personal mode and Enterprise mailbox permissions.', 'Aurora, Bubbles, Eclipse and no motif; light, dark and system themes.', 'IMAP synchronization, original PEC archive, receipts, composition and drafts.', 'MFA, browser passkeys and Android integration with the compatible official gateway.', 'Localized email notifications and an authenticated Android preview API; requires client support.', 'Provider retention and restore: opt-in, disabled by default and subject to recovery prerequisites.'],
+    'it': ['Discussioni interne Enterprise con contatori personali e accesso dalla lista.', 'Scudi per distinguere PEC e posta ordinaria. Regole per indirizzo del mittente originale.', 'Antispam con punteggio, DNSBL e Rspamd opzionali. Gateway push Android configurabile.', 'Cancellazioni sul provider sospese senza monitoraggio affidabile o con disco oltre il 95%.'],
+    'en': ['Enterprise discussions with personal unread counts and access from the list.', 'Shields for PEC and ordinary mail. Rules for the original sender address.', 'Spam scoring with optional DNSBL and Rspamd. Configurable Android push gateway.', 'Provider deletion pauses without reliable monitoring or above 95% disk usage.'],
 }
 REPOSITORIES = ('xtrapec-api', 'xtrapec-web')
 TAG = re.compile(r'^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(alpha|beta|rc)\.(0|[1-9]\d*))?$')
@@ -149,7 +149,7 @@ def checked_release(namespace,installed,arch,channel):
         result['release_url']=f'https://github.com/fdm91/xtrapec-server/releases/tag/v{target}'
         result['dockerhub_url']=f'https://hub.docker.com/r/{namespace}/xtrapec-api/tags'
         try:
-            result['upgrade']=plan(get_manifest(target),installed,target,arch,namespace,result['digests'],{'1.1.0':'040_discussion_reads','1.0.0':'038_provider_retention','0.8.3':'037_mobile_push','0.8.2':'036_rule_run_reports'}.get(installed,'024_storage_monitor'))
+            result['upgrade']=plan(get_manifest(target),installed,target,arch,namespace,result['digests'],{'1.1.0':'041_admin_controls','1.0.0':'038_provider_retention','0.8.3':'037_mobile_push','0.8.2':'036_rule_run_reports'}.get(installed,'024_storage_monitor'))
         except (HTTPError,URLError,OSError,ValueError,TypeError,KeyError,AttributeError):
             result['upgrade']={'state':'unverified','steps':[]}
     return result

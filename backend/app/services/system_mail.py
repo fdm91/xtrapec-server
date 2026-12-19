@@ -31,7 +31,7 @@ def current_config(db):
 
 def suppress_pending(db):
     # Keep the event identity and delivery history; clear obsolete payloads.
-    db.execute(update(EmailOutbox).where(EmailOutbox.status.in_(('pending', 'retry')))
+    db.execute(update(EmailOutbox).where(EmailOutbox.kind!='retention_paused', EmailOutbox.status.in_(('pending', 'retry')))
                .values(status='suppressed', body='').execution_options(synchronize_session='fetch'))
 
 
@@ -240,7 +240,7 @@ def _process_one(db):
             allowed = bool(user and user.active and not user.admin_disabled and user.role=='admin'
                            and user.email == item.to_address and item.mailbox_id is None and item.message_id is None
                            and config.send_sync_errors and user_email_choices(db,user)['sync_errors'])
-        elif item.kind in ('security_login','backup_failure','audit_integrity_alert','initial_sync_report'):
+        elif item.kind in ('retention_paused','security_login','backup_failure','audit_integrity_alert','initial_sync_report'):
             allowed = bool(user and user.active and not user.admin_disabled and user.email == item.to_address
                            and item.mailbox_id is None and item.message_id is None
                            and (item.kind=='security_login' or user.role=='admin'))

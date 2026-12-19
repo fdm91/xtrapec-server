@@ -64,7 +64,7 @@ def test_invalid_comment_and_reply_mode():
         assert cls(**fields,reply_message_id='synthetic',reply_mode='reply_all').reply_mode=='reply_all'
         assert cls(**fields).reply_mode is None
         with pytest.raises(ValueError):cls(**fields,reply_mode='reply_all')
-    assert SCHEMA=='040_discussion_reads' and '038_provider_retention' in READABLE_SCHEMAS
+    assert SCHEMA=='041_admin_controls' and '038_provider_retention' in READABLE_SCHEMAS
     assert legacy_defaults('messages','038_provider_retention')['transport_state']=='unknown'
     assert legacy_defaults('drafts','038_provider_retention')['reply_mode'] is None
 

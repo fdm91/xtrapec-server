@@ -27,7 +27,7 @@ import { MailboxFolderPanel } from './components/MailboxFolderPanel'
 import { MailboxArchivePanel } from './components/MailboxArchivePanel'
 import { ProviderRetentionPanel } from './components/ProviderRetentionPanel'
 import { ImapFolderDiscovery, type FolderMap } from './components/ImapFolderDiscovery'
-import { PlatformExtrasAdmin } from './components/PlatformExtrasAdmin'
+import { PlatformExtrasAdmin, AndroidGatewayAdmin } from './components/PlatformExtrasAdmin'
 import { ClientIPAdmin } from './components/ClientIPAdmin'
 import { SystemMailAdmin } from './components/SystemMailAdmin'
 import { BulkCampaignSettings } from './components/BulkCampaignSettings'
@@ -96,15 +96,14 @@ function StateTag({ value }: { value: string | null }) {
 function TransportTag({item}:{item:Message}) {
   const tr=useI18n()
   if(item.direction!=='inbound'||item.is_receipt)return null
-  if (item.transport_state === 'verified' || item.transport_state === 'recognized_unverified') {
-    const verified = item.transport_state === 'verified'
-    const label = tr(verified ? 'PEC verificata' : 'PEC non verificata')
-    return <span className="tag ui-message-status" data-verified={verified || undefined} title={label} aria-label={label} role="img">
-      {verified ? <ShieldCheck size={16} aria-hidden="true"/> : <ShieldAlert size={16} aria-hidden="true"/>}
-    </span>
+  const pec = item.transport_state === 'verified' || item.transport_state === 'recognized_unverified'
+  if (!pec && item.transport_state !== 'ordinary') {
+    return <span className="tag">{tr(item.transport_state === 'anomalous' ? 'Trasporto anomalo' : 'Trasporto non classificato')}</span>
   }
-  const label = item.transport_state === 'ordinary' ? 'Posta non PEC' : item.transport_state === 'anomalous' ? 'Trasporto anomalo' : 'Trasporto non classificato'
-  return <span className="tag">{tr(label)}</span>
+  const label = pec ? tr('Posta elettronica certificata') : tr('Posta ordinaria')
+  return <span className="tag ui-message-status" data-pec={pec || undefined} title={label} aria-label={label} role="img">
+    {pec ? <ShieldCheck size={16} aria-hidden="true"/> : <ShieldAlert size={16} aria-hidden="true"/>}
+  </span>
 }
 
 function ReplyLock({item}:{item:Message}) {
@@ -1218,7 +1217,7 @@ export function App() {
         {page === 'integrations' && user.role === 'admin'&&user.installation_mode!=='private' && <IntegrationsPage boxes={boxes} notify={notify}/>}
         {page === 'mailboxes' && <MailboxesPage boxes={allBoxes} summary={mailboxSummary} user={user} onChanged={()=>{void loadBoxes();void loadDashboard()}} notify={notify} openInbox={id=>{if(workspaceBoxes.some(b=>b.id===id))navigate('inbox',{mailboxId:id});else notify(tr('Casella nascosta: riattiva la visibilità nelle preferenze della casella.'))}} />}
         {page === 'users' && user.role === 'admin' && <UsersAdminPage openAudit={openAudit} notify={notify} self={user} boxes={allBoxes} onChanged={()=>void loadBoxes()}/>}
-        {page === 'admin' && user.role==='admin' && <div className="page-stack ui-section-stack"><div className="page-heading"><UiPageTitle page="admin"/><p>{tr('Configurazioni globali della piattaforma.')}</p></div><OperationsAdmin notify={notify}/><UiDisclosure title={tr('Backup e ripristino')}><BackupAdmin notify={notify}/></UiDisclosure><UiDisclosure title={tr('Registro log e syslog')}><LogPolicyAdmin notify={notify}/></UiDisclosure>{user.installation_mode!=='private'&&<UiDisclosure title={tr('Configurazione LDAP')}><IdentityAdmin users={[]} mailboxes={[]} notify={notify} mode="ldap"/></UiDisclosure>}<UiDisclosure title={tr('Permessi composizione')}><CompositionAdmin boxes={boxes} notify={notify} onSaved={refresh} privateMode={user.installation_mode==='private'}/></UiDisclosure><UiDisclosure title={tr('SMTP e notifiche')}><SystemMailAdmin notify={notify}/></UiDisclosure><UiDisclosure title={tr('Notifiche Web Push')}><BrowserPushAdmin notify={notify}/></UiDisclosure>{user.installation_mode!=='private'&&<UiDisclosure title={tr('Invii massivi')}><BulkCampaignSettings notify={notify}/></UiDisclosure>}<UiDisclosure title={tr('Indirizzo IP client')}><ClientIPAdmin notify={notify}/></UiDisclosure><UiDisclosure title={tr('Antispam')}><PlatformExtrasAdmin notify={notify}/></UiDisclosure><UiDisclosure title={tr('Durata delle sessioni')}><SessionPolicyAdmin notify={notify}/></UiDisclosure><UiDisclosure title={tr('Policy password')}><PasswordPolicyAdmin notify={notify}/></UiDisclosure><UiDisclosure title={tr('Policy autenticazione forte')}><StrongAuthAdmin privateMode={user.installation_mode==='private'} notify={notify}/></UiDisclosure><UiDisclosure title={tr('Quote e spazio caselle PEC')}><MailboxQuotaDashboard notify={notify}/></UiDisclosure></div>}
+        {page === 'admin' && user.role==='admin' && <div className="page-stack ui-section-stack"><div className="page-heading"><UiPageTitle page="admin"/><p>{tr('Configurazioni globali della piattaforma.')}</p></div><OperationsAdmin notify={notify}/><UiDisclosure title={tr('Backup e ripristino')}><BackupAdmin notify={notify}/></UiDisclosure><UiDisclosure title={tr('Registro log e syslog')}><LogPolicyAdmin notify={notify}/></UiDisclosure>{user.installation_mode!=='private'&&<UiDisclosure title={tr('Configurazione LDAP')}><IdentityAdmin users={[]} mailboxes={[]} notify={notify} mode="ldap"/></UiDisclosure>}<UiDisclosure title={tr('Permessi composizione')}><CompositionAdmin boxes={boxes} notify={notify} onSaved={refresh} privateMode={user.installation_mode==='private'}/></UiDisclosure><UiDisclosure title={tr('SMTP e notifiche')}><SystemMailAdmin notify={notify}/></UiDisclosure><UiDisclosure title={tr('Notifiche Web Push')}><BrowserPushAdmin notify={notify}/></UiDisclosure>{user.installation_mode!=='private'&&<UiDisclosure title={tr('Invii massivi')}><BulkCampaignSettings notify={notify}/></UiDisclosure>}<UiDisclosure title={tr('Indirizzo IP client')}><ClientIPAdmin notify={notify}/></UiDisclosure><UiDisclosure title={tr('Gateway push Android')}><AndroidGatewayAdmin notify={notify}/></UiDisclosure><UiDisclosure title={tr('Antispam')}><PlatformExtrasAdmin notify={notify}/></UiDisclosure><UiDisclosure title={tr('Durata delle sessioni')}><SessionPolicyAdmin notify={notify}/></UiDisclosure><UiDisclosure title={tr('Policy password')}><PasswordPolicyAdmin notify={notify}/></UiDisclosure><UiDisclosure title={tr('Policy autenticazione forte')}><StrongAuthAdmin privateMode={user.installation_mode==='private'} notify={notify}/></UiDisclosure><UiDisclosure title={tr('Quote e spazio caselle PEC')}><MailboxQuotaDashboard notify={notify}/></UiDisclosure></div>}
         {page === 'audit' && <AuditWorkspace key={auditKey} context={auditContext} boxes={boxes} notify={notify} isAdmin={user.role==='admin'} />}
         {!preview&&page === 'customization' && <div className="ui-section-stack"><BrandCustomization motif={cardMotif} motifReady={cardMotifReady} onMotifChanged={setCardMotif} admin={user.role==='admin'} theme={themeSettings} onThemeChanged={setThemeSettings} revision={brandRevision} onChanged={setBrandRevision} notify={notify}/>{user.role==='admin'&&<UiDisclosure title={tr('Tema e logo globali')}><BrandCustomization admin global theme={themeSettings} onThemeChanged={setThemeSettings} revision={brandRevision} onChanged={setBrandRevision} notify={notify}/></UiDisclosure>}<PersonalSignatures userId={user.id} notify={notify}/><SignatureDefaults boxes={boxes} notify={notify}/></div>}
         {!preview&&page === 'security' && <SecurityPage user={user} onUser={setUser} notify={notify} />}

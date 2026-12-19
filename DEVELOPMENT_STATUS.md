@@ -1,5 +1,11 @@
 # XtraPEC — stato di sviluppo / Development status
 
+## 1.1.0 — candidata / candidate
+
+Schema `041_admin_controls`. [Guida IT/EN](docs/ADMIN_1.1.0.md). Collaudo e pubblicazione ancora da approvare. Le funzionalità non validate restano in valutazione per la 1.2.0. I gate di sicurezza e ripristino restano obbligatori.
+
+Acceptance and publication are pending. Unvalidated features remain under consideration for 1.2.0. Security and recovery gates remain mandatory.
+
 ## 1.0.0 — interoperabilità IMAP / IMAP interoperability (2026-12-09)
 
 Correzione interoperabilità IMAP: dopo il login sono ammesse al massimo otto risposte CAPABILITY complete, tutte byte per byte identiche; risposte discordanti o malformate bloccano l'operazione. Solo il flag transitorio `\Recent`, gestito dal server, è escluso dal confronto delle prove. UID, UIDVALIDITY, data, dimensione, byte EML, flag persistenti, quota, vault e ripristino completo recente restano vincolanti. Le prove diagnostiche su Aruba e PosteCert hanno completato cancellazione e ripristino del solo EML sintetico in cartelle nuove; non costituiscono accettazione del worker o della candidata modificata. Due nuove regressioni portano il gate backend atteso a 582 PASS e sei skip esclusivamente PostgreSQL da recuperare nel laboratorio TLS. Il verificatore offline accetta anche il suffisso temporale pytest in formato ore:minuti:secondi senza cambiare conteggi o requisiti. Nessuna modifica a schema, dipendenze, API o GUI; la retention resta disattivata per default e la pubblicazione bloccata.

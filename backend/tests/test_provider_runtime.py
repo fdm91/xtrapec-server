@@ -65,7 +65,7 @@ def test_vault_verified_marker_and_mount(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize('bad',['ok','stale_restore','stale_snapshot','partial','old_schema','sha','not_ready','wrong_source','not_isolated','wrong_type'])
 def test_backup_evidence(bad):
-    groups={'mailboxes','messages','eml','audit'};schema='040_discussion_reads'
+    groups={'mailboxes','messages','eml','audit'};schema='041_admin_controls'
     source=SimpleNamespace(id='source',operation='stage',status='ready',sha256='a'*64,
         manifest={'schema':schema,'groups':list(groups),'created_at':(NOW-timedelta(hours=2)).isoformat()})
     job=SimpleNamespace(operation='restore',status='ready',source_id='source',sha256='a'*64,finished_at=NOW-timedelta(hours=1),
@@ -83,7 +83,8 @@ def test_backup_evidence(bad):
 
 
 @pytest.fixture
-def runtime(tmp_path):
+def runtime(tmp_path, monkeypatch):
+    monkeypatch.setattr('app.services.host_storage.retention_block', lambda cfg: None)
     Base=declarative_base()
     class Box(Base):
         __tablename__='mailboxes'
@@ -232,3 +233,13 @@ def test_runtime_restored_uid_conflict_not_linked(runtime):
     row=r.tick(B)
     r.db.add(models.Message(id=str(uuid4()),mailbox_id=B,uidvalidity='99',imap_uid=12,raw_path='other',size_bytes=len(RAW),eml_sha256=DIGEST,received_at=NOW));r.db.commit()
     with pytest.raises(ProviderBlocked,match='RestoredSourceChanged'):r.link(row,12)
+
+
+def test_full_disk_at_final_write_never_marks_deleted(runtime, monkeypatch):
+    r, box, provider, events, models = runtime
+    enable(r, box)
+    monkeypatch.setattr('app.services.host_storage.retention_block', lambda cfg: 'HostStorageFull')
+    r.tick(B)
+    assert 'delete_attempted' in events
+    assert writes(provider) == []
+    assert provider.messages[7] == RAW
