@@ -10,7 +10,7 @@ from app.dependencies import only_admin
 from app.models import SystemMailSettings, User, EmailOutbox
 from app.security import encrypt_secret
 from app.services.auditing import audit
-from app.services.system_mail import config_safe, send_email
+from app.services.system_mail import config_safe, send_email, current_config, policy_lock, suppress_pending
 
 router = APIRouter(prefix='/system-mail', tags=['System Mail'])
 
@@ -59,7 +59,11 @@ def get_settings(admin: User = Depends(only_admin), db: Session = Depends(get_db
 @router.put('/settings')
 def put_settings(data: MailSettingsIn, request: Request,
                  admin: User = Depends(only_admin), db: Session = Depends(get_db)):
-    config = db.get(SystemMailSettings, 1)
+    policy_lock(db, exclusive=True)
+    config = current_config(db)
+    # Clear historical backlog before the first enable, or on every disable.
+    if not data.enabled or not config or not config.enabled:
+        suppress_pending(db)
     if not config:
         config = SystemMailSettings(id=1)
         db.add(config)
@@ -85,7 +89,8 @@ def put_settings(data: MailSettingsIn, request: Request,
 
 @router.post('/test')
 def test_mail(request: Request, admin: User = Depends(only_admin), db: Session = Depends(get_db)):
-    config = db.get(SystemMailSettings, 1)
+    policy_lock(db)
+    config = current_config(db)
     if not config or not config.enabled:
         raise HTTPException(409, 'Attivare il servizio notifiche email prima del test')
     try:

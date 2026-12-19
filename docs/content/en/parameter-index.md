@@ -16,7 +16,7 @@ Inventory from this version's `settingsSearch.ts`, not every possible action. En
 | `admin` | Web Push notifications (Notifiche Web Push) | [push-settings](push-settings.md) |
 | `admin` | Bulk sends (Invii massivi) | [bulk-settings](bulk-settings.md) |
 | `admin` | Client IP address (Indirizzo IP client) | [proxy-trust](proxy-trust.md) |
-| `admin` | Sender reputation (Reputazione mittenti) | [reputation](reputation.md) |
+| `admin` | Spam filtering (Antispam) | [reputation](reputation.md) |
 | `admin` | Session duration (Durata delle sessioni) | [session-policy](session-policy.md) |
 | `admin` | Strong authentication policy (Policy autenticazione forte) | [auth](auth.md) |
 | `admin` | Mailbox quotas and space (Quote e spazio caselle PEC) | [monitoring](monitoring.md) |

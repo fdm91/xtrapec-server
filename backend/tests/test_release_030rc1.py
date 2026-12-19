@@ -54,15 +54,16 @@ def test_manifest_missing_is_not_current(monkeypatch):
     monkeypatch.setattr(release_info,'get_manifest',unavailable)
     r=release_info.checked_release('official',BASE,'amd64','latest');assert r['state']=='available' and r['upgrade']['state']=='unverified' and r['release_url']=='https://github.com/fdm91/xtrapec-server/releases/tag/v'+TARGET
 
-def test_manifest_matching_current(monkeypatch):
+def test_manifest_matching_current_and_rejects_invalid_json(monkeypatch):
     monkeypatch.setattr(release_info,'check',lambda *a,**kw:{'state':'available','latest_version':TARGET,'digests':{'api':D('a'),'web':D('b')}})
     requests=[]
+    payload=json.dumps(data()).encode('utf-8')
     class Response:
         def __enter__(self):return self
         def __exit__(self,*_):return False
         def read(self,limit):
             assert limit==262145
-            return json.dumps(data()).encode('utf-8')
+            return payload
     class Opener:
         def open(self,request,timeout):
             requests.append((request.full_url,timeout))
@@ -70,6 +71,23 @@ def test_manifest_matching_current(monkeypatch):
     monkeypatch.setattr(release_info,'build_opener',lambda *args:Opener())
     assert release_info.checked_release('official',BASE,'amd64','latest')['upgrade']['state']=='checkpoint'
     assert requests==[('https://github.com/fdm91/xtrapec-server/releases/download/v'+TARGET+'/upgrade-manifest.json',5)]
+
+    valid=payload
+    # Even otherwise valid metadata must be rejected when ambiguous or non-JSON.
+    for payload in (
+        valid.replace(b'"format": 1', b'"format": 2, "format": 1', 1),
+        valid.replace(b'"schema": "', b'"schema": "wrong", "schema": "', 1),
+        valid[:-1]+b', "unexpected": NaN}',
+        valid[:-1]+b', "unexpected": Infinity}',
+        valid[:-1]+b', "unexpected": -Infinity}',
+        valid.decode('utf-8').encode('utf-16'),
+        b'{' + b' ' * 262144,
+    ):
+        with pytest.raises(ValueError):
+            release_info.get_manifest(TARGET)
+        response=release_info.checked_release('official',BASE,'amd64','latest')
+        assert response['state']=='available'
+        assert response['upgrade']=={'state':'unverified','steps':[]}
 
 def test_auto_check_cadence_and_manual_cache(monkeypatch):
     cfg=SimpleNamespace(app_version=BASE,update_image_namespace='official',update_channel='latest',update_auto_check=True)

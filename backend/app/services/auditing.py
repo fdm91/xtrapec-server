@@ -25,3 +25,32 @@ def audit(db: Session, action: str, user: User | None = None, *, request: Reques
     db.flush()
     enqueue(db,item)
     return item
+
+
+def audit_many(db: Session, action: str, user: User | None = None, *,
+               request: Request | None = None, mailbox_id: str | None = None, entries):
+    """Record one sealed event per entry, atomically with the caller's changes."""
+    from app.services.client_ip import resolve_client_ip
+    from app.services.log_delivery import enqueue_many
+    preview = getattr(request.state, 'preview', None) if request else None
+    extra = {}
+    if isinstance(preview, dict):
+        user = request.state.preview_actor
+        extra = {'impersonated_user_id': preview['target_user_id'],
+                 'impersonated_username': preview['target_username'], 'impersonation': True}
+    ip = resolve_client_ip(request, db)['ip'] if request else None
+    items = []
+    for message_id, details in entries:
+        item = AuditEvent(id=uuidstr(), at=now(), action=action,
+                          actor_user_id=user.id if user else None,
+                          actor_username=user.username if user else None,
+                          mailbox_id=mailbox_id, message_id=message_id, ip=ip,
+                          details={**(details or {}), **extra,
+                                   **({'actor_email': user.email} if user else {})})
+        item.integrity_digest = seal(item)
+        items.append(item)
+    if items:
+        db.add_all(items)
+        db.flush()
+        enqueue_many(db, items)
+    return items

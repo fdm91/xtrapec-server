@@ -62,10 +62,12 @@ def test_admin_member_rejected(db):
 
 def test_log_policy_validation_and_target_protection(db):
     admin,_,_=data(db)
-    for n in (1,183,36501):
+    for n in (-1,36501,1.5):
         with pytest.raises(ValidationError):Settings(retention_days=n)
     with pytest.raises(ValidationError):Settings(enabled=True,host='https://invalid')
-    cfg=Settings(enabled=True,host='collector.example.org',retention_days=365)
+    for n in (0,1,183,184,36500):
+        assert Settings(retention_days=n).retention_days == n
+    cfg=Settings(enabled=True,host='collector.example.org',retention_days=1)
     save(cfg,request(),admin,db)
     assert db.scalar(select(func.count()).select_from(AuditForward))==1
     with pytest.raises(HTTPException) as err:save(Settings(enabled=True,host='different.example.org'),request(),admin,db)
@@ -97,11 +99,12 @@ def old_event(db,when,action='test.old',message_id=None):
     e=audit(db,action,message_id=message_id);e.at=when;e.integrity_digest=seal(e);db.flush();return e
 
 
-def test_retention_proof_and_checkpoints(db,tmp_path,monkeypatch):
+@pytest.mark.parametrize('days', [1, 183, 184])
+def test_retention_proof_and_checkpoints(db,tmp_path,monkeypatch,days):
     monkeypatch.setattr('app.services.log_delivery.get_settings',lambda:SimpleNamespace(audit_checkpoint_dir=None))
     now=datetime.now(timezone.utc)
-    db.add(LogPolicy(id=1,retention_days=184,enabled=False));db.commit()
-    e=old_event(db,now-timedelta(days=185));recent=old_event(db,now-timedelta(days=183));db.commit()
+    db.add(LogPolicy(id=1,retention_days=days,enabled=False));db.commit()
+    e=old_event(db,now-timedelta(days=days));recent=old_event(db,now-timedelta(days=days,seconds=-1));db.commit()
     path=create(db,tmp_path);v1=tmp_path/'checkpoint.json';audit_checkpoint.create(db,v1,now-timedelta(seconds=1))
     assert prune_once(db,now)==1
     assert db.get(AuditEvent,e.id) is None and db.get(AuditEvent,recent.id)
@@ -118,3 +121,30 @@ def test_retention_preserves_unsent_and_uncertain(db,monkeypatch):
     db.commit()
     assert prune_once(db,now)==1
     assert not db.get(AuditEvent,sent.id) and db.get(AuditEvent,pending.id) and db.get(AuditEvent,uncertain.id)
+
+
+@pytest.mark.parametrize('enabled', [False, True])
+def test_batch_audit_forwarding_and_rollback(db, enabled):
+    from app.services.auditing import audit_many
+    from app.services.audit_integrity import status
+    admin, _, box = data(db)
+    db.add(LogPolicy(id=1, enabled=enabled, host='collector.example.org', transport='tls'))
+    db.commit()
+    entries = [(None, {'index': i}) for i in range(25)]
+    events = audit_many(db, 'test.batch', admin, request=request(), mailbox_id=box.id, entries=entries)
+    ids = [e.id for e in events]
+    db.commit()
+    assert len(set(ids)) == 25
+    for i, eid in enumerate(ids):
+        event = db.get(AuditEvent, eid)
+        assert status(event) == 'valid'
+        assert event.details['index'] == i and event.actor_user_id == admin.id
+        job = db.get(AuditForward, eid)
+        assert bool(job) == enabled
+        if job:
+            assert job.destination.startswith('tls:collector.example.org:')
+    pending = audit_many(db, 'test.rollback', admin, entries=entries)
+    pending_ids = [e.id for e in pending]
+    db.flush()
+    db.rollback()
+    assert all(db.get(AuditEvent, eid) is None and db.get(AuditForward, eid) is None for eid in pending_ids)

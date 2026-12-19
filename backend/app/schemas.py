@@ -83,6 +83,7 @@ class MailboxIn(BaseModel):
     initial_sync_policy: Literal['all', 'until_date', 'none']
     initial_sync_cutoff_date: date | None = None
 
+    discovery_proof: str = Field(default='', max_length=200000)
     folder_mappings: list['FolderMappingIn'] = Field(default_factory=list, max_length=200)
 
     @field_validator('initial_sync_cutoff_date')
@@ -245,6 +246,14 @@ class SendIn(BaseModel):
     forward_message_id: str | None = Field(default=None,max_length=36)
     in_reply_to: str | None = Field(default=None, max_length=998)
     reply_message_id: str | None = Field(default=None, max_length=36)
+    reply_mode: Literal['reply','reply_all'] | None = None
+
+    @model_validator(mode='after')
+    def require_reply_origin(self):
+        if self.reply_mode is not None and (not self.reply_message_id or self.forward_message_id):
+            raise ValueError('Reply mode requires a reply origin')
+        return self
+
     reply_token: str | None = Field(default=None,max_length=128)
     signature_id: str | None = Field(default=None,max_length=36)
     attachments: list['AttachmentIn'] = Field(default_factory=list, max_length=5)
@@ -292,6 +301,14 @@ class DraftIn(BaseModel):
     forward_message_id: str | None = Field(default=None,max_length=36)
     in_reply_to: str | None = Field(default=None, max_length=998)
     reply_message_id: str | None = Field(default=None, max_length=36)
+    reply_mode: Literal['reply','reply_all'] | None = None
+
+    @model_validator(mode='after')
+    def require_reply_origin(self):
+        if self.reply_mode is not None and (not self.reply_message_id or self.forward_message_id):
+            raise ValueError('Reply mode requires a reply origin')
+        return self
+
     reply_token: str | None = Field(default=None,max_length=128)
     signature_id: str | None = Field(default=None,max_length=36)
     shared_group_id: str | None = Field(default=None,max_length=36)

@@ -115,9 +115,17 @@ class ProviderRuntime:
     def postgres(self):
         return self.db.get_bind().dialect.name == 'postgresql'
 
+    def storage_check(self):
+        from app.services.host_storage import retention_block
+        reason = retention_block(self.cfg)
+        if reason:
+            raise ProviderBlocked(reason)
+
     def recovery(self, *, write=False, deletion=False):
         if write and (not self.cfg.provider_retention_enabled or not self.postgres()):
             raise ProviderBlocked('ProviderRetentionDisabled')
+        if deletion:
+            self.storage_check()
         if not self.cfg.backup_enabled:
             raise ProviderBlocked('RecoveryBackupUnavailable')
         from app.services.backup_format import recovery_key, GROUPS, SCHEMA
@@ -328,7 +336,7 @@ class ProviderRuntime:
             common = dict(authorize=self.authorize, load=self.load, read=self.read, event=self.event,
                           maximum=self.cfg.max_message_bytes)
             if kind == 'delete':
-                return execute_delete(self.journal, row, connection, save=self.save, **common)
+                return execute_delete(self.journal, row, connection, save=self.save, storage_check=self.storage_check, **common)
             if kind == 'restore':
                 return execute_restore(self.journal, row, connection, link=self.link, **common)
             return reconcile(self.journal, row, connection, link=self.link, **common)
@@ -359,6 +367,10 @@ class ProviderRuntime:
         row = self.db.execute(select(t).where(t.c.mailbox_id == box_id, t.c.state.in_(('delete_queued', 'restore_queued')))
             .order_by(case((t.c.state == 'restore_queued', 0), else_=1), t.c.created_at, t.c.id).limit(1)).mappings().one_or_none()
         if row:
+            if row['state'] == 'delete_queued':
+                from app.services.host_storage import retention_block
+                if retention_block(self.cfg):
+                    return None
             return self.process(row, 'restore' if row['state'] == 'restore_queued' else 'delete')
         p = self.journal.policy(box_id, lock=True)
         if not p or not p['enabled'] or p['provider_fingerprint'] != fingerprint(box) or self.readiness():

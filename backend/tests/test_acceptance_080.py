@@ -117,7 +117,7 @@ def test_opt_in_and_cancel_or_changed_rule(lab):
 def test_statistics_week_and_legacy_defaults(lab):
     db,admin,alice,bob,box,group,msg,req,_=lab
     days=statistics(admin,db)['days'];assert len(days)==7 and days[-1]['day']==now().date().isoformat()
-    assert SCHEMA=='038_provider_retention' and legacy_defaults('assignment_rules','034_password_change_required')=={'stop_processing':False}
+    assert SCHEMA=='041_admin_controls' and legacy_defaults('assignment_rules','034_password_change_required')=={'stop_processing':False}
     assert not legacy_defaults('users','034_password_change_required') and {'rule_runs','rule_run_items'}<=EXCLUDED
 
 

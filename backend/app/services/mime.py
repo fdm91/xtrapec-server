@@ -172,6 +172,7 @@ def get_display_message(raw: bytes, *, include_html: bool = False) -> dict:
     """Return human-readable content, preserving transport evidence separately."""
     envelope = parse_exact(raw)
     original = _nested_original(envelope)
+    from app.services.pec_transport import classify_transport
     selected = original or envelope
     body = _text_body(selected)
     return {
@@ -179,6 +180,7 @@ def get_display_message(raw: bytes, *, include_html: bool = False) -> dict:
         'body_html': _html_body(selected) if include_html else None,
         'preview': ' '.join(body.split())[:500],
         'is_pec_transport': original is not None,
+        'transport_state': classify_transport(envelope, parse_daticert_xml),
         'original_subject': str(original.get('Subject', ''))[:10000] if original else None,
         'original_sender': str(original.get('From', ''))[:998] if original else None,
         'original_recipients': safe_addresses(original.get_all('To', [])) if original else [],
@@ -198,6 +200,7 @@ def parse_email(raw: bytes) -> dict:
             pass
     from app.services.threading import thread_metadata
     return {
+        'transport_state': display['transport_state'],
         **thread_metadata(_nested_original(obj) or obj),
         'internet_message_id': str(obj.get('Message-ID', ''))[:998] or None,
         'sender': str(obj.get('From', ''))[:998],

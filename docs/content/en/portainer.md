@@ -185,3 +185,11 @@ After Deploy open Containers, filter stack and inspect health/status and migrate
 Check API and web image IDs matching REV2 in Portainer, not just the 0.8.2 tag. App version is 0.8.2 and schema 036. Do not change stack name or volumes during upgrade; these templates are for new installations, not replacements for an existing encrypted archive Compose. See [upgrades](upgrade.md).
 
 For the new packaging use HTTP `8080` on the Web alias; do not change other NPM hosts. Templates and images must belong to the same candidate.
+
+## Remote reverse proxy — 1.1.0 candidate (not yet released)
+
+Use the remote preflight/sync variants from the **qualified** 1.1.0 installation kit when the proxy is on a different Docker host. The kit generator `release/publisher/remote_portainer.py` takes the candidate directory containing all four matching local Portainer templates; run it before creating the ZIP and its checksum inventory. It retains the local templates and generates remote alternatives for both integrated and external databases. It does not publish or deploy anything.
+
+Set `APP_HTTP_BIND` to an explicit private address assigned to the Docker host and `APP_HTTP_PORT` to a free port (default 8088). Never bind to a wildcard. Restrict Docker forwarded traffic to the trusted reverse proxy at the host/network firewall before deployment; ordinary host input rules alone may not filter published Docker ports. The proxy uses HTTP to that private endpoint and terminates HTTPS with a valid certificate; keep secure cookies and the public HTTPS origin. Only the Web service is published, never API or PostgreSQL. Verify the reachable and denied paths in isolated QA, then move from preflight to sync on the same stack without changing its name or volumes.
+
+For an existing 1.0.0 deployment, keep the original images/volumes and back up the running configuration. A reviewed local Compose change can replace the web-only external proxy network attachment with an explicit private host-IP/port binding to container port 8080, leaving the app network attached. Do not edit the historical published kit. This workaround requires the same firewall and TLS checks and a planned rollback to the original configuration.

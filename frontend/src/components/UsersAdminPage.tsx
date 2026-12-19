@@ -1,3 +1,4 @@
+import type { AuditContext } from './AuditWorkspace'
 import {AdminStepUp,verifiedMutation,type AdminAction} from './AdminStepUp'
 import {AdminRecoveryDialog} from './AccountRecovery'
 import { ImpersonationDialog } from './Impersonation'
@@ -21,7 +22,7 @@ type EditUser={username:string;email:string;first_name:string;last_name:string;r
 type AuthPolicy={effective_policy:string;global_policy:string;user_policy:string;admin_floor:boolean;groups:{name:string;policy:string}[]}
 const newUser=()=>({first_name:'',last_name:'',username:'',email:'',password:'',private_mailbox_id:'',profile:emptyProfile()})
 
-export function UsersAdminPage({notify,self,boxes,onChanged}:{onChanged?:()=>void;notify:(message:string)=>void;self:User;boxes:Mailbox[]}){
+export function UsersAdminPage({notify,self,boxes,onChanged,openAudit}:{openAudit?:(context:AuditContext)=>void;onChanged?:()=>void;notify:(message:string)=>void;self:User;boxes:Mailbox[]}){
   const privateMode=self.installation_mode==='private'
   const [recovery,setRecovery]=useState<{user:User;kind:'password'|'mfa';proof:string}|null>(null)
   const [retiring,setRetiring]=useState<{user:User;proof:string}|null>(null)
@@ -114,6 +115,7 @@ export function UsersAdminPage({notify,self,boxes,onChanged}:{onChanged?:()=>voi
           <td role="cell" data-mobile-cell="compact" data-label={tr('Stato')}><span className="ui-user-state"><span className={`tag ${user.active?'tag-managed':'tag-error'}`}>{tr(user.active?'Attivo':'Disabilitato')}</span><span className="ui-inline-status">{user.role==='admin'&&<span title={tr('Amministratore')} aria-label={tr('Amministratore')}><ShieldCheck size={16}/></span>}{(user.totp_enabled||user.passkey_enabled)&&<span title={tr('MFA attiva')} aria-label={tr('MFA attiva')}><KeyRound size={16}/></span>}</span></span></td>
           <td role="cell" data-mobile-cell="action" data-label={tr('Azioni')}><UiActionMenu label={tr('Azioni')} items={[
             {label:tr('Modifica'),onClick:()=>startEdit(user)},
+            ...(openAudit?[{label:tr('Audit utente'),onClick:()=>openAudit({user_id:user.id,label:user.username})}]:[]),
             ...(!privateMode?[{label:tr('Permessi'),onClick:()=>setPermissionsUser(user)}]:[]),
             ...(user.role!=='admin'?[{label:tr('Policy MFA'),onClick:()=>setMfaTarget(user)}]:[]),
             ...(!privateMode&&user.active&&user.role!=='admin'&&!user.is_owner&&user.id!==self.id?[{label:tr('Impersona utente'),disabled:busy,onClick:()=>setImpersonating(user)}]:[]),

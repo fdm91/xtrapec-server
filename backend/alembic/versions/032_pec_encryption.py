@@ -21,6 +21,8 @@ def upgrade():
     for table,fields in INDEX_FIELDS.items():
         for field in fields:op.add_column(table,sa.Column(field,TOKEN_TYPE if field.endswith('_tokens') else sa.String(64),nullable=True))
     for name,kinds in FIELDS.items():
+        if name == 'message_comments':  # Introduced encrypted in revision 039.
+            continue
         table=sa.Table(name,sa.MetaData(),autoload_with=conn)
         if pg:
             for field in kinds.get('text',()):

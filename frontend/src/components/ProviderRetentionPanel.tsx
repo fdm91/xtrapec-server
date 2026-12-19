@@ -15,6 +15,8 @@ const states:Record<string,string>={
  restore_queued:'Ripristino in coda',append_attempted:'Ripristino da verificare',append_uncertain:'Esito ripristino incerto',restored:'Ripristinata sul provider'
 }
 const blockers:Record<string,string>={
+ HostMonitorUnavailable:'Retention sospesa fino al ripristino del monitoraggio disco host',
+ HostStorageFull:'Retention sospesa fino al rientro dello spazio usato entro il 95%',
  ProviderRetentionDisabled:'Retention provider non attiva',RecoveryBackupUnavailable:'Backup di recupero non disponibile',
  RecoveryRestoreProofRequired:'Necessario collaudo recente del ripristino completo',RecoveryStorageNotIndependent:'Archivio di recupero non indipendente',
  RecoveryStorageUnavailable:'Archivio di recupero non disponibile',RecoveryStorageUnsafe:'Archivio di recupero non sicuro'

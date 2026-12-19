@@ -31,9 +31,9 @@ def validate_lock():
     require(LOCK["format"] == 1 and LOCK["platform"] == "linux/amd64", "lock format")
     require(set(LOCK["profiles"]) == {"libpq-builder", "libpq-runtime"}, "profiles")
     apks = {x["file"] for x in LOCK["apks"]}
-    require(len(apks) == len(LOCK["apks"]) == 31, "APK closure")
+    require(len(apks) == len(LOCK["apks"]) == 35, "APK closure")
     require(set(LOCK["profiles"]["libpq-builder"]["apks"]) == apks and
-            len(LOCK["profiles"]["libpq-runtime"]["apks"]) == 8 and
+            len(LOCK["profiles"]["libpq-runtime"]["apks"]) == 12 and
             set(LOCK["profiles"]["libpq-runtime"]["apks"]) <= apks, "APK profile closure")
     require([x["project"] for x in LOCK["python"]] ==
             ["setuptools", "wheel", "packaging", "psycopg-c"], "Python closure")

@@ -76,6 +76,11 @@ Use JSON with these fields (actual values, never placeholders in a real run):
   `RELEASE_NOTES.md`, `SHA256SUMS.txt`, `xtrapec-<version>-installation.zip`,
   notices and SBOM ZIPs; include all required corresponding-source archives.
   `SHA256SUMS.txt` covers every other asset, with standard sha256sum format.
+  Include `upgrade-manifest.json` only after QA verifies the upgrade edges
+  it declares. Use the qualified linux/amd64 image digests, Alembic revision
+  and PostgreSQL major in the target release record. Publisher validation
+  uses the Server's upgrade graph rules and compares the target with the
+  release manifest. Checksum and public readback cover this asset as well.
   The installation ZIP must contain the actual `portainer.integrated.preflight.yaml`
   with exact published image references and no worker. No private manifest or
   evidence is uploaded. The isolated smoke uses synthetic secrets, separate

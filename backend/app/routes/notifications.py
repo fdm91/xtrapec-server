@@ -8,7 +8,7 @@ from app.models import Mailbox, Notification, User, UserEmailPreference, Mailbox
 from app.schemas import NotificationPrefsIn, EmailPrefsIn, MailboxEmailPrefsIn
 from app.services.auditing import audit
 from app.services.host_storage import DISK_KINDS
-PLATFORM_KINDS = ('backup_failure','audit_integrity_alert','initial_sync_report', *DISK_KINDS)
+PLATFORM_KINDS = ('retention_paused','backup_failure','audit_integrity_alert','initial_sync_report', *DISK_KINDS)
 
 router = APIRouter(prefix='/notifications', tags=['Notifications'])
 

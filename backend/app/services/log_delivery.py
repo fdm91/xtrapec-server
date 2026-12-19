@@ -41,6 +41,15 @@ def enqueue(db,event):
         db.add(AuditForward(event_id=event.id,queued_at=event.at,destination=target(cfg)))
 
 
+def enqueue_many(db, events):
+    policy_lock(db)
+    cfg = db.scalar(select(LogPolicy).where(LogPolicy.id == 1).execution_options(populate_existing=True))
+    if cfg and cfg.enabled:
+        destination = target(cfg)
+        db.add_all([AuditForward(event_id=event.id, queued_at=event.at,
+                                 destination=destination) for event in events])
+
+
 def connection(cfg):
     sock=socket.create_connection((cfg.host,cfg.port),timeout=3)
     if cfg.transport=='tcp':return sock
@@ -107,14 +116,14 @@ def expiry_payload(row):
 
 
 def valid_expiry(row):
-    return bool(row and row.retention_days>=184 and utc(row.event_at)<=utc(row.expired_at)-timedelta(days=row.retention_days) and hmac.compare_digest(sign(expiry_payload(row)),row.signature))
+    return bool(row and 1 <= row.retention_days <= 36500 and utc(row.event_at)<=utc(row.expired_at)-timedelta(days=row.retention_days) and hmac.compare_digest(sign(expiry_payload(row)),row.signature))
 
 
 def prune_once(db,now=None,limit=500):
     now=now or datetime.now(timezone.utc)
     cfg=db.scalar(select(LogPolicy).where(LogPolicy.id==1).with_for_update(skip_locked=True))
     if not cfg or not cfg.retention_days:return 0
-    if cfg.retention_days<184:raise ValueError('Invalid audit retention policy')
+    if not 1 <= cfg.retention_days <= 36500:raise ValueError('Invalid audit retention policy')
     if cfg.last_prune_at and now-utc(cfg.last_prune_at)<timedelta(minutes=5):return 0
     # Never expire unsent queued events. If forwarding is currently enabled,
     # preserve legacy/non-exported events too: operator must archive them separately.

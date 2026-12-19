@@ -6,7 +6,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file='.env', extra='ignore', case_sensitive=False)
-    app_version: str = '1.0.0'
+    app_version: str = '1.1.0'
     database_mode: Literal['integrated', 'external'] = 'integrated'
     postgres_port: int = Field(default=5432, ge=1, le=65535)
     postgres_password_file: str = ''
@@ -54,6 +54,12 @@ class Settings(BaseSettings):
     max_message_bytes: int = Field(default=150000000, ge=1048576)
     webauthn_rp_id: str = Field(default='', validation_alias='APP_WEBAUTHN_RP_ID')
     webauthn_origin: str = Field(default='', validation_alias='APP_WEBAUTHN_ORIGIN')
+    # Explicit, deployment-admin-owned opt-in. No implicit external relay.
+    mobile_push_gateway_enabled: bool = False
+    mobile_push_gateway_url: str = ''
+    mobile_push_gateway_project: str = ''
+    mobile_push_gateway_app_id: str = ''
+    mobile_push_gateway_client_api_key: str = ''
     android_passkey_package: str = Field(default='', validation_alias='APP_ANDROID_PASSKEY_PACKAGE')
     android_passkey_cert_sha256: str = Field(default='', validation_alias='APP_ANDROID_PASSKEY_CERT_SHA256')
 

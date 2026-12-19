@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import re
+from runpy import run_path
 import stat
 import subprocess as sp
 import tempfile
@@ -76,6 +77,24 @@ def digest(value):
     return value
 
 
+def verify_upgrade_manifest(path, m):
+    # Reuse the same graph validator used by the installed Server.
+    need(path.stat().st_size <= 262144, 'oversized upgrade manifest')
+    metadata = load(path)
+    need(isinstance(metadata, dict) and type(metadata.get('format')) is int
+         and metadata['format'] == 1, 'invalid upgrade manifest format')
+    version = m['version']
+    api_web = {name: m['images'][name]['platform_digest'] for name in ('api', 'web')}
+    postgres = m['images'].get('postgres') or m['database']
+    expected = {'schema': m['schema'], 'postgres_major': 17,
+                'images': {'amd64': {**api_web, 'postgres': postgres['platform_digest']}}}
+    releases = metadata.get('releases')
+    need(isinstance(releases, dict) and releases.get(version) == expected, 'upgrade target differs from release manifest')
+    plan = run_path(str(Path(__file__).resolve().parents[2] /
+                        'backend/app/services/upgrade_path.py'))['plan']
+    plan(metadata, version, version, 'amd64', 'fdm91', api_web, m['schema'])
+
+
 def verify_inputs(bundle, m):
     v = m['version']; version_key(v)
     need(COMMIT.fullmatch(m['commit']) and COMMIT.fullmatch(m.get('ci_commit', m['commit'])) and type(m['ci_run']) is int and m['ci_run'] > 0, 'invalid source/CI')
@@ -86,6 +105,9 @@ def verify_inputs(bundle, m):
     need({p.name for p in folder.iterdir()} == set(assets), 'asset inventory differs')
     for name, value in assets.items():
         need(HEX.fullmatch(value) and sha(folder / file_name(name)) == value, 'asset checksum differs: ' + name)
+    if version_key(v)[:3] >= (1,1,0):
+        from remote_portainer import verify_installation_zip
+        verify_installation_zip(folder / f'xtrapec-{v}-installation.zip')
     sums = {}
     for line in (folder / 'SHA256SUMS.txt').read_text().splitlines():
         row = re.fullmatch(r'([a-f0-9]{64}) [ *]([A-Za-z0-9][A-Za-z0-9_.-]{0,199})', line)
@@ -106,6 +128,8 @@ def verify_inputs(bundle, m):
     else:
         need('database' not in m, 'ambiguous database image')
     need(re.fullmatch(r'[A-Za-z0-9_]{1,128}', m['schema']), 'invalid schema identity')
+    if 'upgrade-manifest.json' in assets:
+        verify_upgrade_manifest(folder / 'upgrade-manifest.json', m)
     return m
 
 

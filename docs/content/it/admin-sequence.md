@@ -21,7 +21,7 @@ Apri HTTPS privato, usa bootstrap solo su database nuovo, registra TOTP o passke
 | 11 | [Regole, etichette](workflow.md) | Regola disattivata/ambito test prima di applicare | Esiti e audit |
 | 12 | [Invii massivi](bulk-settings.md) | Disabilitato inizialmente | Campagna sintetica e quota |
 | 13 | [Notifiche Web Push](push-settings.md) | Off finché policy e HTTPS approvati | Consenso e revoca browser |
-| 14 | [Reputazione mittenti](reputation.md) | Disabilitato fino a liste validate | Dry run allow/block |
+| 14 | [Antispam](reputation.md) | Disabilitato fino a liste validate | Dry run allow/block |
 | 15 | [Backup](backup.md) | Chiave separata, remoto verificato, restore off | Ripristino clone |
 | 16 | [Tema/logo](branding.md) | Preset xtrapec, tema system | Contrasto e sessione separata |
 | 17 | [Monitoraggio e quote](monitoring.md) | Worker avviato solo dopo smoke | Heartbeat, code e spazio |

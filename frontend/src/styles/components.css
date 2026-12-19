@@ -638,3 +638,11 @@ input[type=checkbox],input[type=radio] {width:18px;height:18px;min-height:18px;f
 
 /* Restrict artwork to overview cards, not forms, message tables or status controls. None preserves the previous background. */
 :root:is([data-motif="aurora"],[data-motif="bubbles"],[data-motif="eclipse"]) :is(.kpi,.mailbox-card,.preview-card) {background-image:var(--ui-card-art);background-repeat:no-repeat;background-size:100% 100%;}
+
+.ui-discussion-thread {display:grid;gap:var(--ui-space-3);min-width:0;}
+.ui-discussion-entry {justify-self:start;max-inline-size:min(100%, 64ch);overflow-wrap:anywhere;}
+.ui-discussion-entry[data-own] {justify-self:end;background:color-mix(in srgb,var(--surface) 90%,var(--ui-primary));}
+.ui-discussion-entry[data-discussion-highlight] {outline:2px solid var(--ui-primary);outline-offset:2px;}
+.ui-discussion-entry small,.ui-discussion-entry time {display:block;font-size:var(--ui-font-sm);}
+.ui-message-status {color:var(--ui-status-negative);}
+.ui-message-status[data-pec] {color:var(--ui-status-positive);}

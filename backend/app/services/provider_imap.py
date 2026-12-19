@@ -203,7 +203,7 @@ def _eligible(proof, cutoff):
         raise ProviderBlocked('NotOldEnough')
 
 
-def delete_verified(connection, folder, validity, uid, local, digest, maximum, cutoff, *, before_write):
+def delete_verified(connection, folder, validity, uid, local, digest, maximum, cutoff, *, before_write, storage_check=None):
     """Perform one exact deletion; before_write must durably persist proof.
 
     Call only after authenticating the original local EML, under the mailbox
@@ -222,6 +222,8 @@ def delete_verified(connection, folder, validity, uid, local, digest, maximum, c
         _eligible(current, cutoff)
         if current != proof:
             raise ProviderBlocked('RemoteProofChanged')
+        if storage_check:
+            storage_check()
         _ok(connection.uid('STORE', str(uid), '+FLAGS.SILENT', r'(\Deleted)'), 'StoreFailed')
         _ok(connection.uid('EXPUNGE', str(uid)), 'UidExpungeFailed')
         select_verified(connection, folder, validity, readonly=True)

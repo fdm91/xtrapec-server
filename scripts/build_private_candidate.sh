@@ -224,7 +224,7 @@ grep -iq '^Content-Security-Policy:' "$out/web-headers.txt"
 compose exec -T db sh -ec 'test "$(id -u)" != 0 && test ! -e /usr/local/bin/gosu'
 compose exec -T web sh -ec 'test "$(id -u)" != 0'
 compose exec -T api sh -ec 'test "$(id -u):$(id -g)" = 10001:10001'
-schema=$(compose exec -T db psql -U xtrapec -d xtrapec -tAc 'SELECT version_num FROM alembic_version'); [[ "$schema" == 038_provider_retention ]]; printf '%s\n' "$schema" > "$out/schema.txt"
+schema=$(compose exec -T db psql -U xtrapec -d xtrapec -tAc 'SELECT version_num FROM alembic_version'); [[ "$schema" == 041_admin_controls ]]; printf '%s\n' "$schema" > "$out/schema.txt"
 compose run --rm --no-deps --pull never migrate alembic upgrade head
 compose exec -T db psql -U xtrapec -d xtrapec -v ON_ERROR_STOP=1 -c 'CREATE TABLE candidate_marker (v integer); INSERT INTO candidate_marker VALUES (82);'
 compose restart db

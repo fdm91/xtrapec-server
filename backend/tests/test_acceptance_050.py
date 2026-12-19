@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from fastapi import HTTPException, Response
 from sqlalchemy import select
 import pytest
-from app.models import User, MailboxGrant, MessageAssignee, MailSignature, GroupMember, Draft, AuditEvent, SignatureBinding, SystemMailSettings, EmailOutbox, Session
+from app.models import User, MailboxGrant, MessageAssignee, MailSignature, GroupMember, Draft, AuditEvent, SignatureBinding, SystemMailSettings, EmailOutbox, Notification, Session
 from app.schemas import UserIn, DraftIn
 from app.routes import users, composition, drafts, recovery, operations
 from app.services.password_policy import validate_password, Policy
@@ -92,14 +92,21 @@ def test_email_second_factor_optional_only(lab):
     with pytest.raises(HTTPException):recovery.email_login_verify(recovery.EmailLoginFinish(challenge_token=token,code=code),req[0],Response(),db)
 
 
-def test_integrity_alert_deduplicated(lab):
+@pytest.mark.parametrize('email_enabled', [False, True])
+def test_integrity_alert_deduplicated(lab, email_enabled):
     db,admin,alice,bob,box,group,msg,req,_=lab
+    db.add(SystemMailSettings(id=1, enabled=email_enabled))
     event=audit(db,'message.read',alice,mailbox_id=box.id,message_id=msg.id);db.commit()
     event.details={'changed':True};db.commit()
     assert operations.audit_integrity(None,100,admin,db)['counts']['mismatch']==1
     assert operations.audit_integrity(None,100,admin,db)['counts']['mismatch']==1
     alerts=list(db.scalars(select(EmailOutbox).where(EmailOutbox.kind=='audit_integrity_alert')))
-    assert len(alerts)==1 and alerts[0].user_id==admin.id and event.id in alerts[0].body
+    notifications = list(db.scalars(select(Notification).where(Notification.kind == 'audit_integrity_alert')))
+    assert len(notifications) == 1 and notifications[0].user_id == admin.id
+    if email_enabled:
+        assert len(alerts) == 1 and alerts[0].user_id == admin.id and event.id in alerts[0].body
+    else:
+        assert not alerts
 
 
 def test_pg_concurrent_reply_lease(lab):

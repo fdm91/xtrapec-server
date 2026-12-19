@@ -58,7 +58,7 @@ def _code(exc):
     return type(exc).__name__[:80]
 
 
-def execute_delete(journal, row, connection, *, authorize, load, save, read, event, maximum):
+def execute_delete(journal, row, connection, *, authorize, load, save, read, event, maximum, storage_check=None):
     if row['state'] != 'delete_queued':
         raise ProviderBlocked('ProviderTransitionInvalid')
     try:
@@ -82,7 +82,7 @@ def execute_delete(journal, row, connection, *, authorize, load, save, read, eve
                 raise ProviderBlocked('LocalCopyInvalid')
             checked_recovery(current,proof,raw,read)
         proof = delete_verified(connection,row['folder'],row['validity'],row['uid'],raw,
-                                row['digest'],maximum,cutoff,before_write=before_write)
+                                row['digest'],maximum,cutoff,before_write=before_write,storage_check=storage_check)
         current=journal.entry(row['mailbox_id'],row['id'],lock=True)
         if current['state']!='delete_attempted' or proof_from_entry(current)!=proof:
             raise ProviderUncertain('ProviderJournalChanged')

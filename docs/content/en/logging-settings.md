@@ -4,7 +4,7 @@ Path: Administration → Logs and syslog. Admin only. App audit and Nginx/Docker
 
 ## Retention
 
-`0` means no automatic expiry. Enabled range 184–36500 days. First review organization/legal obligations and audit protection. Record approval and backup; expiry deletes, not just filters. Check integrity and checkpoints; errors may suspend retention. Never edit audit tables directly. Use approved process for complex policies.
+`0` means no automatic expiry. Enabled range 1–36500 days. First review organization/legal obligations and audit protection. Record approval and backup; expiry deletes, not just filters. Check integrity and checkpoints; errors may suspend retention. Never edit audit tables directly. Use approved process for complex policies.
 
 ## Syslog
 
@@ -20,7 +20,7 @@ Request contract reference, not necessarily UI labels. Defaults are request mode
 
 | Parameter | Type / values | Schema default | Declared constraints | Meaning |
 |---|---|---|---|---|
-| `retention_days` | `int` | `0` | `ge=0, le=36500` | 0 = no automatic expiry; otherwise 184–36500 days. Review obligations and integrity first. |
+| `retention_days` | `int` | `0` | `ge=0, le=36500` | 0 = no automatic expiry; otherwise 1–36500 days. Review obligations and integrity first. |
 | `enabled` | `bool` | `False` | — | Enable this specific feature; prerequisites in chapter. Disabling does not generally delete data. |
 | `host` | `str` | `''` | `max_length=253` | Remote service hostname; verify DNS, network path and certificate. |
 | `port` | `int` | `6514` | `ge=1, le=65535` | Service TCP port; match actual transport and configuration. |

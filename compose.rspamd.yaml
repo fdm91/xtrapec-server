@@ -1,0 +1,12 @@
+# Optional, isolated scoring service. No published ports or gateway credentials.
+services:
+  worker:
+    networks: [appnet, scoring]
+  rspamd:
+    image: ${RSPAMD_IMAGE:?Set a qualified Rspamd image pinned by digest}
+    restart: unless-stopped
+    networks: [scoring]
+    security_opt: [no-new-privileges:true]
+networks:
+  scoring:
+    internal: true

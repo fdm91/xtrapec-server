@@ -185,3 +185,11 @@ Dopo Deploy apri Containers, filtra per stack, esamina stato/health e il log di 
 Controllare in Portainer gli ID delle immagini API e web corrispondenti alla REV2, non solo il tag 0.8.2. Il valore applicativo è 0.8.2 e lo schema 036. Non cambiare nome stack o volumi durante l’upgrade; i template qui riportati sono per nuove installazioni, non sostituiscono il Compose effettivo di un archivio cifrato. Vedere [aggiornamenti](upgrade.md).
 
 Per il nuovo packaging, upstream HTTP `8080` nell'alias Web; non modificare NPM di altre installazioni. I template e le immagini devono appartenere alla stessa candidata.
+
+## Reverse proxy remoto — candidato 1.1.0 (non ancora pubblicato)
+
+Quando il proxy è su un host Docker differente, usa le varianti remote preflight/sync del kit 1.1.0 **qualificato**. Il generatore `release/publisher/remote_portainer.py` riceve la directory del candidato contenente tutti e quattro i template Portainer locali corrispondenti; va eseguito prima di creare ZIP e inventario checksum. Preserva i template locali e crea le alternative remote per database integrato ed esterno. Non pubblica né avvia servizi.
+
+Imposta `APP_HTTP_BIND` a un indirizzo privato esplicito assegnato all'host Docker e `APP_HTTP_PORT` a una porta libera (default 8088). Non usare indirizzi wildcard. Prima del deploy limita il traffico inoltrato da Docker al solo reverse proxy autorizzato mediante firewall host/rete; le regole ordinarie di input dell'host potrebbero non filtrare le porte pubblicate da Docker. Il proxy raggiunge in HTTP l'endpoint privato e termina HTTPS con certificato valido; mantieni cookie sicuri e origin HTTPS pubblico. Solo Web è pubblicato, mai API o PostgreSQL. Verifica percorsi consentiti e negati in QA isolato, quindi passa da preflight a sync sullo stesso stack senza cambi di nome o volumi.
+
+Per un'installazione 1.0.0 esistente, mantieni immagini e volumi originali e salva la configurazione in uso. Una modifica locale Compose revisionata può sostituire l'aggancio alla rete proxy esterna del solo servizio web con un bind esplicito indirizzo/porta privata verso la porta container 8080, mantenendo la rete app. Non modificare il kit storico pubblicato. Il workaround richiede gli stessi controlli firewall/TLS e rollback pianificato alla configurazione originale.

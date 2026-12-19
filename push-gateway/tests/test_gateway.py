@@ -225,18 +225,36 @@ def test_malformed_bodies_never_echo_credentials(env):
 def test_gateway_respects_backend_adapter_contract(env,monkeypatch):
     # The real installation-side adapter is used with a local synthetic transport.
     import importlib.util
-    path=Path(__file__).resolve().parents[2]/'backend/app/services/mobile_push_relay.py'
-    spec=importlib.util.spec_from_file_location('relay',path)
-    relay=importlib.util.module_from_spec(spec);spec.loader.exec_module(relay)
-    c,s,p,n,cfg=env
-    grant,binding,expiry=enroll(env)
-    def transport(operation,g=None,b=None):
-        if operation=='status':r=c.get('/v1/status')
-        else:r=call(c,{'verify':'/v1/grants/verify','deliver':'/v1/deliver'}[operation],g,b)
-        return r.status_code,r.json()
-    assert relay.ORIGIN is None and relay.ready() is False
-    monkeypatch.setattr(relay,'ORIGIN','https://gateway.example.invalid')
-    monkeypatch.setattr(relay,'_request',transport)
+    import sys
+    from types import ModuleType
+
+    c, _, _, _, cfg = env
+    settings = SimpleNamespace(
+        mobile_push_gateway_enabled=False,
+        mobile_push_gateway_url='https://gateway.example.invalid',
+        mobile_push_gateway_project=cfg.project,
+        mobile_push_gateway_app_id=cfg.app_id,
+        mobile_push_gateway_client_api_key='synthetic-client-api-key',
+    )
+    config = ModuleType('app.config')
+    config.get_settings = lambda: settings
+    path = Path(__file__).resolve().parents[2] / 'backend/app/services/mobile_push_relay.py'
+    spec = importlib.util.spec_from_file_location('relay', path)
+    relay = importlib.util.module_from_spec(spec)
+    with monkeypatch.context() as imports:
+        imports.setitem(sys.modules, 'app.config', config)
+        spec.loader.exec_module(relay)
+
+    def transport(origin, path, operation, payload, headers):
+        assert origin == settings.mobile_push_gateway_url
+        response = c.request('GET' if operation == 'status' else 'POST',
+                             path, json=payload, headers=headers)
+        return response.status_code, response.json()
+
+    grant, binding, expiry = enroll(env)
+    monkeypatch.setattr(relay, '_pinned_request', transport)
+    assert relay.ready() is False
+    settings.mobile_push_gateway_enabled = True
     assert relay.ready()
     assert int(relay.verify_grant(grant,binding).timestamp())==expiry
     assert relay.deliver(grant,binding)==relay.Outcome.ACCEPTED
