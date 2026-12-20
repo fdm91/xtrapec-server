@@ -371,6 +371,22 @@ def get_message(message_id: str, request: Request, user: User = Depends(current_
             'attachments': files}
 
 
+@router.post('/{message_id}/antivirus/text-preview')
+def quarantined_text_preview(message_id: str, request: Request,
+                             user: User = Depends(only_admin), db: OrmSession = Depends(get_db)):
+    from fastapi.responses import JSONResponse
+    msg = db.get(Message, message_id)
+    if not msg:
+        raise HTTPException(404, 'Messaggio non trovato')
+    permitted(db, user, msg)
+    if verdict(db, msg) != 'detected':
+        raise HTTPException(409, 'Anteprima non disponibile')
+    audit(db, 'message.antivirus_text_preview', user, request=request,
+          mailbox_id=msg.mailbox_id, message_id=msg.id)
+    db.commit()
+    return JSONResponse({'text': (msg.body_text or '')[:100_000]}, headers={'Cache-Control': 'no-store'})
+
+
 @router.post('/{message_id}/antivirus/rescan')
 def rescan_message(message_id: str, request: Request,
                    user: User = Depends(only_admin), db: OrmSession = Depends(get_db)):

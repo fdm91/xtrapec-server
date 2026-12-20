@@ -11,6 +11,26 @@ from app.database import Base
 from app.models import MailScanResult
 from app.services import antivirus, release_info
 
+def test_quarantine_text_preview(monkeypatch):
+    import json
+    from unittest.mock import Mock
+    from app.routes import messages
+
+    msg = SimpleNamespace(id='message', mailbox_id='box', body_text='<script>' + 'x' * 100_000)
+    db = Mock()
+    db.get.return_value = msg
+    permitted, audit = Mock(), Mock()
+    monkeypatch.setattr(messages, 'permitted', permitted)
+    monkeypatch.setattr(messages, 'audit', audit)
+    monkeypatch.setattr(messages, 'verdict', lambda *_: 'pending')
+    with pytest.raises(HTTPException) as error:
+        messages.quarantined_text_preview(msg.id, None, None, db)
+    assert error.value.status_code == 409
+    monkeypatch.setattr(messages, 'verdict', lambda *_: 'detected')
+    response = messages.quarantined_text_preview(msg.id, None, None, db)
+    assert json.loads(response.body) == {'text': msg.body_text[:100_000]}
+    assert response.headers['cache-control'] == 'no-store'
+    permitted.assert_called_with(db, None, msg)
 
 @pytest.mark.parametrize(('reply','status'), [
     ('stream: OK','clean'), ('stream: Eicar-Signature FOUND','detected'),
