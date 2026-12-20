@@ -30,6 +30,16 @@ xtraPEC è un server open source e self-hosted per gestire le caselle PEC che ha
 | Notifiche e integrazioni | Usare notifiche interne, email e Web Push, token API revocabili e integrazioni configurabili. |
 | Dati e interfaccia | Usare cifratura applicativa per dati sensibili ed EML, backup e ripristino isolato, interfaccia responsive e PWA in italiano e inglese. |
 
+### Immagini e versioni
+
+| Immagine Docker Hub | Servizi Compose |
+| --- | --- |
+| `fdm91/xtrapec-api` | `api`, `worker`, `migrate` |
+| `fdm91/xtrapec-web` | `web` |
+| `fdm91/xtrapec-postgres` | `db` |
+
+Il tag di versione esatto è immutabile. Gli alias `stable` e `latest` si aggiornano solo dopo la verifica della release pubblica. Usa il kit e i digest della release.
+
 ### Installazione e aggiornamento
 
 Serve un host Linux amd64 con Docker Engine e Docker Compose v2 (`docker compose`) oppure Portainer Docker Standalone. Predisponi spazio persistente per PostgreSQL, EML e backup, un reverse proxy HTTPS e accesso IMAP/SMTP al gestore PEC.
@@ -43,7 +53,7 @@ Serve un host Linux amd64 con Docker Engine e Docker Compose v2 (`docker compose
 
 3. Segui `INSTALLATION.txt` nel kit per scegliere PostgreSQL 17 integrato o esterno e configurare chiavi, credenziali e proxy. Avvia il profilo preflight, verifica migrazione, API e accesso con MFA, poi abilita il profilo completo con il worker.
 
-Per aggiornare dalla **1.1.0**, leggi `UPGRADE-it.md` e `upgrade-manifest.json` nel kit. Verifica un ripristino isolato del backup di database, EML e chiavi prima della migrazione a `042_mail_safety`. Il percorso dalla **1.0.0** passa per la **1.1.0**. Dopo una migrazione, per tornare indietro ripristina il backup coerente con le immagini precedenti.
+Per aggiornare dalla **1.1.0**, leggi `UPGRADE-it.md` e `upgrade-manifest.json` nel kit. Verifica un ripristino isolato del backup di database, EML e chiavi prima della migrazione a `042_mail_safety`. Il percorso dalla **1.0.0** (`038_provider_retention`) passa per la **1.1.0**. Dopo una migrazione, per tornare indietro ripristina il backup coerente con le immagini precedenti.
 
 ## English
 
@@ -69,6 +79,16 @@ xtraPEC is an open-source, self-hosted server for the certified email (PEC) mail
 | Notifications and integrations | Use in-app notifications, email and Web Push, revocable API tokens, and configurable integrations. |
 | Data and interface | Use application encryption for sensitive data and EML, backups and isolated restore, and a responsive interface and PWA in Italian and English. |
 
+### Images and versions
+
+| Docker Hub image | Compose services |
+| --- | --- |
+| `fdm91/xtrapec-api` | `api`, `worker`, `migrate` |
+| `fdm91/xtrapec-web` | `web` |
+| `fdm91/xtrapec-postgres` | `db` |
+
+Use the release kit and image digests with immutable exact-version tags. The `stable` and `latest` aliases are updated only after public release verification.
+
 ### Installation and upgrades
 
 Use a Linux amd64 host with Docker Engine and Docker Compose v2 (`docker compose`) or Portainer Docker Standalone. Prepare persistent storage for PostgreSQL, EML and backups, an HTTPS reverse proxy and connectivity to your PEC provider over IMAP and SMTP.
@@ -82,19 +102,7 @@ Use a Linux amd64 host with Docker Engine and Docker Compose v2 (`docker compose
 
 3. Follow `INSTALLATION.txt` in the kit to choose integrated or external PostgreSQL 17 and configure keys, credentials and the proxy. Start the preflight profile, verify migration, API health and MFA login, then enable the full profile with the worker.
 
-To upgrade from **1.1.0**, read `UPGRADE-en.md` and `upgrade-manifest.json` in the kit. Test an isolated restore of the database, EML and keys before migrating to `042_mail_safety`. Upgrade from **1.0.0** via **1.1.0**. After a migration, roll back by restoring a consistent backup with the previous images.
-
-## Docker Hub
-
-| Immagine / Image | Servizi / Services |
-| --- | --- |
-| [`fdm91/xtrapec-api`](https://hub.docker.com/r/fdm91/xtrapec-api) | `api`, `worker`, `migrate` |
-| [`fdm91/xtrapec-web`](https://hub.docker.com/r/fdm91/xtrapec-web) | `web` |
-| [`fdm91/xtrapec-postgres`](https://hub.docker.com/r/fdm91/xtrapec-postgres) | `db` |
-
-Per installazioni riproducibili usa il kit e i digest della release. I tag di versione sono immutabili. Gli alias `stable` e `latest` seguono l'ultima release pubblica verificata.
-
-Use the release kit and image digests for reproducible deployments. Exact-version tags are immutable. The `stable` and `latest` aliases track the latest verified public release.
+To upgrade from **1.1.0**, read `UPGRADE-en.md` and `upgrade-manifest.json` in the kit. Test an isolated restore of the database, EML and keys before migrating to `042_mail_safety`. Upgrade from **1.0.0** (`038_provider_retention`) via **1.1.0**. After a migration, roll back by restoring a consistent backup with the previous images.
 
 ## Supporto e contributi / Support and contributions
 
