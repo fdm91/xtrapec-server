@@ -1,187 +1,120 @@
 <p align="center"><img src="assets/xtrapec-wide.png" alt="xtraPEC" width="360"></p>
 
-# xtraPEC
+# xtraPEC Server 1.2.0
 
-[Italiano](#italiano) · [English](#english) · [Website](https://xtrapec.it/) · [Documentation](https://docs.xtrapec.it/) · [Demo](https://demo.xtrapec.it/) · [Releases](https://github.com/fdm91/xtrapec-server/releases) · [Docker Hub](https://hub.docker.com/u/fdm91)
+[Italiano](#italiano) · [English](#english) · [Sito / Website](https://xtrapec.it/) · [Manuali / Docs](https://docs.xtrapec.it/) · [Demo](https://demo.xtrapec.it/) · [GitHub Releases](https://github.com/fdm91/xtrapec-server/releases) · [Docker Hub](https://hub.docker.com/u/fdm91)
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE) [![GitHub release](https://img.shields.io/github/v/release/fdm91/xtrapec-server)](https://github.com/fdm91/xtrapec-server/releases/latest)
-
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE) [![Latest GitHub release](https://img.shields.io/github/v/release/fdm91/xtrapec-server)](https://github.com/fdm91/xtrapec-server/releases/latest)
 
 ## Italiano
 
-La versione pubblica corrente è [Server 1.1.0](https://github.com/fdm91/xtrapec-server/releases/tag/v1.1.0). La [candidata 1.2.0](RELEASE_NOTES_1.2.0.md) aggiunge verifica periodica delle release, anteprime passive e antivirus locale opzionale.
+xtraPEC è un server open source e self-hosted per gestire le caselle PEC che hai già. Si collega ai gestori via IMAP e SMTP e riunisce posta, ricevute e archivio EML in un'unica interfaccia. In modalità **privata** gestisci le tue caselle. In modalità **aziendale** condividi caselle e flussi di lavoro con utenti e gruppi, assegnazioni, permessi e audit. La modalità si sceglie alla prima configurazione.
 
+### Novità della 1.2.0
 
+- **Antivirus locale facoltativo.** ClamAV può bloccare anteprime, download e invii soggetti a scansione. Se viene rilevata una minaccia, un amministratore autorizzato può ripetere la scansione o usare **Mostra comunque** per leggere il corpo in solo testo. L'accesso è registrato. HTML, allegati ed EML restano in quarantena.
+- **Anteprime HTML passive.** Il lettore esclude script, link attivi e richieste a risorse remote.
+- **Aggiornamenti.** L'amministratore vede la versione disponibile, le note, il percorso indicato dal manifest di compatibilità e un promemoria per verificare il backup.
+- **Gateway push Android facoltativo.** Il server espone la configurazione del gateway HTTPS dell'installazione. Il push richiede un client Android compatibile e una configurazione Firebase corrispondente. Il client segue un ciclo di rilascio separato.
 
-**xtraPEC è un software open source e self-hosted per gestire la posta elettronica certificata (PEC) da un'unica interfaccia.** Si installa sulla propria infrastruttura e si collega alle caselle già fornite dai gestori PEC tramite IMAP e SMTP: non richiede la creazione di un nuovo indirizzo PEC.
+[Note della 1.2.0](RELEASE_NOTES_1.2.0.md) · [Guida amministrativa 1.2.0](docs/ADMIN_1.2.0.md#italiano)
 
-La prima versione stabile, [1.0.0](https://github.com/fdm91/xtrapec-server/releases/tag/v1.0.0), è stata pubblicata il 15 dicembre 2026 per Linux amd64. Il codice in `develop` può differire dalla release pubblicata: per installare il software usare sempre gli artefatti della versione scelta, non i template di sviluppo.
+### Funzionalità
 
-### A chi si rivolge
-
-- **Privato:** consulta, organizza e gestisci più caselle PEC da una sola interfaccia.
-- **Aziendale:** condividi la gestione delle PEC tra utenti e gruppi, con ruoli, permessi per casella, assegnazioni e audit.
-
-La modalità viene scelta durante la configurazione iniziale. Non cambiare modalità su un database esistente modificando semplicemente una variabile.
-
-### Funzionalità della 1.0.0
-
-| Area | Funzionalità |
+| Area | Cosa puoi fare |
 | --- | --- |
-| Posta | Sincronizzazione IMAP, invio SMTP, cartelle, importazione dello storico, ricerca, filtri ed etichette; archivio EML originale e allegati. |
-| Invio | Composizione, bozze, rubrica, risposte, inoltri, invii massivi con una PEC separata per destinatario e correlazione delle ricevute di accettazione e consegna. |
-| Organizzazione | Assegnazioni, smistamento, regole, operazioni massive autorizzate e audit secondo i permessi. |
-| Accesso | Utenti locali o LDAP/LDAPS, MFA TOTP, passkey, ruoli e autorizzazioni per casella. |
-| Integrazioni | API con token revocabili, notifiche interne, Web Push browser, SMTP di sistema, Exchange e Microsoft Graph. |
-| Dati e ripristino | Cifratura applicativa di dati sensibili ed EML, indici ciechi, backup selettivi e completi, destinazioni locali/NAS e remote supportate, ripristino isolato. |
-| Interfaccia | Italiano e inglese, temi chiaro/scuro/sistema, layout responsive e PWA. |
-
-Le funzionalità dipendono dalla modalità, dai permessi e dalle integrazioni configurate. La PWA non è un archivio offline. Il client Android ha un ciclo di distribuzione indipendente: **il push nativo Android non è disponibile nella 1.0.0**. La candidata 1.1.0 include la configurazione del gateway self-hosted opzionale. Non è necessario installarlo per usare il server. Web Push browser, email e notifiche interne restano disponibili secondo configurazione.
+| Posta | Sincronizzare cartelle, importare lo storico, cercare e filtrare messaggi, conservare originali EML e allegati. |
+| Invio | Usare bozze e rubrica, rispondere, inoltrare, inviare PEC separate per destinatario e consultare le ricevute correlate. |
+| Lavoro condiviso | Assegnare PEC, aggiungere commenti interni, applicare etichette e regole, consultare lo storico secondo i permessi. |
+| Amministrazione | Configurare account locali o LDAP/LDAPS, MFA e passkey, permessi per casella, antispam con punteggi e liste locali, retention sul provider con controlli sullo spazio disco. |
+| Notifiche e integrazioni | Usare notifiche interne, email e Web Push, token API revocabili e integrazioni configurabili. |
+| Dati e interfaccia | Usare cifratura applicativa per dati sensibili ed EML, backup e ripristino isolato, interfaccia responsive e PWA in italiano e inglese. |
 
 ### Immagini e versioni
 
-xtraPEC utilizza più servizi Docker Compose; non è un container monolitico.
-
-| Immagine Docker Hub | Servizi Compose e compito |
+| Immagine Docker Hub | Servizi Compose |
 | --- | --- |
-| `fdm91/xtrapec-api` | `api`: autenticazione, autorizzazioni e logica applicativa; `worker`: sincronizzazione e processi in background; `migrate`: migrazione dello schema, termina dopo l'esecuzione. |
-| `fdm91/xtrapec-web` | `web`: interfaccia e punto di accesso per il reverse proxy. |
-| `fdm91/xtrapec-postgres` | `db`: PostgreSQL 17 integrato, sostituibile con PostgreSQL esterno tramite il profilo ufficiale. |
+| `fdm91/xtrapec-api` | `api`, `worker`, `migrate` |
+| `fdm91/xtrapec-web` | `web` |
+| `fdm91/xtrapec-postgres` | `db` |
 
-Le tre immagini della 1.0.0 sono pubblicate su [Docker Hub](https://hub.docker.com/u/fdm91). Non esiste un'immagine all-in-one. Il tag di versione esatto è immutabile (es. `1.0.0`); gli alias mobili `stable` e `latest` sono aggiornati solo dopo la verifica della release pubblica. Usa i digest del manifest e i file Compose della versione scelta per installazioni riproducibili.
+Il tag di versione esatto è immutabile. Gli alias `stable` e `latest` si aggiornano solo dopo la verifica della release pubblica. Usa il kit e i digest della release.
 
-### Installazione e requisiti
+### Installazione e aggiornamento
 
-- Host Linux amd64 con Docker Engine e Docker Compose v2 (comando `docker compose`), oppure Portainer Docker Standalone.
-- Spazio persistente per database, EML e backup, dimensionato in funzione di numero e dimensione delle PEC.
-- DNS e reverse proxy HTTPS, accesso ai server IMAP/SMTP del proprio gestore e, se necessario, alle integrazioni configurate.
-- Password forti, chiave di cifratura applicativa e chiave di recupero dei backup custodite separatamente. Non esporre al pubblico API o PostgreSQL.
+Serve un host Linux amd64 con Docker Engine e Docker Compose v2 (`docker compose`) oppure Portainer Docker Standalone. Predisponi spazio persistente per PostgreSQL, EML e backup, un reverse proxy HTTPS e accesso IMAP/SMTP al gestore PEC.
 
-1. Leggi i [requisiti](https://docs.xtrapec.it/v/1.0.0/it/requirements.html) e scegli una topologia: PostgreSQL integrato o esterno; Docker Compose o [Portainer](https://docs.xtrapec.it/v/1.0.0/it/portainer.html).
-2. Scarica il [kit di installazione 1.0.0](https://github.com/fdm91/xtrapec-server/releases/download/v1.0.0/xtrapec-1.0.0-installation.zip) e [SHA256SUMS.txt](https://github.com/fdm91/xtrapec-server/releases/download/v1.0.0/SHA256SUMS.txt) dalla [release ufficiale](https://github.com/fdm91/xtrapec-server/releases/tag/v1.0.0).
-3. Nella stessa directory, verifica il checksum dell'archivio prima di estrarlo:
+1. Dalla [release ufficiale 1.2.0](https://github.com/fdm91/xtrapec-server/releases/tag/v1.2.0) scarica `xtrapec-1.2.0-installation.zip` e `SHA256SUMS.txt`.
+2. Nella stessa directory, verifica il checksum prima di estrarre il kit:
 
    ```bash
-   awk '$2 == "xtrapec-1.0.0-installation.zip"' SHA256SUMS.txt | sha256sum --strict -c -
+   grep -F '  xtrapec-1.2.0-installation.zip' SHA256SUMS.txt | sha256sum --strict -c -
    ```
 
-   Il file `xtrapec-1.0.0-installation.zip` deve risultare OK. Non usare il kit in caso di errore.
+3. Segui `INSTALLATION.txt` nel kit per scegliere PostgreSQL 17 integrato o esterno e configurare chiavi, credenziali e proxy. Avvia il profilo preflight, verifica migrazione, API e accesso con MFA, poi abilita il profilo completo con il worker.
 
-4. Segui le istruzioni della [documentazione 1.0.0](https://docs.xtrapec.it/v/1.0.0/it/) e usa i file della topologia scelta. Compila le variabili richieste, tra cui `POSTGRES_PASSWORD` (per il DB integrato), `APP_ENCRYPTION_KEY`, `BOOTSTRAP_ADMIN_EMAIL` e `BOOTSTRAP_ADMIN_PASSWORD`. Non riutilizzare i valori di esempio; non stampare i segreti nei log. Con PostgreSQL esterno usa TLS verify-full, CA attendibile e password file come documentato.
-5. Avvia il profilo preflight, senza worker. Verifica che il migrator termini con codice 0, l'API sia healthy e HTTPS, primo accesso e MFA funzionino. Configura [reverse proxy](https://docs.xtrapec.it/v/1.0.0/it/proxy.html) e [proxy attendibili](https://docs.xtrapec.it/v/1.0.0/it/proxy-trust.html). La porta interna del Web è 8080; il profilo host usa di default 8088 sul loopback.
-6. Attiva il profilo completo conservando nome del progetto, volumi, reti e chiavi. Mantieni un solo worker combinato salvo esplicita qualifica di altre configurazioni. Collega una casella di prova e verifica il funzionamento prima di importare lo storico.
-
-Per Portainer, importa il file preflight e le variabili del profilo scelto nel nuovo stack Docker Standalone (ad esempio `portainer.integrated.preflight.yaml` ed `env.portainer.integrated.txt` per il profilo integrato con proxy). Dopo le verifiche passa al corrispondente profilo completo mantenendo lo stesso stack. Le guide ufficiali contengono i file e i passaggi specifici di ogni topologia.
-
-### Sicurezza, backup e aggiornamenti
-
-- Configura HTTPS, MFA e permessi minimi; proteggi le credenziali PEC/LDAP, i token e i dati persistenti.
-- Custodisci database, EML, configurazione, chiave applicativa originale e chiave indipendente di backup. Verifica il ripristino in un ambiente isolato. [Gestione chiavi](https://docs.xtrapec.it/v/1.0.0/it/disaster-keys.html).
-- La retention sul provider è disattivata per impostazione predefinita. Attivala solo dopo aver verificato compatibilità del provider, vault indipendente e ripristino completo. [Guida retention](https://docs.xtrapec.it/v/1.0.0/it/provider-retention.html).
-- Prima di aggiornare leggi release notes e [migrazioni e rollback](https://docs.xtrapec.it/v/1.0.0/it/upgrade.html), controlla la compatibilità e crea backup coerenti verificati. La 1.0.0 utilizza lo schema `038_provider_retention`. Non eliminare volumi o eseguire il downgrade del solo tag dopo una migrazione.
-- Ogni installazione richiede un proprio [collaudo](https://docs.xtrapec.it/v/1.0.0/it/acceptance.html). La 1.0.0 è la prima release pubblica: non presumere un percorso di upgrade da build private precedenti o la compatibilità universale dei provider.
-- Segnala vulnerabilità in privato seguendo [SECURITY.md](SECURITY.md); non inserire dati PEC reali, token o credenziali nelle issue.
-
-### Documentazione, supporto e contributi
-
-- [Manuali ufficiali](https://docs.xtrapec.it/) — installazione, amministrazione, utilizzo, API, sicurezza, backup e ripristino. Seleziona la versione installata.
-- [GitHub Releases](https://github.com/fdm91/xtrapec-server/releases) — kit, note, checksum, SBOM, avvisi e sorgenti supplementari.
-- [GitHub Issues](https://github.com/fdm91/xtrapec-server/issues) — bug e proposte, con versione, contesto e riproduzione sanificata.
-- [Sito ufficiale](https://xtrapec.it/) — informazioni sul progetto e donazioni volontarie.
-
-I contributi sono benvenuti; leggi [AGENTS.md](AGENTS.md) e le policy pertinenti prima di proporre modifiche. Il progetto non offre uno SLA commerciale.
+Per aggiornare dalla **1.1.0**, leggi `UPGRADE-it.md` e `upgrade-manifest.json` nel kit. Verifica un ripristino isolato del backup di database, EML e chiavi prima della migrazione a `042_mail_safety`. Il percorso dalla **1.0.0** (`038_provider_retention`) passa per la **1.1.0**. Dopo una migrazione, per tornare indietro ripristina il backup coerente con le immagini precedenti.
 
 ## English
 
-The current public release is [Server 1.1.0](https://github.com/fdm91/xtrapec-server/releases/tag/v1.1.0). The [1.2.0 candidate](RELEASE_NOTES_1.2.0.md) adds periodic release checks, passive previews and optional local antivirus scanning.
+xtraPEC is an open-source, self-hosted server for the certified email (PEC) mailboxes you already use. It connects to providers over IMAP and SMTP and brings mail, receipts and the EML archive into one interface. **Personal** mode is for managing your own mailboxes. **Enterprise** mode adds shared workflows, users and groups, assignments, permissions and audit. Choose the mode during initial setup.
 
+### What's new in 1.2.0
 
+- **Optional local antivirus.** ClamAV can block previews, downloads and outbound mail subject to scanning. When a threat is detected, an authorized administrator can rescan or select **Show anyway** to read the plain-text body. Access is audited. HTML, attachments and EML remain quarantined.
+- **Passive HTML previews.** The reader excludes scripts, active links and remote resource requests.
+- **Updates.** Administrators see the available version, release notes, the upgrade path specified by the compatibility manifest and a reminder to verify backups.
+- **Optional Android push gateway.** The server exposes settings for the installation's HTTPS gateway. Push requires a compatible Android client and matching Firebase configuration. The client has a separate release cycle.
 
-**xtraPEC is open-source, self-hosted software for managing certified email (PEC) from a single interface.** Install it on your own infrastructure and connect existing PEC mailboxes over IMAP and SMTP; no new PEC address is required.
+[1.2.0 release notes](RELEASE_NOTES_1.2.0.md#english) · [1.2.0 administration guide](docs/ADMIN_1.2.0.md#english)
 
-The first stable release, [1.0.0](https://github.com/fdm91/xtrapec-server/releases/tag/v1.0.0), was published on 15 December 2026 for Linux amd64. The `develop` branch may differ from the published version. Always install from the selected release artifacts, not development templates.
+### Features
 
-### Who is it for?
-
-- **Personal:** read, organize and manage multiple PEC mailboxes from one interface.
-- **Enterprise:** share PEC workflows across users and groups using roles, mailbox permissions, assignments and audit.
-
-Choose the mode during initial setup. Do not convert an existing database simply by changing an environment variable.
-
-### Features in 1.0.0
-
-| Area | Features |
+| Area | What you can do |
 | --- | --- |
-| Mail | IMAP synchronization, SMTP sending, folders, historical import, search, filters and labels; original EML archive and attachments. |
-| Sending | Compose, drafts, address book, replies, forwarding, individual bulk messages and acceptance/delivery receipt correlation. |
-| Organization | Assignments, routing, rules, authorized bulk actions and permission-aware audit. |
-| Access | Local or LDAP/LDAPS users, TOTP MFA, passkeys, roles and mailbox permissions. |
-| Integrations | Revocable API tokens, in-app notifications, browser Web Push, system SMTP, Exchange and Microsoft Graph. |
-| Data and recovery | Application encryption for sensitive data and EML files, blind indexes, selective/full backups, supported local/NAS and remote targets, isolated restore. |
-| Interface | Italian/English, light/dark/system themes, responsive layout and PWA. |
-
-Features depend on mode, permissions and configured integrations. The PWA is not an offline archive. The Android client has an independent release cycle: **native Android push is unavailable in 1.0.0**. The 1.1.0 candidate supports optional self-hosted gateway configuration. Browser Web Push, email and in-app notifications remain separate.
+| Mail | Sync folders, import history, search and filter messages, and retain original EML files and attachments. |
+| Sending | Use drafts and contacts, reply, forward, send individual bulk messages and view correlated receipts. |
+| Shared workflows | Assign messages, add internal comments, apply labels and rules, and view history according to your permissions. |
+| Administration | Configure local or LDAP/LDAPS accounts, MFA and passkeys, mailbox permissions, score-based spam filtering with local lists, and provider retention with disk-space safeguards. |
+| Notifications and integrations | Use in-app notifications, email and Web Push, revocable API tokens, and configurable integrations. |
+| Data and interface | Use application encryption for sensitive data and EML, backups and isolated restore, and a responsive interface and PWA in Italian and English. |
 
 ### Images and versions
 
-xtraPEC consists of multiple Docker Compose services, not a monolithic container.
-
-| Docker Hub image | Compose services and purpose |
+| Docker Hub image | Compose services |
 | --- | --- |
-| `fdm91/xtrapec-api` | `api`: authentication, authorization and application logic; `worker`: synchronization and background processing; `migrate`: one-shot schema migration. |
-| `fdm91/xtrapec-web` | `web`: interface and reverse-proxy entry point. |
-| `fdm91/xtrapec-postgres` | `db`: integrated PostgreSQL 17, replaceable with external PostgreSQL using the official profile. |
+| `fdm91/xtrapec-api` | `api`, `worker`, `migrate` |
+| `fdm91/xtrapec-web` | `web` |
+| `fdm91/xtrapec-postgres` | `db` |
 
-The three 1.0.0 images are published on [Docker Hub](https://hub.docker.com/u/fdm91). There is no all-in-one image. Use immutable exact-version tags (e.g. `1.0.0`); movable aliases `stable` and `latest` are updated only after public release verification. Use the release manifest's digests and Compose files for reproducible installations.
+Use the release kit and image digests with immutable exact-version tags. The `stable` and `latest` aliases are updated only after public release verification.
 
-### Installation and requirements
+### Installation and upgrades
 
-- Linux amd64 host with Docker Engine and Docker Compose v2 (`docker compose` CLI), or Portainer Docker Standalone.
-- Persistent storage for the database, EML and backups, sized for the number and size of messages.
-- DNS and an HTTPS reverse proxy, connectivity to your PEC provider's IMAP/SMTP servers and any configured integrations.
-- Strong passwords, an application encryption key and a separately protected backup recovery key. Do not expose the API or PostgreSQL publicly.
+Use a Linux amd64 host with Docker Engine and Docker Compose v2 (`docker compose`) or Portainer Docker Standalone. Prepare persistent storage for PostgreSQL, EML and backups, an HTTPS reverse proxy and connectivity to your PEC provider over IMAP and SMTP.
 
-1. Read the [requirements](https://docs.xtrapec.it/v/1.0.0/en/requirements.html) and choose a topology: integrated or external PostgreSQL; Docker Compose or [Portainer](https://docs.xtrapec.it/v/1.0.0/en/portainer.html).
-2. Download the [1.0.0 installation kit](https://github.com/fdm91/xtrapec-server/releases/download/v1.0.0/xtrapec-1.0.0-installation.zip) and [SHA256SUMS.txt](https://github.com/fdm91/xtrapec-server/releases/download/v1.0.0/SHA256SUMS.txt) from the [official release](https://github.com/fdm91/xtrapec-server/releases/tag/v1.0.0).
-3. In the same directory, verify the archive checksum before extraction:
+1. Download `xtrapec-1.2.0-installation.zip` and `SHA256SUMS.txt` from the [official 1.2.0 release](https://github.com/fdm91/xtrapec-server/releases/tag/v1.2.0).
+2. In the same directory, verify the checksum before extracting the kit:
 
    ```bash
-   awk '$2 == "xtrapec-1.0.0-installation.zip"' SHA256SUMS.txt | sha256sum --strict -c -
+   grep -F '  xtrapec-1.2.0-installation.zip' SHA256SUMS.txt | sha256sum --strict -c -
    ```
 
-   The result for `xtrapec-1.0.0-installation.zip` must be OK. Do not use the kit if verification fails.
+3. Follow `INSTALLATION.txt` in the kit to choose integrated or external PostgreSQL 17 and configure keys, credentials and the proxy. Start the preflight profile, verify migration, API health and MFA login, then enable the full profile with the worker.
 
-4. Follow the [1.0.0 documentation](https://docs.xtrapec.it/v/1.0.0/en/) and use the files for your selected topology. Set the required variables, including `POSTGRES_PASSWORD` (integrated DB), `APP_ENCRYPTION_KEY`, `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD`. Replace sample values and never log secrets. For external PostgreSQL, use verify-full TLS, a trusted CA and a password file as documented.
-5. Start the preflight profile without the worker. Confirm migration exit code 0, healthy API, HTTPS, first login and MFA. Configure the [reverse proxy](https://docs.xtrapec.it/v/1.0.0/en/proxy.html) and [trusted proxies](https://docs.xtrapec.it/v/1.0.0/en/proxy-trust.html). Web listens internally on 8080; the host profile defaults to loopback port 8088.
-6. Enable the full profile while retaining project name, volumes, networks and keys. Run one combined worker unless another configuration has been explicitly qualified. Connect a test mailbox and validate it before importing history.
+To upgrade from **1.1.0**, read `UPGRADE-en.md` and `upgrade-manifest.json` in the kit. Test an isolated restore of the database, EML and keys before migrating to `042_mail_safety`. Upgrade from **1.0.0** (`038_provider_retention`) via **1.1.0**. After a migration, roll back by restoring a consistent backup with the previous images.
 
-For Portainer, import the selected preflight file and variables into a new Docker Standalone stack (for example, `portainer.integrated.preflight.yaml` and `env.portainer.integrated.txt` for the integrated proxy profile). After validation, apply the matching full profile to the same stack. The official guides provide topology-specific files and instructions.
+## Supporto e contributi / Support and contributions
 
-### Security, backups and upgrades
+Consulta i [manuali](https://docs.xtrapec.it/) e apri una [issue](https://github.com/fdm91/xtrapec-server/issues) per bug e proposte, indicando versione e passaggi riproducibili senza dati PEC o credenziali. Per vulnerabilità segui [SECURITY.md](SECURITY.md). Per contribuire leggi [AGENTS.md](AGENTS.md).
 
-- Configure HTTPS, MFA and least-privilege permissions; protect PEC/LDAP credentials, tokens and persistent data.
-- Preserve the database, EML, configuration, original application key and independent backup key. Verify restoration in isolation. [Key management](https://docs.xtrapec.it/v/1.0.0/en/disaster-keys.html).
-- Provider retention is disabled by default. Enable it only after provider compatibility, independent recovery vault and full restore have been verified. [Retention guide](https://docs.xtrapec.it/v/1.0.0/en/provider-retention.html).
-- Before upgrading, read the release notes and [migration and rollback guide](https://docs.xtrapec.it/v/1.0.0/en/upgrade.html), check compatibility and create verified consistent backups. Version 1.0.0 uses schema `038_provider_retention`. Never delete volumes or downgrade only image tags after a migration.
-- Every installation requires its own [acceptance tests](https://docs.xtrapec.it/v/1.0.0/en/acceptance.html). Version 1.0.0 is the first public release; do not assume upgrade support from private builds or universal provider compatibility.
-- Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md); do not post real PEC data, tokens or credentials in issues.
-
-### Documentation, support and contributions
-
-- [Official manuals](https://docs.xtrapec.it/) — installation, administration, user guides, API, security, backup and recovery. Select the installed version.
-- [GitHub Releases](https://github.com/fdm91/xtrapec-server/releases) — installation kits, notes, checksums, SBOMs, notices and source supplements.
-- [GitHub Issues](https://github.com/fdm91/xtrapec-server/issues) — bug reports and feature requests, with version, context and sanitized reproduction steps.
-- [Official website](https://xtrapec.it/) — project information and voluntary donations.
-
-Contributions are welcome; read [AGENTS.md](AGENTS.md) and applicable policies before proposing changes. The project does not provide a commercial SLA.
+See the [manuals](https://docs.xtrapec.it/) and open an [issue](https://github.com/fdm91/xtrapec-server/issues) for bugs and feature requests. Include the version and reproduction steps with PEC data and credentials removed. For vulnerabilities, see [SECURITY.md](SECURITY.md). Read [AGENTS.md](AGENTS.md) before contributing.
 
 ## Licenza / License
 
-Il codice originale del Server è distribuito con [licenza MIT](LICENSE), preservando le attribuzioni esistenti. I componenti di terzi mantengono le proprie licenze. Gli avvisi e i sorgenti corrispondenti della versione distribuita sono disponibili tra gli [asset della release 1.0.0](https://github.com/fdm91/xtrapec-server/releases/tag/v1.0.0), inclusi [notices](https://github.com/fdm91/xtrapec-server/releases/download/v1.0.0/xtrapec-1.0.0-notices.zip) e [source supplement](https://github.com/fdm91/xtrapec-server/releases/download/v1.0.0/xtrapec-1.0.0-source-supplement.zip). Le raccolte storiche nel repository non sostituiscono i materiali della release effettiva.
+Il Server è distribuito con [licenza MIT](LICENSE). Licenze di terze parti, avvisi, SBOM e sorgenti corrispondenti sono disponibili negli [asset della 1.2.0](https://github.com/fdm91/xtrapec-server/releases/tag/v1.2.0).
 
-The original Server code is distributed under the [MIT License](LICENSE), preserving existing attribution. Third-party components retain their own licenses. Refer to the [actual 1.0.0 release assets](https://github.com/fdm91/xtrapec-server/releases/tag/v1.0.0) for release-specific notices and corresponding source materials. Historical repository collections do not replace the release-specific materials.
-
-Nessun paywall; le donazioni sono volontarie. / No paywall; donations are voluntary.
+The Server is distributed under the [MIT License](LICENSE). Third-party licenses, notices, SBOMs and corresponding source are available in the [1.2.0 release assets](https://github.com/fdm91/xtrapec-server/releases/tag/v1.2.0).
 
 ## Esclusione di responsabilità / Disclaimer
 
