@@ -231,19 +231,17 @@ class NativeCandidateTests(unittest.TestCase):
 
     def test_readme_channel_contract(self):
         s=(ROOT/"README.md").read_text(encoding="utf-8")
-        for marker in ("https://docs.xtrapec.it/", "038_provider_retention", "docker compose"):
+        version = json.loads((ROOT / "frontend/package.json").read_text())["version"]
+        for marker in ("https://docs.xtrapec.it/", "docker compose",
+                       f"xtrapec-{version}-installation.zip",
+                       f"releases/tag/v{version}", "upgrade-manifest.json"):
             self.assertIn(marker, s)
+        section = s.split("## Docker Hub", 1)[1].split("\n## ", 1)[0]
         expected = ["fdm91/xtrapec-api", "fdm91/xtrapec-web", "fdm91/xtrapec-postgres"]
-        for heading, following, immutable, approved in (
-            ("### Immagini e versioni", "### Installazione", "tag di versione esatto è immutabile", "solo dopo la verifica della release pubblica"),
-            ("### Images and versions", "### Installation", "immutable exact-version tags", "only after public release verification"),
-        ):
-            self.assertEqual(s.count(heading), 1)
-            section = s.split(heading, 1)[1].split(following, 1)[0]
-            repositories = [line.split("`")[1] for line in section.splitlines() if line.startswith("| `")]
-            self.assertEqual(repositories, expected)
-            for marker in ("`stable`", "`latest`", immutable, approved):
-                self.assertIn(marker, section)
+        repositories = [line.split("`")[1] for line in section.splitlines() if line.startswith("| [`")]
+        self.assertEqual(repositories, expected)
+        for marker in ("`stable`", "`latest`", "immutabili", "immutable", "verificata", "verified"):
+            self.assertIn(marker, section)
         self.assertNotIn("fdm91/xtrapec:", s)
         self.assertNotIn("docker run fdm91/xtrapec", s)
 

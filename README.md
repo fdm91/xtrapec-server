@@ -32,7 +32,7 @@ xtraPEC è un server open source e self-hosted per gestire le caselle PEC che ha
 
 ### Installazione e aggiornamento
 
-Serve un host Linux amd64 con Docker Engine e Docker Compose v2 oppure Portainer Docker Standalone. Predisponi spazio persistente per PostgreSQL, EML e backup, un reverse proxy HTTPS e accesso IMAP/SMTP al gestore PEC.
+Serve un host Linux amd64 con Docker Engine e Docker Compose v2 (`docker compose`) oppure Portainer Docker Standalone. Predisponi spazio persistente per PostgreSQL, EML e backup, un reverse proxy HTTPS e accesso IMAP/SMTP al gestore PEC.
 
 1. Dalla [release ufficiale 1.2.0](https://github.com/fdm91/xtrapec-server/releases/tag/v1.2.0) scarica `xtrapec-1.2.0-installation.zip` e `SHA256SUMS.txt`.
 2. Nella stessa directory, verifica il checksum prima di estrarre il kit:
@@ -71,7 +71,7 @@ xtraPEC is an open-source, self-hosted server for the certified email (PEC) mail
 
 ### Installation and upgrades
 
-Use a Linux amd64 host with Docker Engine and Docker Compose v2 or Portainer Docker Standalone. Prepare persistent storage for PostgreSQL, EML and backups, an HTTPS reverse proxy and connectivity to your PEC provider over IMAP and SMTP.
+Use a Linux amd64 host with Docker Engine and Docker Compose v2 (`docker compose`) or Portainer Docker Standalone. Prepare persistent storage for PostgreSQL, EML and backups, an HTTPS reverse proxy and connectivity to your PEC provider over IMAP and SMTP.
 
 1. Download `xtrapec-1.2.0-installation.zip` and `SHA256SUMS.txt` from the [official 1.2.0 release](https://github.com/fdm91/xtrapec-server/releases/tag/v1.2.0).
 2. In the same directory, verify the checksum before extracting the kit:
@@ -92,9 +92,9 @@ To upgrade from **1.1.0**, read `UPGRADE-en.md` and `upgrade-manifest.json` in t
 | [`fdm91/xtrapec-web`](https://hub.docker.com/r/fdm91/xtrapec-web) | `web` |
 | [`fdm91/xtrapec-postgres`](https://hub.docker.com/r/fdm91/xtrapec-postgres) | `db` |
 
-Per installazioni riproducibili usa il kit e i digest della release. Gli alias `stable` e `latest` seguono l'ultima release pubblica verificata.
+Per installazioni riproducibili usa il kit e i digest della release. I tag di versione sono immutabili. Gli alias `stable` e `latest` seguono l'ultima release pubblica verificata.
 
-Use the release kit and image digests for reproducible deployments. The `stable` and `latest` aliases track the latest verified public release.
+Use the release kit and image digests for reproducible deployments. Exact-version tags are immutable. The `stable` and `latest` aliases track the latest verified public release.
 
 ## Supporto e contributi / Support and contributions
 
