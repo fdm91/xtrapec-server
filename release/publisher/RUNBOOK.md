@@ -106,3 +106,9 @@ candidata completa e le prove originali per rollback e riproducibilità.
 The 1.0.0 release and its historical controller are immutable. Do not use this
 new publisher to re-release 1.0.0; the new path will be exercised end-to-end
 with the next genuinely qualified candidate. CI uses synthetic unit tests only.
+
+## WSL
+
+Esegui `bash scripts/publish-wsl.sh /percorso/manifest.json` dalla checkout canonica dopo collaudo e integrazione protetta. Il dossier identifica commit, digest, documenti ed evidenze approvate. Lo script ricava il run CI di stable se manca, dopo aver verificato che stable contiene il commit candidato e ha lo stesso albero Git. `--check` convalida gli input senza pubblicare. Se il dossier include la directory privata `oci/`, lo script può caricare gli archivi esatti nel registro privato dopo aver verificato CI e digest. La CLI richiede `gh api --slurp`. Il publisher richiede le autenticazioni dei registri al terminale. In caso di errore, verifica lo stato remoto e riprendi con lo stesso manifest.
+
+From the canonical checkout after acceptance and protected integration, run `bash scripts/publish-wsl.sh /path/to/manifest.json`. The dossier identifies the commit, digests, documents and approved evidence. When the stable CI run is omitted, the script resolves it after verifying stable contains the candidate commit and its tree matches. Use `--check` for read-only validation. If the dossier includes a private `oci/` directory, the command can stage the exact images in the private registry after CI and digest checks. GitHub CLI must support `gh api --slurp`. Registry authentication is interactive. After a failure, reconcile remote state and resume with the same manifest.

@@ -148,7 +148,7 @@ function Login({ onLogged, notify, onLocale }: { onLogged: (user: User) => void;
   }
   return <div className="login-screen">
     <div className="login-decoration login-decoration-one" /><div className="login-decoration login-decoration-two" />
-    <div className="login-top"><Brand /><div className="login-language"><select aria-label={tr("Lingua interfaccia")} value={locale} onChange={e=>onLocale(e.target.value as Locale)}><option value="it">Italiano</option><option value="en">English</option></select><span className="version-chip">{tr('v1.1.0')}</span></div></div>
+    <div className="login-top"><Brand /><div className="login-language"><select aria-label={tr("Lingua interfaccia")} value={locale} onChange={e=>onLocale(e.target.value as Locale)}><option value="it">Italiano</option><option value="en">English</option></select><span className="version-chip">{tr('v1.2.0')}</span></div></div>
     <div className="login-layout">
       <section className="login-box"><div className="login-box-heading"><div className="login-avatar"><LockKeyhole size={23} /></div><h2>{tr("Accedi a XtraPEC")}</h2><p>{tr("Inserisci le tue credenziali per continuare.")}</p></div>
         {recover?<AccountRecovery kind="password" username={username} notify={notify} onBack={()=>{setRecover(false);setPassword('')}}/>:mfa ? <LoginSecondFactor challenge={mfa.challenge_token} methods={mfa.methods} onLogged={onLogged} notify={notify} onBack={()=>{setMfa(null);setPassword('')}} /> :
@@ -557,6 +557,10 @@ function ContactAddresses({values,names}:{values:string[];names:Record<string,st
   return <div className="message-contact-addresses">{values.length?values.map((value,i)=>{const address=senderEmail(value);return <div key={`${i}:${value}`}><strong>{contactSender(value,names)}</strong>{address&&names[address]&&<small>{address}</small>}</div>}):<strong>—</strong>}</div>
 }
 
+const antivirusStates: Record<string,string> = {
+  pending:'Scansione in attesa', detected:'Minaccia rilevata', error:'Scansione non disponibile',
+  limited:'Limite di scansione raggiunto', encrypted:'Contenuto cifrato', unsupported:'Contenuto non supportato',
+}
 function MessageDrawer({ id, boxes, onClose, notify, refresh, currentUser, onCompose, initialSection, openRelated, preview, onStopPreview,openAudit }: { openAudit:(context:AuditContext)=>void;id: string; boxes: Mailbox[];
   onClose: () => void; notify: (v: string) => void; refresh: () => void; currentUser: User; onCompose: (s: ComposeSeed) => void; initialSection?: 'history'|'conversation'|'assignments'|null; openRelated: (id: string) => void; preview?:ImpersonationPreview|null; onStopPreview?:()=>void }) {
   const tr = useI18n()
@@ -584,6 +588,7 @@ function MessageDrawer({ id, boxes, onClose, notify, refresh, currentUser, onCom
   const [historicalResults,setHistoricalResults]=useState<Record<string,{historical:string;evidence_time:string|null}>>({})
   const [signatureResults,setSignatureResults]=useState<Record<string,string>>({})
   const [trustResults,setTrustResults]=useState<Record<string,string>>({})
+  const [quarantineText,setQuarantineText]=useState<{id:string;text:string}|null>(null)
   const [checkingSignature,setCheckingSignature]=useState<string|null>(null)
   const [receipts, setReceipts] = useState<{id:string;receipt_type:string;recipient:string|null;signature_verified:boolean}[]>([])
   const load = useCallback(async () => {
@@ -624,7 +629,7 @@ function MessageDrawer({ id, boxes, onClose, notify, refresh, currentUser, onCom
     try { setConversation(await get<Paginated<Message> & {truncated?:boolean;method?:'rfc'|'subject_fallback'}>(`/messages/${id}/conversation?limit=150`)) }
     catch(e) { notify(e instanceof Error ? e.message : tr('Conversazione non disponibile')) }
   }
-  useEffect(() => { setConversation(null);setMessageView('html');setHistory(null)
+  useEffect(() => { setConversation(null);setMessageView('html');setHistory(null);setQuarantineText(null)
     setHistoryOpen(initialSection==='history');setConversationOpen(initialSection==='conversation')
     if(initialSection==='conversation') void get<Paginated<Message> & {truncated?:boolean;method?:'rfc'|'subject_fallback'}>(`/messages/${id}/conversation?limit=150`).then(setConversation).catch(e=>notify(String(e)))
     if(initialSection==='history') void get<NonNullable<typeof history>>(`/messages/${id}/history?limit=250`).then(setHistory).catch(e=>notify(String(e)))
@@ -681,7 +686,39 @@ function MessageDrawer({ id, boxes, onClose, notify, refresh, currentUser, onCom
         <button type="button" className="btn btn-secondary btn-sm" aria-pressed={messageView==='text'} onClick={()=>setMessageView('text')}>{tr('Solo testo')}</button>
         <small className="tiny-text">{tr('Visualizzazione protetta, contenuti remoti bloccati.')}</small>
       </div> : null}
-      {item.body_html && messageView === 'html' ?
+      <div className="ui-section-stack">
+      {item.antivirus_state && !['disabled','clean'].includes(item.antivirus_state) ?
+        <div className="ui-section-stack">
+        <div className="note-warning">
+          <p role="status">{tr('Contenuto bloccato dalla scansione antivirus')} · {tr(antivirusStates[item.antivirus_state] || 'Scansione non disponibile')}</p>
+          {currentUser.role==='admin'&&!preview&&<div className="action-group"><button type="button" className="btn btn-secondary btn-sm" onClick={async e=>{
+            const button=e.currentTarget
+            button.disabled=true
+            try {
+              setQuarantineText(null)
+              await post('/messages/'+encodeURIComponent(item.id)+'/antivirus/rescan')
+              setItem(await get<Message>('/messages/'+encodeURIComponent(item.id)))
+            } catch(error) { notify(String(error)) }
+            finally { button.disabled=false }
+          }}>{tr('Ripeti scansione antivirus')}</button>
+          {item.antivirus_state==='detected'&&<button type="button" className="btn btn-danger btn-sm" aria-expanded={quarantineText?.id===id} onClick={async e=>{
+            if(quarantineText?.id===id){setQuarantineText(null);return}
+            const button=e.currentTarget
+            button.disabled=true
+            try {
+              const {text}=await post<{text:string}>(`/messages/${encodeURIComponent(id)}/antivirus/text-preview`)
+              setQuarantineText({id,text})
+            } catch(error) { notify(String(error)) }
+            finally { button.disabled=false }
+          }}>{tr(quarantineText?.id===id?'Nascondi anteprima':'Mostra comunque')}</button>}
+          </div>}
+          </div>
+          {currentUser.role==='admin'&&!preview&&item.antivirus_state==='detected'&&quarantineText?.id===id&&
+            <div className="message-text-view" role="document" aria-label={tr('Anteprima in solo testo')}>
+              {quarantineText.text || tr('Nessun testo disponibile')}
+            </div>}
+        </div> :
+      item.body_html && messageView === 'html' ?
         <MailHtmlView html={item.body_html} title={tr('Corpo HTML della PEC')}/> :
         <div className="message-text-view" role="document" aria-label={tr('Corpo del messaggio originale')}>
           {item.body_text || tr('Il messaggio non contiene testo visualizzabile. Scarica l’EML originale per esaminarlo.')}
@@ -701,6 +738,7 @@ function MessageDrawer({ id, boxes, onClose, notify, refresh, currentUser, onCom
       {!preview&&currentUser.role==='admin'&&box&&<UiDisclosure title={tr('Conservazione PEC sul provider')}><ProviderRetentionPanel key={item.id} mailboxId={box.id} messageId={item.id} notify={notify}/></UiDisclosure>}
       {currentUser.installation_mode==='enterprise'&&item.direction==='inbound'&&!item.is_receipt&&<InternalDiscussion key={item.id} messageId={item.id} onRead={refresh}/>}
       </div>}
+      </div>
       <div className="drawer-management"><div className="action-group">
         {!preview&&(currentUser.role==='admin'||boxes.some(b=>b.id===item.mailbox_id&&(b.mode==='shared'?b.permissions.read||b.permissions.manage:currentUser.role!=='readonly'&&b.permissions.manage)))&&<button className="btn btn-secondary" type="button" onClick={()=>openAudit({message_id:item.id})}>{tr('Audit PEC')}</button>}
         <button className="btn btn-secondary" type="button" onClick={()=>{setHistoryOpen(v=>!v);if(!historyOpen)void loadHistory()}}>{tr('Storico azioni')} {historyOpen?'−':'+'}</button>

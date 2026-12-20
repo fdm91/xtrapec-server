@@ -223,6 +223,8 @@ def add_attachment(draft_id: str, data: AttachmentIn, request: Request,
     row = _lock_draft_for_mutation(db, row, user)
     files = list(db.scalars(select(DraftAttachment).where(DraftAttachment.draft_id == draft_id)))
     filename, media_type, content = decode_attachment(data)
+    from app.services.antivirus import require_clean
+    require_clean(content)
     if data.client_digest:
         import hashlib
         for existing in files:

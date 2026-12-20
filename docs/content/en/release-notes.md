@@ -1,5 +1,9 @@
 # 1.0.0 — first stable in preparation
 
+## 1.2.0 candidate
+
+Local candidate with optional ClamAV scanning, passive previews, automatic update checks and an administrative backup reminder.
+
 ## 1.1.0 candidate — unpublished
 
 Enable filtering and scoring under **Administration → Spam filtering**. The initial threshold is 6. Choose **Sender email address** to match the original address in rules. Set the HTTPS origin and Firebase client under **Administration → Android push gateway**, then check readiness. Provider deletion pauses when disk monitoring is absent, stale or above 95% usage.

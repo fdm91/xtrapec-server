@@ -18,21 +18,24 @@ export function Brand({ compact = false, customRevision }: { compact?: boolean; 
 /** Attribution is never sourced from administrator branding settings. */
 export function AppFooter({authenticated=false,admin=false}:{authenticated?:boolean;admin?:boolean}){
   const tr=useI18n(),[versionOpen,setVersionOpen]=useState(false)
-  const [updateAvailable,setUpdateAvailable]=useState(false)
+  const [release,setRelease]=useState<{version:string;updates:{state:string;latest_version:string|null}}|null>(null)
   useEffect(()=>{
-    if(!authenticated||!admin){setUpdateAvailable(false);return}
+    if(!authenticated||!admin){setRelease(null);return}
     let live=true
-    const load=()=>{if(document.visibilityState==='hidden')return;get<{updates:{state:string}}>('/release').then(r=>{if(live)setUpdateAvailable(r.updates.state==='available')}).catch(()=>{if(live)setUpdateAvailable(false)})}
+    const load=()=>{if(document.visibilityState==='hidden')return;get<NonNullable<typeof release>>('/release').then(r=>{if(live)setRelease(r)}).catch(()=>{if(live)setRelease(null)})}
     load();const timer=window.setInterval(load,60000);document.addEventListener('visibilitychange',load)
     return()=>{live=false;window.clearInterval(timer);document.removeEventListener('visibilitychange',load)}
   },[authenticated,admin])
   return <footer className="app-footer">
     <span>{tr('© 2026 xtraPEC')}</span>
-    {authenticated?<button className="footer-version" type="button" onClick={()=>setVersionOpen(true)}>{tr('Versione 1.1.0')}</button>:<span>{tr('Versione 1.1.0')}</span>}
-    {authenticated&&admin&&updateAvailable&&<button className="footer-version" type="button" onClick={()=>setVersionOpen(true)}>{tr('Aggiornamento disponibile')}</button>}
+    {authenticated?<button className="footer-version" type="button" onClick={()=>setVersionOpen(true)}>{tr('Versione 1.2.0')}</button>:<span>{tr('Versione 1.2.0')}</span>}
+    {authenticated&&admin&&release?.updates.state==='available'&&release.updates.latest_version&&
+      <button className="footer-version" data-update-available type="button" onClick={()=>setVersionOpen(true)}>
+        {tr('Aggiornamento disponibile')} · {release.version} → {release.updates.latest_version}
+      </button>}
     <a className="footer-attribution" href="https://github.com/fdm91" target="_blank" rel="noopener noreferrer">{tr('Developed by FDM91')}</a>
     <img className="footer-brand" src="/xtrapec-icon.png" alt="XtraPEC"/>
     {PROJECT_DONATION_URL&&<a className="footer-donation" href={PROJECT_DONATION_URL} target="_blank" rel="noopener noreferrer">{tr('Donate me')}</a>}
-    {authenticated&&versionOpen&&<VersionDialog onClose={()=>setVersionOpen(false)}/>}
+    {authenticated&&versionOpen&&<VersionDialog admin={admin} onClose={()=>setVersionOpen(false)}/>}
   </footer>
 }

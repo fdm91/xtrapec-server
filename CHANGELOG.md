@@ -1,5 +1,11 @@
 # Changelog / Registro modifiche
 
+## 1.2.0 — Unreleased / Non pubblicata
+
+- Scansione antivirus locale opzionale, quarantena logica e anteprime passive (#43).
+- Verifica manifest e aggiornamenti periodici con promemoria di backup (#48, #58).
+- Rilettura dell'identità del gateway durante la registrazione e la consegna Android (#3).
+
 ## 1.1.0 — Unreleased / Non pubblicata
 
 Changes on the release branch; acceptance, image qualification and publication are pending.

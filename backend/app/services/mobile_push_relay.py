@@ -120,6 +120,18 @@ def identity():
     return hashlib.sha256(json.dumps(conf, sort_keys=True).encode()).hexdigest() if conf else None
 
 
+def live_identity(db):
+    """Refresh after a gateway call that crossed a database transaction boundary."""
+    from sqlalchemy import select
+    from app.models import PlatformExtras
+    value = db.scalar(select(PlatformExtras.android_gateway).where(PlatformExtras.id == 1))
+    token = _override.set(value)
+    try:
+        return identity()
+    finally:
+        _override.reset(token)
+
+
 def enabled():
     return configuration() is not None
 

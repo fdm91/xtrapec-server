@@ -1,5 +1,9 @@
 # 1.0.0 — prima stable in preparazione
 
+## Candidata 1.2.0
+
+Candidata locale con scansione ClamAV opzionale, anteprime passive, verifiche periodiche e promemoria di backup per gli amministratori.
+
 ## Candidata 1.1.0 — non pubblicata
 
 In **Amministrazione → Antispam**, abilita il filtro e il punteggio. La soglia iniziale è 6. Per l'indirizzo originale scegli **Indirizzo del mittente** nelle regole. In **Amministrazione → Gateway push Android** configura l'origine HTTPS e il client Firebase, poi verifica il gateway. La cancellazione dal provider è sospesa se manca il monitoraggio disco, la misura è scaduta o l'uso supera il 95%.

@@ -1069,3 +1069,12 @@ for _model in (Message,PecReceipt,BulkRecipient,BulkAttachment):
 # Register provider policy and durable location journal in the canonical metadata.
 from app.services.provider_journal import define_tables as _define_provider_tables
 PROVIDER_TABLES = _define_provider_tables(Base.metadata)
+
+
+class MailScanResult(Base):
+    """Runtime cache keyed by exact EML digest. Never portable across backups."""
+    __tablename__ = 'mail_scan_results'
+    digest: Mapped[str] = mapped_column(String(64), primary_key=True)
+    state: Mapped[str] = mapped_column(String(16))
+    engine: Mapped[str] = mapped_column(String(120))
+    checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

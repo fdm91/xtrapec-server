@@ -6,14 +6,15 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file='.env', extra='ignore', case_sensitive=False)
-    app_version: str = '1.1.0'
+    app_version: str = '1.2.0'
     database_mode: Literal['integrated', 'external'] = 'integrated'
     postgres_port: int = Field(default=5432, ge=1, le=65535)
     postgres_password_file: str = ''
     postgres_sslrootcert: str = ''
-    update_image_namespace: str = ''
+    update_image_namespace: str = 'fdm91'
     update_auto_check: bool = True
-    update_channel: Literal['latest', 'stable'] = 'latest'
+    update_channel: Literal['latest', 'stable'] = 'stable'
+    antivirus_socket: str = ''
     host_storage_monitor_enabled: bool = False
     host_storage_snapshot: str = '/run/xtrapec-monitor/storage.json'
     backup_root: str = '/data/backups'

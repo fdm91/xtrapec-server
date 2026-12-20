@@ -10,11 +10,12 @@ from starlette.background import BackgroundTask
 from sqlalchemy import Text, and_, or_, select, func, true, literal, union_all, tuple_
 from sqlalchemy.orm import Session as OrmSession, defer
 from app.database import get_db
-from app.dependencies import current_user, mailbox_permissions, need_mailbox, extra_permission, may_claim_unassigned
+from app.dependencies import current_user, only_admin, mailbox_permissions, need_mailbox, extra_permission, may_claim_unassigned
 from app.models import Mailbox, MailboxGrant, GroupMailboxGrant, GroupMember, AccessGroup, Message, User, AuditEvent, Label, MessageLabel, PecReceipt, LabelMailbox, MessageAssignee, MessageGroupAssignee, MessageComment, MessageCommentRead
 from app.schemas import AssignIn, AssignmentsIn, SendIn, StateIn, BatchActionIn, BulkDownloadIn
 from app.serializers import message_out, current_message_outputs
 from app.services.auditing import audit
+from app.services.antivirus import verdict, require_access
 from app.services.connections import smtp_connect
 from app.services.mime import attachments, attachment_bytes, get_display_message
 from app.services.storage import resolve_eml, store_eml
@@ -330,9 +331,15 @@ def get_message(message_id: str, request: Request, user: User = Depends(current_
     db.commit()
     files = []
     display = {}
-    if msg.raw_path:
+    scan_state = verdict(db,msg)
+    if msg.raw_path and scan_state in ('disabled','clean'):
         try:
             raw = resolve_eml(msg.raw_path).read_bytes()
+            if scan_state == 'clean':
+                from hashlib import sha256
+                if sha256(raw).hexdigest() != msg.eml_sha256:
+                    scan_state = 'error'
+                    raise ValueError('Original digest changed')
             display = get_display_message(raw, include_html=True)
             if msg.source_kind == 'native' and msg.eml_sha256 and display.get('transport_state') == 'recognized_unverified':
                 from app.services.receipt_signature import verify_receipt_trust
@@ -343,7 +350,9 @@ def get_message(message_id: str, request: Request, user: User = Depends(current_
                       'content_type': part.get_content_type()}
                      for idx, part in enumerate(attachments(raw))]
         except (FileNotFoundError, OSError, ValueError):
-            pass
+            if scan_state != 'disabled':
+                scan_state = 'error'
+                display, files = {}, []
     is_receipt = bool(db.scalar(select(PecReceipt.id).where(PecReceipt.receipt_message_id == msg.id)))
     from app.services.assignments import assigned_principals, assignment_metadata
     from app.services.reply_leases import metadata as reply_metadata
@@ -352,7 +361,7 @@ def get_message(message_id: str, request: Request, user: User = Depends(current_
     rejectable=rejection_metadata(db,user,[msg],assignment_rows,{msg.id} if is_receipt else set(),locks)
     rejected=assignment_rejections(db,user,[msg],assignment_rows,{msg.id} if is_receipt else set())
     return {**message_out(msg), **({'assignment_rejection':rejected[msg.id]} if msg.id in rejected else {}), 'can_reject_assignment':msg.id in rejectable, 'rfc_message_id':msg.rfc_message_id, 'reply_lock':locks.get(msg.id), **assigned_principals(db, msg), **(assignment_rows.get(msg.id,{}) if not is_receipt else {}), 'is_receipt': is_receipt, 'workflow_state': None if is_receipt or msg.direction == 'outbound' else msg.workflow_state,
-            'sent_by_name': ((getattr(db.get(User, msg.created_by_id), 'first_name', '') + ' ' + getattr(db.get(User, msg.created_by_id), 'last_name', '')).strip() or db.get(User, msg.created_by_id).username) if msg.created_by_id and db.get(User, msg.created_by_id) else None, 'body_text': display.get('body_text', msg.body_text), 'body_html': display.get('body_html'),
+            'sent_by_name': ((getattr(db.get(User, msg.created_by_id), 'first_name', '') + ' ' + getattr(db.get(User, msg.created_by_id), 'last_name', '')).strip() or db.get(User, msg.created_by_id).username) if msg.created_by_id and db.get(User, msg.created_by_id) else None, 'antivirus_state': scan_state, 'body_text': display.get('body_text', msg.body_text) if scan_state in ('disabled','clean') else None, 'body_html': display.get('body_html'),
             'original_subject': display.get('original_subject'),
             'original_sender': display.get('original_sender'),
             'original_recipients': display.get('original_recipients', []),
@@ -360,6 +369,37 @@ def get_message(message_id: str, request: Request, user: User = Depends(current_
             'is_pec_transport': display.get('is_pec_transport', False),
             'transport_state': (display.get('transport_state', msg.transport_state) if msg.source_kind == 'native' else 'unknown'),
             'attachments': files}
+
+
+@router.post('/{message_id}/antivirus/text-preview')
+def quarantined_text_preview(message_id: str, request: Request,
+                             user: User = Depends(only_admin), db: OrmSession = Depends(get_db)):
+    from fastapi.responses import JSONResponse
+    msg = db.get(Message, message_id)
+    if not msg:
+        raise HTTPException(404, 'Messaggio non trovato')
+    permitted(db, user, msg)
+    if verdict(db, msg) != 'detected':
+        raise HTTPException(409, 'Anteprima non disponibile')
+    audit(db, 'message.antivirus_text_preview', user, request=request,
+          mailbox_id=msg.mailbox_id, message_id=msg.id)
+    db.commit()
+    return JSONResponse({'text': (msg.body_text or '')[:100_000]}, headers={'Cache-Control': 'no-store'})
+
+
+@router.post('/{message_id}/antivirus/rescan')
+def rescan_message(message_id: str, request: Request,
+                   user: User = Depends(only_admin), db: OrmSession = Depends(get_db)):
+    msg = db.get(Message, message_id)
+    if not msg:
+        raise HTTPException(404, 'Messaggio non trovato')
+    permitted(db, user, msg)
+    from app.services.antivirus import rescan
+    state = rescan(db, msg)
+    audit(db, 'message.antivirus_rescan', user, request=request, mailbox_id=msg.mailbox_id, message_id=msg.id,
+          details={'state': state})
+    db.commit()
+    return {'state': state}
 
 
 @router.post('/export/eml.zip')
@@ -394,6 +434,7 @@ def download_selected_eml(payload: BulkDownloadIn, request: Request,
         total += size
         if total > max_uncompressed:
             raise HTTPException(413, 'Archivio EML superiore al limite di 100 MiB')
+        require_access(db,msg)
         items.append((msg, path))
 
     # Tempfile uses mode 0600; only expected local EML paths are included.
@@ -402,7 +443,9 @@ def download_selected_eml(payload: BulkDownloadIn, request: Request,
     try:
         with ZipFile(path, 'w', ZIP_DEFLATED) as archive:
             for index, (msg, eml_path) in enumerate(items, start=1):
-                archive.writestr(f'{index:03d}-{msg.id}.eml',eml_path.read_bytes())
+                raw = eml_path.read_bytes()
+                require_access(db,msg,raw)
+                archive.writestr(f'{index:03d}-{msg.id}.eml',raw)
         for msg, _ in items:
             audit(db, 'message.download_eml', user, request=request,
                   mailbox_id=msg.mailbox_id, message_id=msg.id,
@@ -433,7 +476,10 @@ def download_eml(message_id: str, request: Request, user: User = Depends(current
         raise HTTPException(404, 'EML non disponibile')
     audit(db, 'message.download_eml', user, request=request, mailbox_id=msg.mailbox_id, message_id=msg.id)
     db.commit()
-    return Response(path.read_bytes(),media_type='message/rfc822',headers={'Content-Disposition':f'attachment; filename="{msg.id}.eml"','Cache-Control':'no-store'})
+    require_access(db,msg)
+    raw = path.read_bytes()
+    require_access(db,msg,raw)
+    return Response(raw,media_type='message/rfc822',headers={'Content-Disposition':f'attachment; filename="{msg.id}.eml"','Cache-Control':'no-store'})
 
 
 @router.get('/{message_id}/attachments/{index}')
@@ -445,7 +491,10 @@ def download_attachment(message_id: str, index: int, request: Request,
     box=permitted(db, user, msg)
     if not extra_permission(db,user,box,'download'):raise HTTPException(403,'Download PEC non autorizzato')
     try:
-        parts = attachments(resolve_eml(msg.raw_path).read_bytes())
+        require_access(db,msg)
+        raw = resolve_eml(msg.raw_path).read_bytes()
+        require_access(db,msg,raw)
+        parts = attachments(raw)
     except FileNotFoundError:
         raise HTTPException(404, 'EML non disponibile')
     if index < 0 or index >= len(parts):
@@ -935,7 +984,10 @@ def all_attachments(message_id: str, request: Request, user: User = Depends(curr
     box=permitted(db, user, msg)
     if not extra_permission(db,user,box,'download'):raise HTTPException(403,'Download PEC non autorizzato')
     try:
-        parts = attachments(resolve_eml(msg.raw_path).read_bytes())
+        require_access(db,msg)
+        raw = resolve_eml(msg.raw_path).read_bytes()
+        require_access(db,msg,raw)
+        parts = attachments(raw)
     except FileNotFoundError:
         raise HTTPException(404, 'EML non disponibile')
     if len(parts) > 100:
@@ -993,7 +1045,10 @@ def download_receipt(message_id: str, receipt_id: str, request: Request,
           mailbox_id=sent.mailbox_id, message_id=sent.id,
           details={'receipt_id': receipt.id, 'receipt_type': receipt.receipt_type})
     db.commit()
-    return Response(path.read_bytes(),media_type='message/rfc822',headers={'Content-Disposition':f'attachment; filename="{receipt.id}.eml"','Cache-Control':'no-store'})
+    require_access(db,inbound)
+    raw = path.read_bytes()
+    require_access(db,inbound,raw)
+    return Response(raw,media_type='message/rfc822',headers={'Content-Disposition':f'attachment; filename="{receipt.id}.eml"','Cache-Control':'no-store'})
 
 
 from pydantic import BaseModel,Field
