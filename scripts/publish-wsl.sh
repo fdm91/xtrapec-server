@@ -20,4 +20,4 @@ if ! gh api --help | grep -q -- '--slurp'; then
     exit 2
 fi
 cd -- "$root"
-exec bash scripts/release.sh "$manifest" "${@:2}"
+exec python3 -B release/publisher/wsl.py "$manifest" "${@:2}"
