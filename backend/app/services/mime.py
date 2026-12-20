@@ -79,7 +79,7 @@ def _html_body(message: Message) -> str | None:
         return None
     if not isinstance(value, str) or not value.strip():
         return None
-    return sanitize_html(value, _inline_images(message))
+    return sanitize_html(value, _inline_images(message), allow_links=False)
 
 
 def _inline_images(message: Message) -> dict:

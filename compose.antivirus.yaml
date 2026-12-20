@@ -1,0 +1,14 @@
+# Optional, preprovisioned Unix socket. Do not mount the scanner volume as storage.
+x-antivirus: &antivirus
+  type: bind
+  source: ${XTRAPEC_ANTIVIRUS_SOCKET_DIR:?Provision the private ClamAV socket directory}
+  target: /run/xtrapec-av
+  read_only: true
+  bind: {create_host_path: false}
+services:
+  api:
+    environment: {ANTIVIRUS_SOCKET: /run/xtrapec-av/clamd.sock}
+    volumes: [*antivirus]
+  worker:
+    environment: {ANTIVIRUS_SOCKET: /run/xtrapec-av/clamd.sock}
+    volumes: [*antivirus]

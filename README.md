@@ -6,13 +6,12 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE) [![GitHub release](https://img.shields.io/github/v/release/fdm91/xtrapec-server)](https://github.com/fdm91/xtrapec-server/releases/latest)
 
-> Branch di sviluppo 1.1.0 / 1.1.0 development branch: [CHANGELOG.md](CHANGELOG.md). These changes are not part of the published 1.0.0 release; QA, security and publication remain pending.
 
 ## Italiano
 
-**Candidata 1.1.0** · [Novità e aggiornamento](RELEASE_NOTES_1.1.0.md)
+La versione pubblica corrente è [Server 1.1.0](https://github.com/fdm91/xtrapec-server/releases/tag/v1.1.0). La [candidata 1.2.0](RELEASE_NOTES_1.2.0.md) aggiunge verifica periodica delle release, anteprime passive e antivirus locale opzionale.
 
-In **Amministrazione → Antispam**, abilita il filtro e il punteggio. La soglia iniziale è 6. Per l'indirizzo originale scegli **Indirizzo del mittente** nelle regole. In **Amministrazione → Gateway push Android** configura l'origine HTTPS e il client Firebase, poi verifica il gateway. La cancellazione dal provider è sospesa se manca il monitoraggio disco, la misura è scaduta o l'uso supera il 95%. [Guida operativa](docs/ADMIN_1.1.0.md).
+
 
 **xtraPEC è un software open source e self-hosted per gestire la posta elettronica certificata (PEC) da un'unica interfaccia.** Si installa sulla propria infrastruttura e si collega alle caselle già fornite dai gestori PEC tramite IMAP e SMTP: non richiede la creazione di un nuovo indirizzo PEC.
 
@@ -94,9 +93,9 @@ I contributi sono benvenuti; leggi [AGENTS.md](AGENTS.md) e le policy pertinenti
 
 ## English
 
-**1.1.0 candidate** · [Changes and upgrade](RELEASE_NOTES_1.1.0.md#english)
+The current public release is [Server 1.1.0](https://github.com/fdm91/xtrapec-server/releases/tag/v1.1.0). The [1.2.0 candidate](RELEASE_NOTES_1.2.0.md) adds periodic release checks, passive previews and optional local antivirus scanning.
 
-Enable filtering and scoring under **Administration → Spam filtering**. The initial threshold is 6. Choose **Sender email address** to match the original address in rules. Set the HTTPS origin and Firebase client under **Administration → Android push gateway**, then check readiness. Provider deletion pauses when disk monitoring is absent, stale or above 95% usage. [Operations guide](docs/ADMIN_1.1.0.md#english).
+
 
 **xtraPEC is open-source, self-hosted software for managing certified email (PEC) from a single interface.** Install it on your own infrastructure and connect existing PEC mailboxes over IMAP and SMTP; no new PEC address is required.
 

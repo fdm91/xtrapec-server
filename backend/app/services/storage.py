@@ -14,10 +14,10 @@ OVERHEAD=32
 MARKER='.xtrapec-encrypted-v1'
 # Runtime requires the exact current revision. The offline converter can also
 # verify older, explicitly supported encrypted schemas; never accept unknown heads.
-ARCHIVE_SCHEMA='041_admin_controls'
+ARCHIVE_SCHEMA='042_mail_safety'
 OFFLINE_ARCHIVE_SCHEMAS=('032_pec_encryption','033_signature_audience',
                          '034_password_change_required','035_rule_runs',
-                         '036_rule_run_reports','037_mobile_push','038_provider_retention','039_message_features','040_discussion_reads',ARCHIVE_SCHEMA)
+                         '036_rule_run_reports','037_mobile_push','038_provider_retention','039_message_features','040_discussion_reads','041_admin_controls',ARCHIVE_SCHEMA)
 
 
 def safe_path(root,relative):

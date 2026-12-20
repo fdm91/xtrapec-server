@@ -39,7 +39,9 @@ def operations_health(user:User=Depends(only_admin),db:Session=Depends(get_db)):
     from app.services.log_delivery import health as log_health
     from app.services.backup_jobs import health as backup_health
     from app.services.host_storage import snapshot
-    return {'host_storage':snapshot(now=now),'backups':backup_health(db),'checked_at':now,'database':db.bind.dialect.name,'log_delivery':log_health(db,now),'worker':None if health is None else {
+    from app.services.antivirus import scanner_health
+    av_state, av_engine = scanner_health(db, now)
+    return {'antivirus': {'state': av_state, 'engine': av_engine}, 'host_storage':snapshot(now=now),'backups':backup_health(db),'checked_at':now,'database':db.bind.dialect.name,'log_delivery':log_health(db,now),'worker':None if health is None else {
       'started_at':started,'finished_at':finished,'duration_ms':health.duration_ms,'errors':health.errors,'state':worker_state},
       'mailboxes':boxes,'mailbox_counts':summary,'offline_mailboxes':summary['offline'],
       'campaign_recipients':counts(BulkRecipient,BulkRecipient.status),

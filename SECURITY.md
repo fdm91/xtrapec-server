@@ -1,13 +1,13 @@
 > **0.4.0-rc.4:** unchanged schema and no new dependencies; historical EML without a reference digest may be used for replies only by already full-send authorized users, with explicit warning, and never by reply-only users. Existing hashes and ACLs remain mandatory. No security gate approval. / Le PEC storiche senza hash sono rispondibili soltanto con invio completo e avviso, mai in sola risposta; hash presenti e ACL restano obbligatori. [IT/EN acceptance](docs/RELEASE_NOTES_0.4.0-rc.4.md).
 
-> The 1.1.0 branch is an unpublished candidate. Optional Android relay configuration remains disabled by default; recognition of PEC transport does not establish provider authenticity. The 1.0.0 security/support statements below apply to the currently published release.
+> Server 1.1.0 is a published stable release. Server 1.2.0 is under local acceptance testing. Android push and local antivirus are optional integrations.
 
 
 # Security policy / Politica di sicurezza
 
 ## Reporting a vulnerability
 
-xtraPEC handles sensitive certified email. The official public repository is [github.com/fdm91/xtrapec-server](https://github.com/fdm91/xtrapec-server). Use **Security > Advisories > Report a vulnerability** if the private reporting form is available. If it is unavailable, request a private reporting channel from the maintainer using a public issue containing only a generic request for contact, without disclosing any vulnerability or affected installation. Do not post exploit details, credentials, production logs, PEC messages or backups in a public issue.
+xtraPEC handles sensitive certified email. The official public repository is [github.com/fdm91/xtrapec-server](https://github.com/fdm91/xtrapec-server). Use **Security > Advisories > Report a vulnerability** to report a vulnerability privately. If it is unavailable, request a private reporting channel from the maintainer using a public issue containing only a generic request for contact, without disclosing any vulnerability or affected installation. Do not post exploit details, credentials, production logs, PEC messages or backups in a public issue.
 
 Include the affected version or commit, deployment topology, affected component, sanitized reproduction with synthetic data, impact, and proposed mitigation if known. Never test against an installation without its owner's permission. Share only the minimum necessary information. The maintainer aims to acknowledge reports within 7 calendar days and coordinate disclosure and remediation according to severity and available resources; these are targets, not a commercial SLA. Do not publish a working exploit before a coordinated fix or agreed disclosure date. A public advisory will identify affected versions, mitigation, and a fixed version when available.
 
@@ -15,12 +15,12 @@ Include the affected version or commit, deployment topology, affected component,
 
 | Channel | Security support |
 | --- | --- |
-| Latest stable (1.0.0) | Maintained release |
+| Latest stable (1.1.0) | Maintained release |
 | Current RC | Candidate fixes; not a production support promise |
 | Alpha/beta | Development previews; upgrade to the latest tested build; no production guarantee |
 | Older unsupported releases | Upgrade; no guaranteed backports |
 
-The first stable release, [1.0.0](https://github.com/fdm91/xtrapec-server/releases/tag/v1.0.0), was published on 2026-12-15. The 1.1.0 development branch is not a supported stable release.
+The first stable release, [1.0.0](https://github.com/fdm91/xtrapec-server/releases/tag/v1.0.0), was published on 2026-12-15. The 1.2.0 development branch is not a supported stable release.
 
 ## Scope and deployment
 
@@ -32,7 +32,7 @@ xtraPEC gestisce comunicazioni certificate sensibili. Il repository pubblico uff
 
 Non pubblicare dettagli tecnici sensibili, password, token, log di produzione, PEC o backup. Indicare versione o commit, architettura, componente interessato, riproduzione con dati sintetici, impatto e possibile mitigazione. Non effettuare test su installazioni senza autorizzazione del titolare. L'obiettivo di presa in carico è entro sette giorni di calendario, senza SLA commerciale. Correzione e divulgazione saranno coordinate in base alla gravità e alle risorse disponibili.
 
-Le versioni alpha, beta e RC sono anteprime, non garantiscono supporto in produzione. La stable mantenuta è la [1.0.0](https://github.com/fdm91/xtrapec-server/releases/tag/v1.0.0), pubblicata il 15/12/2026. Il ramo di sviluppo 1.1.0 non è una release stable supportata. Il perimetro include autenticazione, autorizzazioni, PEC/MIME, worker, backup, integrazioni, audit e supply chain. Applicare TLS, isolamento, aggiornamenti, protezione delle chiavi e ripristino isolato. XtraPEC non certifica l'organizzazione né sostituisce la conservazione digitale a norma.
+Le versioni alpha, beta e RC sono anteprime, non garantiscono supporto in produzione. La stable mantenuta è la [1.1.0](https://github.com/fdm91/xtrapec-server/releases/tag/v1.1.0), pubblicata il 15/12/2026. Il ramo di sviluppo 1.1.0 non è una release stable supportata. Il perimetro include autenticazione, autorizzazioni, PEC/MIME, worker, backup, integrazioni, audit e supply chain. Applicare TLS, isolamento, aggiornamenti, protezione delle chiavi e ripristino isolato. XtraPEC non certifica l'organizzazione né sostituisce la conservazione digitale a norma.
 
 ## Beta.30 release gate
 

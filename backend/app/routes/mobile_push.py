@@ -64,7 +64,7 @@ def push_status(request:Request,response:Response,user:User=Depends(current_user
     require_session(db,request,user)
     db.rollback()  # Release the session read transaction before checking readiness.
     response.headers['Cache-Control'] = 'private, no-store'
-    ready = relay.ready()
+    ready = relay.ready() and relay.identity() == relay.live_identity(db)
     result = {'contract':relay.CONTRACT,'push':ready}
     if ready and relay.ORIGIN is None: result.update(relay.configuration())
     return result
@@ -171,7 +171,7 @@ def register(request:Request,user:User=Depends(current_user),db:OrmSession=Depen
     expiry=min(expiry,utc(session.expires_at))
     if expiry<=now:
         raise HTTPException(422,'Registrazione Android non valida')
-    if gateway_id is None or gateway_id != relay.identity():
+    if gateway_id is None or gateway_id != relay.live_identity(db):
         raise HTTPException(503,'Configurazione gateway modificata')
     digest=token_hash(grant)
     db.execute(delete(MobilePushDevice).where(MobilePushDevice.user_id==uid, (MobilePushDevice.gateway_id.is_(None) | (MobilePushDevice.gateway_id != gateway_id))).execution_options(synchronize_session=False))

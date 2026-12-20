@@ -295,8 +295,18 @@ def observed(repo, tag, auth):
 
 
 def copy_image(source, destination, src_auth, dst_auth, expected, anon):
-    run('skopeo', 'copy', '--all', '--preserve-digests', '--src-authfile', src_auth, '--dest-authfile', dst_auth,
-        'docker://' + source, 'docker://' + destination, timeout=3600)
+    # Skopeo reports transport failures on stderr. Preserve subprocess output
+    # after redacting signed URLs and common credential-bearing headers.
+    result = sp.run(['skopeo', 'copy', '--all', '--preserve-digests', '--src-authfile', src_auth, '--dest-authfile', dst_auth,
+        'docker://' + source, 'docker://' + destination], capture_output=True, timeout=3600)
+    if result.returncode:
+        diagnostic = result.stderr.decode(errors='replace').splitlines()[-4:]
+        for line in diagnostic:
+            line = re.sub(r'https?://\S+', '[registry URL]', line)
+            line = re.sub(r'(?i)\b(authorization|password|token)\s*[:=]\s*.*', r'\1=[redacted]', line)
+            line = ''.join(char for char in line if char.isprintable())
+            note('Skopeo: ' + line[:500])
+        raise ValueError(f'Skopeo copy failed (exit {result.returncode})')
     wait_for(lambda: image_digest(destination, anon), expected, 'public image readback failed')
 
 
