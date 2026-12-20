@@ -69,3 +69,6 @@ Additive migration `038_provider_retention` from `037_mobile_push`: absent/disab
 Official Server release assets and `upgrade-manifest.json` are distributed through [xtraPEC Server releases](https://github.com/fdm91/xtrapec-server/releases) after the release gates pass. Do not rely on redirects from historical private repositories. An unavailable or unverified manifest never authorizes an upgrade.
 
 The first public release, Server 1.0.0, is intended for new installations. Later releases include the manifest only when an upgrade path has been verified.
+
+
+Version 1.2.0 enables periodic release checks by default. Before applying a verified path, create a backup and test it in isolation. If the manifest is unavailable or differs from published digests, review the target release instructions.

@@ -170,6 +170,13 @@ def _run_cycle():
             process_rule_runs(db)
         except Exception as exc:
             errors+=1;db.rollback();log.warning('Historical rule worker failed: %s',type(exc).__name__)
+        try:
+            from app.services.antivirus import worker_step as scan_mail
+            scan_mail(db)
+        except Exception as exc:
+            errors+=1
+            db.rollback()
+            log.warning('Antivirus worker failed: %s',type(exc).__name__)
         # Expired authentication sessions are cleaned automatically.
         db.query(AuthSession).filter(AuthSession.expires_at < datetime.now(timezone.utc)).delete()
         db.commit()

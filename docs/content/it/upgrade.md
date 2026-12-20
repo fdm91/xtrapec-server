@@ -69,3 +69,6 @@ Migrazione additiva `038_provider_retention` da `037_mobile_push`: policy assent
 Gli asset ufficiali Server e `upgrade-manifest.json` sono distribuiti tramite le [release di xtraPEC Server](https://github.com/fdm91/xtrapec-server/releases) dopo il superamento dei gate di rilascio. Non dipendere dai redirect dei repository storici privati. Un manifest non disponibile o non verificato non autorizza un aggiornamento.
 
 La prima release pubblica, Server 1.0.0, è destinata alle nuove installazioni. Le release successive includono il manifest solo quando dispongono di un percorso di aggiornamento verificato.
+
+
+La 1.2.0 abilita la verifica periodica delle release. Prima di applicare un percorso verificato, crea un backup e provalo in un ambiente isolato. Se il manifest non è disponibile o non coincide con i digest pubblici, verifica le istruzioni della release.

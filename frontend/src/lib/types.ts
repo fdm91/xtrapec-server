@@ -39,6 +39,7 @@ export type Message = {
   sent_by_name?:string|null; sender_attribution?:'xtrapec'|'provider_legacy'; size_bytes: number; internet_message_id: string | null;
   rfc_message_id?:string|null;
   body_text?: string; body_html?: string | null; is_pec_transport?: boolean; original_subject?: string | null;
+  antivirus_state?: string
   original_sender?: string | null; original_recipients?: string[]; original_cc?: string[]; attachments?: { index: number; filename: string; content_type: string }[]
 }
 export type Audit = { id: string; at: string; action: string; actor_username: string | null; actor_user_id?:string|null;actor_email?:string|null;

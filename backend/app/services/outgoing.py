@@ -115,7 +115,11 @@ def send_outbound(db, box, user, request, *, to, cc, bcc, subject, body,
     body,body_html=rendered_body(body,selected_signature(db,user,box,signature_id),body_html,user=user)
     mime = build_message(box.email_address, to, cc, subject, body, in_reply_to, files,body_html)
     from app.services.threading import thread_metadata
-    raw = mime.as_bytes()
+    from app.services.antivirus import enabled as antivirus_enabled, require_clean, smtp_bytes
+    scanned = antivirus_enabled()
+    raw = smtp_bytes(mime) if scanned else mime.as_bytes()
+    if scanned:
+        require_clean(raw)
     recipients = list(dict.fromkeys([*to, *cc, *bcc]))
     msg = Message(mailbox_id=box.id, direction='outbound', sender=box.email_address,
                   recipients=to, cc=cc, bcc=bcc, internet_message_id=str(mime['Message-ID']),
@@ -151,7 +155,10 @@ def send_outbound(db, box, user, request, *, to, cc, bcc, subject, body,
                 # Attempt is already durable; never requeue even if no SMTP call was made.
                 raise OSError('Campaign claim no longer eligible')
         with smtp_connect(box) as connection:
-            refused = connection.send_message(mime, from_addr=box.email_address, to_addrs=recipients)
+            if scanned:
+                refused = connection.sendmail(box.email_address, recipients, raw)
+            else:
+                refused = connection.send_message(mime, from_addr=box.email_address, to_addrs=recipients)
         from app.services.receipts import recalc_delivery
         from sqlalchemy import select
         db.scalar(select(Message.id).where(Message.id==msg.id).with_for_update())

@@ -124,6 +124,8 @@ def validate_forward(db,user,box,forward_message_id,reply_message_id=None):
     source=db.get(Message,forward_message_id)
     if not source:raise HTTPException(403,'Inoltro non autorizzato')
     permitted(db,user,source)
+    from app.services.antivirus import require_access
+    require_access(db, source)
     return source
 
 

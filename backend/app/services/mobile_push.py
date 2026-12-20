@@ -103,6 +103,10 @@ def process_mobile_push(db, limit=1):
                 or utc(job.created_at) < current-QUEUE_TTL
                 or not device_allowed(db,d,u,box,n.kind,msg,current)):
             job.status = 'suppressed'; db.commit(); continue
+        if relay.live_identity(db) != gateway_id:
+            job.status = 'suppressed'
+            db.commit()
+            break
         did = d.id
         try:
             grant = decrypt_secret(d.grant_encrypted)

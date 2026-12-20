@@ -65,7 +65,7 @@ def test_vault_verified_marker_and_mount(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize('bad',['ok','stale_restore','stale_snapshot','partial','old_schema','sha','not_ready','wrong_source','not_isolated','wrong_type'])
 def test_backup_evidence(bad):
-    groups={'mailboxes','messages','eml','audit'};schema='041_admin_controls'
+    groups={'mailboxes','messages','eml','audit'};schema='042_mail_safety'
     source=SimpleNamespace(id='source',operation='stage',status='ready',sha256='a'*64,
         manifest={'schema':schema,'groups':list(groups),'created_at':(NOW-timedelta(hours=2)).isoformat()})
     job=SimpleNamespace(operation='restore',status='ready',source_id='source',sha256='a'*64,finished_at=NOW-timedelta(hours=1),

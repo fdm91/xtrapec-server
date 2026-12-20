@@ -12,6 +12,7 @@ from app.schemas import TokenIn, SendIn, StateIn, AssignmentsIn, LabelIn, LabelC
 from app.security import random_token, token_hash
 from app.services.auditing import audit
 from app.services.storage import resolve_eml
+from app.services.antivirus import require_access
 from app.services.mime import attachments
 from app.services.outgoing import decode_attachment, send_outbound, MAX_ATTACHMENTS_TOTAL
 from app.serializers import mailbox_out, message_out, current_message_outputs
@@ -125,6 +126,7 @@ def external_message(message_id: str, token: ApiToken = Depends(bearer_token),
     if not row:
         raise HTTPException(404, 'Messaggio non trovato')
     require_scope(token, row.mailbox_id, 'read', db)
+    require_access(db,row)
     return {**current_message_outputs(db,[row])[0], 'body_text': row.body_text}
 
 
@@ -142,7 +144,10 @@ def external_eml(message_id: str, token: ApiToken = Depends(bearer_token),
     audit(db, 'integration.download_eml', mailbox_id=row.mailbox_id, message_id=row.id,
           details={'token_id': token.id})
     db.commit()
-    return Response(path.read_bytes(),media_type='message/rfc822',headers={'Content-Disposition':f'attachment; filename="{row.id}.eml"','Cache-Control':'no-store'})
+    require_access(db,row)
+    raw = path.read_bytes()
+    require_access(db,row,raw)
+    return Response(raw,media_type='message/rfc822',headers={'Content-Disposition':f'attachment; filename="{row.id}.eml"','Cache-Control':'no-store'})
 
 
 @external.get('/messages/{message_id}/attachments/{index}')
@@ -153,7 +158,10 @@ def external_attachment(message_id: str, index: int, token: ApiToken = Depends(b
         raise HTTPException(404, 'Messaggio non trovato')
     require_scope(token, row.mailbox_id, 'download', db)
     try:
-        parts = attachments(resolve_eml(row.raw_path).read_bytes())
+        require_access(db,row)
+        raw = resolve_eml(row.raw_path).read_bytes()
+        require_access(db,row,raw)
+        parts = attachments(raw)
     except FileNotFoundError:
         raise HTTPException(404, 'EML non disponibile')
     if index < 0 or index >= len(parts):
