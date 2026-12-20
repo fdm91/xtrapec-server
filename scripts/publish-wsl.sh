@@ -15,7 +15,7 @@ fi
 # A release-independent CLI can be installed locally without replacing system gh.
 local_tools="${XDG_DATA_HOME:-$HOME/.local/share}/xtrapec-release/bin"
 export PATH="$local_tools:$PATH"
-if ! gh api --help | grep -q -- '--slurp'; then
+if ! gh api --help | grep -- '--slurp' >/dev/null; then
     echo "Install GitHub CLI with gh api --slurp support in $local_tools or on PATH." >&2
     exit 2
 fi
